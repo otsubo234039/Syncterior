@@ -4,7 +4,7 @@ import { test, expect } from './fixtures/test.js';
 const furnitureCount = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
 
 test('初期配置・間取り切り替え・寸法表示・モバイル幅のレイアウトを確認する', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
   await expect(page.getByRole('banner').getByText('シンクテリア', { exact: true })).toBeVisible();
   await expect(page.getByRole('contentinfo')).toContainText('シンクテリア © 2026');
@@ -24,7 +24,7 @@ test('初期配置・間取り切り替え・寸法表示・モバイル幅の�
 });
 
 test('家具を追加し、選択した家具の編集・回転・削除ができる', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   await expect(furnitureCount(page)).toContainText('5');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
@@ -59,7 +59,7 @@ test('共有API未設定でも共有リンク作成ボタンを押せて、何�
 });
 
 test('長方形家具を壁際で回転・数値移動しても各方向の境界に収まり中央へ戻らない', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^ダブルベッド/ }).click();
   const x = page.getByLabel('左右位置 (X)');
   const z = page.getByLabel('前後位置 (Z)');

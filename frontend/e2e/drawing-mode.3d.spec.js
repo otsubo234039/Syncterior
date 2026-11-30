@@ -5,7 +5,7 @@ import { openImageImport } from './fixtures/workspace.js';
 
 test('保存した2D図面から同じ壁・床・高さの3Dを生成し、家具を配置できる', async ({ page }) => {
   await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), editablePlan);
-  await page.goto('/');
+  await page.goto('/planner');
   await expect(page.locator('canvas')).toHaveCount(0);
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   await waitForSceneToSettle(page);
@@ -25,7 +25,7 @@ test('別画像への取り替え時は前の家具の範囲に制限されず�
     localStorage.setItem('syncterior.personal-room', JSON.stringify({ version: 2, room: { planKey: 'custom', customPlan: old,
       items: [{ id: 'old-desk', type: 'desk', name: 'デスク', w: 1.2, d: .6, h: .74, x: 20, z: 20, rot: 0, color: '#b88b62' }] } }));
   }, editablePlan);
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();

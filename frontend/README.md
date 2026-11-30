@@ -12,7 +12,7 @@ npm test
 
 ## 開発ページを開く
 
-`npm run dev` は `0.0.0.0:5173` で待ち受けます。ローカルでは `http://localhost:5173/` を開き、Codespacesでは「ポート」タブの5173番をPrivateのまま「ブラウザーで開く」から表示します。5173番が使用中なら起動を止め、別のポートへ自動変更しません。Codespacesの転送ホストは`CODESPACE_NAME`と`GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`から組み立てて許可します。設定変更前から起動していたサーバーは停止して起動し直してください。
+`npm run dev` は `0.0.0.0:5173` で待ち受けます。ローカルでは `http://localhost:5173/` を開き、Codespacesでは「ポート」タブの5173番をPrivateのまま「ブラウザーで開く」から表示します。トップ（`/`）は紹介ページ、シミュレーターは `/planner` で開きます。5173番が使用中なら起動を止め、別のポートへ自動変更しません。Codespacesの転送ホストは`CODESPACE_NAME`と`GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`から組み立てて許可します。設定変更前から起動していたサーバーは停止して起動し直してください。
 
 「ページが見つからない」「接続できない」場合は、端末に起動完了が表示されていること、開いている転送URLのポートが5173番であることを確認します。開発ページは`frontend/`のViteが提供します。バックエンドは未実装で、E2E専用APIの4175番を開いてもアプリは表示されません。`npm run preview`は4173番固定でビルド結果を提供し、使用中ならエラーで停止します。
 
@@ -35,7 +35,8 @@ Bulletproof Reactの考え方に沿って、機能単位にコードをまとめ
 src/
 ├── main.jsx                     # Reactの起動
 ├── app/
-│   ├── app.jsx                  # アプリ全体の構成
+│   ├── app.jsx                  # アプリ全体の構成（/ はランディング、/planner はシミュレーター）
+│   ├── landing/                 # トップページの紹介ページ
 │   └── styles.css               # 全体のスタイル
 ├── components/
 │   └── layout/app-layout.jsx    # 共通ヘッダー・フッター

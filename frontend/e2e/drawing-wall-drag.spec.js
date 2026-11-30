@@ -13,7 +13,7 @@ async function openPlan(page, plan = editablePlan) {
   await page.addInitScript(plan => {
     if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan }));
   }, plan);
-  await page.goto('/');
+  await page.goto('/planner');
   await expect(wall(page)).toBeVisible();
 }
 

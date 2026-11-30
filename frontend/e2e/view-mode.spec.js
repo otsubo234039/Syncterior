@@ -2,7 +2,7 @@ import { openLayout } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 test('平面図・3D・一人称だけを表示し切り替えても家具の配置・選択・個人保存を変更しない', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   await page.getByLabel('左右位置 (X)').fill('0.5');
   const saved = await page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
@@ -25,7 +25,7 @@ test('平面図・3D・一人称だけを表示し切り替えても家具の配
 });
 
 test('平面図で選択した家具を数値編集・回転・削除できる', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   await page.getByRole('button', { name: 'ダブルベッドを選択', exact: true }).click();
   await page.getByLabel('左右位置 (X)').fill('0.4');
@@ -47,7 +47,7 @@ test('取込間取りの床・厚い壁・扉と窓を平面図に表示し配�
       ] }],
     } },
   })));
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   const drawing = page.getByLabel('部屋の平面図');
   await expect(drawing.locator('polygon')).toHaveAttribute('points', '-2.5,-2 2.5,-2 2.5,0 0.5,0 0.5,2 -2.5,2');

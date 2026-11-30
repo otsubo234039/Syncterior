@@ -4,7 +4,7 @@ import { test, expect } from './fixtures/test.js';
 test.use({ sceneMode: 'full' });
 
 test('静止中は描画を止め、家具と視点の変更時に3D表示を更新する', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();

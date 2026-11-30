@@ -27,7 +27,7 @@ for (const [name, file, included, excluded] of references) {
         constructor(...args) { super(...args); this.addEventListener('message', ({ data }) => { window.__roomWorkerData = data; }); }
       };
     });
-    await page.goto('/'); await openImageImport(page);
+    await page.goto('/planner'); await openImageImport(page);
     await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL(`./fixtures/floor-plans/${file}`, import.meta.url)));
     await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
     await chooseTatami(page);
@@ -62,7 +62,7 @@ for (const [name, file, included, excluded] of references) {
 }
 
 test('L字の輪郭を手動で閉じて補正し、頂点の調整と取消・再適用ができる', async ({ page }) => {
-  await page.goto('/'); await openImageImport(page);
+  await page.goto('/planner'); await openImageImport(page);
   await chooseTatami(page, 'polygon');
   for (const point of [[.2,.2],[.8,.2],[.8,.5],[.5,.5],[.5,.8],[.2,.8]]) await pickMeasurementPoint(page, point);
   const apply = page.getByRole('button', { name: 'サイズを合わせる', exact: true });
@@ -92,7 +92,7 @@ test('L字の輪郭を手動で閉じて補正し、頂点の調整と取消・�
 });
 
 test('無地を部屋として自動認識せず、手動の輪郭指定でサイズ合わせを続けられる', async ({ page }) => {
-  await page.goto('/'); await openImageImport(page);
+  await page.goto('/planner'); await openImageImport(page);
   const png = await page.evaluate(() => {
     const c = document.createElement('canvas'); c.width = c.height = 200;
     const context = c.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(0,0,200,200);

@@ -5,7 +5,7 @@ import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 test.use({ sceneMode: 'full' });
 
 test('再読み込みで復元した家具が実3Dに描画され、元の位置と色で再選択できる', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   await page.getByLabel('左右位置 (X)').fill('0.7');
   await page.getByLabel('前後位置 (Z)').fill('0.5');

@@ -26,6 +26,7 @@ frontend/
     ├── main.jsx                      # Reactの起動のみ
     ├── app/
     │   ├── app.jsx                   # アプリ全体の構成・機能の組み合わせ
+    │   ├── landing/                  # トップページ（/ で表示する紹介ページ）
     │   └── styles.css                # 全体のスタイル
     ├── components/
     │   └── layout/app-layout.jsx     # 機能に依存しない共通レイアウト
