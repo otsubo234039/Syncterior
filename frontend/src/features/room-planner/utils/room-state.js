@@ -32,6 +32,9 @@ export function applyRoomOperation(room, operation) {
           const next = operation.type === 'rotate'
             ? { ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }
             : { ...item, ...operation.patch };
+          if (operation.type === 'update' && operation.patch
+            && ['w', 'd', 'h'].some(key => Object.hasOwn(operation.patch, key))
+            && !modelDimensionsValid(next)) return item;
           const slide = room.planKey === CUSTOM_PLAN_KEY && operation.type === 'update'
             && operation.slideAlongWalls === true && Object.keys(operation.patch).every(key => ['x', 'z'].includes(key));
           const bounded = constrainFurnitureToRoom(next, room.planKey === CUSTOM_PLAN_KEY ? room.customPlan : plans[room.planKey], slide ? item : undefined) ?? item;

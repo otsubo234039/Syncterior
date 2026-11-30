@@ -46,6 +46,22 @@ test('指定した家具の対象項目だけを更新し、他のプロパテ�
   assert.equal(original.items[0].x, 0);
 });
 
+test('家具の幅・奥行き・高さを変更し、範囲外の寸法は適用しない', () => {
+  const original = room();
+  const updated = applyRoomOperation(original, { type: 'update', id: 'sofa-1', patch: { w: 1.8, d: .9, h: .8 } });
+  assert.deepEqual([updated.items[0].w, updated.items[0].d, updated.items[0].h], [1.8, .9, .8]);
+  assert.equal(applyRoomOperation(updated, { type: 'update', id: 'sofa-1', patch: { w: .01 } }).items[0], updated.items[0]);
+  assert.equal(applyRoomOperation(updated, { type: 'update', id: 'sofa-1', patch: { h: 20.01 } }).items[0], updated.items[0]);
+  assert.equal(applyRoomOperation(updated, { type: 'update', id: 'sofa-1', patch: { d: NaN } }).items[0], updated.items[0]);
+});
+
+test('部屋からはみ出す家具のサイズ変更や他の家具と重なるサイズ変更を拒否する', () => {
+  const original = room();
+  assert.equal(applyRoomOperation(original, { type: 'update', id: 'sofa-1', patch: { w: 6 } }).items[0], original.items[0]);
+  const withNeighbor = { ...original, items: [item(), { ...item(), id: 'sofa-2', x: 2 }] };
+  assert.equal(applyRoomOperation(withNeighbor, { type: 'update', id: 'sofa-1', patch: { w: 2.8 } }).items[0], withNeighbor.items[0]);
+});
+
 test('90度回転を4回行うと元の向きに戻る', () => {
   const original = room();
   let rotated = original;

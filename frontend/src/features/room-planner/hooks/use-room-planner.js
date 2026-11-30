@@ -184,7 +184,11 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
     const before = session.getSnapshot().room.items.find(item => item.id === id);
     const accepted = session.dispatch({ type: 'update', id, patch });
     const after = session.getSnapshot().room.items.find(item => item.id === id);
-    if (accepted && before && after && Object.keys(patch).some(key => ['x', 'z'].includes(key))
+    if (accepted && before && after && Object.keys(patch).some(key => ['w', 'd', 'h'].includes(key))
+      && Object.keys(patch).some(key => ['w', 'd', 'h'].includes(key) && before[key] !== patch[key])
+      && ['w', 'd', 'h'].every(key => before[key] === after[key])) {
+      setPlacementError('家具のサイズを変更できません。0.02〜20mの範囲で、部屋と他の家具に収まる値を指定してください。');
+    } else if (accepted && before && after && Object.keys(patch).some(key => ['x', 'z'].includes(key))
       && before.x === after.x && before.z === after.z) {
       setPlacementError('家具が重なるため移動できません。重ならない位置へ動かしてください。');
     } else {
