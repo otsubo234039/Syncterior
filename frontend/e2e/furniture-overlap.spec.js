@@ -6,6 +6,8 @@ const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('synct
 test('家具の重なる移動・回転を拒否し、接触位置と同じ座標の再入力は受け入れて保存できる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page);
+  await page.getByRole('combobox', { name: '床', exact: true }).selectOption('carpet');
+  await page.getByRole('combobox', { name: '壁', exact: true }).selectOption('gray');
   await page.getByRole('button', { name: /^デスク/ }).click();
   const first = (await saved(page))[0];
   await page.getByRole('button', { name: /^ダイニングチェア/ }).click();
@@ -37,6 +39,8 @@ test('家具の重なる移動・回転を拒否し、接触位置と同じ座�
   const moved = await saved(page);
   await reloadLayout(page);
   expect(await saved(page)).toEqual(moved);
+  await expect(page.getByRole('combobox', { name: '床', exact: true })).toHaveValue('carpet');
+  await expect(page.getByRole('combobox', { name: '壁', exact: true })).toHaveValue('gray');
 });
 
 test('共有APIは重なる更新と同時追加を確定せず、再送でも有効な配置を返す', async ({ page, request }) => {

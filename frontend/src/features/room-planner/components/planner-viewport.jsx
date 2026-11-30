@@ -8,7 +8,7 @@ import { CameraPanControls } from './camera-pan-controls';
 import { MOUSE } from 'three';
 import { ViewportLoading } from './viewport-loading';
 
-export default function PlannerViewport({ pan, planKey, plan, items, selected, setSelected, moveItem, editable, walking, world, walkStart, onExitWalking, onReadyChange }) {
+export default function PlannerViewport({ pan, planKey, plan, items, selected, setSelected, moveItem, editable, walking, world, walkStart, onExitWalking, onReadyChange, surfaces, showGrid }) {
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => { onReadyChange(ready); }, [ready, onReadyChange]);
   useLayoutEffect(() => () => onReadyChange(false), [onReadyChange]);
@@ -16,7 +16,7 @@ export default function PlannerViewport({ pan, planKey, plan, items, selected, s
       position: [8, 7, 9],
       fov: 42
     }} onPointerMissed={() => { if (!walking) setSelected(null); }}>
-      <Suspense fallback={null}><color attach="background" args={['#f1f0eb']} /><ambientLight intensity={1.4} /><directionalLight position={[5, 9, 4]} intensity={2.2} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} /><group><Room plan={plan} planKey={planKey} items={items} selected={selected} setSelected={walking ? ignoreSelection : setSelected} moveItem={moveItem} editable={editable && !walking} /></group><FramePlan planKey={planKey} plan={plan} active={!walking} /><OrbitControls enableDamping={false} enabled={!walking} makeDefault target={[0, .5, 0]} minDistance={5} maxDistance={16} maxPolarAngle={Math.PI * .49} screenSpacePanning={false} mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} /><CameraPanControls request={pan} active={!walking} />{walking && <FirstPersonControls world={world} start={walkStart} onExit={onExitWalking} />}<Environment preset="apartment" /><SceneReady onReady={setReady} /></Suspense>
+      <Suspense fallback={null}><color attach="background" args={['#f1f0eb']} /><ambientLight intensity={1.4} /><directionalLight position={[5, 9, 4]} intensity={2.2} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} /><group><Room plan={plan} planKey={planKey} items={items} selected={selected} setSelected={walking ? ignoreSelection : setSelected} moveItem={moveItem} editable={editable && !walking} surfaces={surfaces} showGrid={showGrid} /></group><FramePlan planKey={planKey} plan={plan} active={!walking} /><OrbitControls enableDamping={false} enabled={!walking} makeDefault target={[0, .5, 0]} minDistance={5} maxDistance={16} maxPolarAngle={Math.PI * .49} screenSpacePanning={false} mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} /><CameraPanControls request={pan} active={!walking} />{walking && <FirstPersonControls world={world} start={walkStart} onExit={onExitWalking} />}<Environment preset="apartment" /><SceneReady onReady={setReady} /></Suspense>
     </Canvas></div>{!ready && <ViewportLoading />}</>;
 }
 
