@@ -5,6 +5,20 @@ import { plans } from '../../src/features/room-planner/data/plans.js';
 
 const rooms = new Map();
 const subscribers = new Map();
+// 中心間の距離と各家具の投影半径から、回転した外形の重なりを独立に検証する。
+function overlaps(first, second) {
+  const axes = item => [[Math.cos(item.rot), -Math.sin(item.rot)], [Math.sin(item.rot), Math.cos(item.rot)]];
+  const a = axes(first), b = axes(second);
+  const dot = (u, v) => u[0] * v[0] + u[1] * v[1];
+  const radius = (item, basis, axis) => Math.abs(dot(basis[0], axis)) * item.w / 2
+    + Math.abs(dot(basis[1], axis)) * item.d / 2;
+  const normals = [[a[0], first.d], [a[1], first.w], [b[0], second.d], [b[1], second.w]];
+  return normals.every(([axis, edgeLength]) => Math.abs(dot([first.x - second.x, first.z - second.z], axis))
+    < radius(first, a, axis) + radius(second, b, axis) - 1e-8 / edgeLength);
+}
+function acceptPlacement(candidate, previous, items) {
+  return items.some(other => other.id !== candidate.id && overlaps(candidate, other)) ? previous : candidate;
+}
 // テストAPI側でも四隅から独立に境界を求め、確定通知で補正を取り消さない。
 function constrain(item, planKey, previous) {
   if (![item.w, item.d, item.rot, item.x, item.z].every(Number.isFinite) || item.w <= 0 || item.d <= 0) return previous;
@@ -66,10 +80,15 @@ createServer(async (request, response) => {
       if (body.planVersion !== room.planVersion) return json(response, 409, { error: '間取りが変更されました。', snapshot: room });
       const operation = body.operation;
       switch (operation.type) {
-        case 'add': room.items.push(operation.item); break;
+        case 'add':
+          if (!room.items.some(item => item.id === operation.item.id)
+            && acceptPlacement(operation.item, null, room.items)) room.items.push(operation.item);
+          break;
         case 'remove': room.items = room.items.filter(item => item.id !== operation.id); break;
-        case 'update': room.items = room.items.map(item => item.id === operation.id ? constrain({ ...item, ...operation.patch }, room.planKey, item) : item); break;
-        case 'rotate': room.items = room.items.map(item => item.id === operation.id ? constrain({ ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }, room.planKey, item) : item); break;
+        case 'update': room.items = room.items.map(item => item.id === operation.id
+          ? acceptPlacement(constrain({ ...item, ...operation.patch }, room.planKey, item), item, room.items) : item); break;
+        case 'rotate': room.items = room.items.map(item => item.id === operation.id
+          ? acceptPlacement(constrain({ ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }, room.planKey, item), item, room.items) : item); break;
         case 'change-plan': room.planKey = operation.planKey; room.items = operation.items; room.planVersion++; break;
         default: return json(response, 400, { error: '不正な操作です。' });
       }

@@ -1,4 +1,4 @@
-import { openLayout } from './fixtures/workspace.js';
+import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 const furnitureCount = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
@@ -28,10 +28,11 @@ test('家具を追加し、選択した家具の編集・回転・削除がで�
   await page.getByRole('button', { name: /^デスク/ }).click();
   await expect(furnitureCount(page)).toContainText('5');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
+  // 追加位置から先に空いている手前側へ移して、既存家具との重なりを避ける。
+  await page.getByLabel('前後位置 (Z)').fill('1.5');
   await page.getByLabel('左右位置 (X)').fill('0.5');
-  await page.getByLabel('前後位置 (Z)').fill('-0.5');
   await expect(page.getByLabel('左右位置 (X)')).toHaveValue('0.5');
-  await expect(page.getByLabel('前後位置 (Z)')).toHaveValue('-0.5');
+  await expect(page.getByLabel('前後位置 (Z)')).toHaveValue('1.5');
   await page.getByLabel('家具の色').fill('#123456');
   await expect(page.getByLabel('家具の色')).toHaveValue('#123456');
   await page.getByRole('button', { name: '90° 回転' }).click();
@@ -59,6 +60,7 @@ test('共有API未設定でも共有リンク作成ボタンを押せて、何�
 });
 
 test('長方形家具を壁際で回転・数値移動しても各方向の境界に収まり中央へ戻らない', async ({ page }) => {
+  await startWithEmptyRoom(page);
   await openLayout(page, '/');
   await page.getByRole('button', { name: /^ダブルベッド/ }).click();
   const x = page.getByLabel('左右位置 (X)');

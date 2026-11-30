@@ -28,3 +28,13 @@ export async function convertAndPreview(page) {
   await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
   await previewDrawing(page);
 }
+
+export async function startWithEmptyRoom(page) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('syncterior.personal-room')) {
+      localStorage.setItem('syncterior.personal-room', JSON.stringify({
+        version: 1, room: { planKey: 'studio', items: [] },
+      }));
+    }
+  });
+}
