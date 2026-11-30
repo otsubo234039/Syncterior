@@ -36,7 +36,7 @@ export function Room({
     }, {
       pos: [0, p.h / 2, p.d / 2],
       size: [p.w, p.h, wall]
-    }].map((w, i) => <mesh key={i} position={w.pos} castShadow><boxGeometry args={w.size} /><SurfaceMaterial kind="wall" preset={surfaces.wall} repeat={[Math.max(w.size[0], w.size[2]) / 1, w.size[1] / 1.5]} roughness={.92} /></mesh>)}
+    }].map((w, i) => <mesh key={i} position={w.pos} castShadow><boxGeometry args={w.size} /><SurfaceMaterial kind="wall" preset={surfaces.wall} repeat={[Math.max(w.size[0], w.size[2]) / 1, w.size[1] / 1.5]} roughness={.92} transparent opacity={.78} /></mesh>)}
   {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} editable={editable} />)}
   <ContactShadows position={[0, -.02, 0]} opacity={.22} scale={Math.max(p.w, p.d) * 1.5} blur={2.5} far={3} />
  </group>;

@@ -40,13 +40,13 @@ function drawPattern(kind, preset) {
   return canvas;
 }
 
-export function SurfaceMaterial({ kind, preset, repeat = [4, 4], roughness = 1, side }) {
+export function SurfaceMaterial({ kind, preset, repeat = [4, 4], roughness = 1, side, transparent = false, opacity = 1 }) {
   const surface = surfacePresets[kind][preset];
-  if (surface.image) return <ImageSurfaceMaterial image={surface.image} repeat={repeat} rotation={surface.rotation ?? 0} roughness={roughness} side={side} />;
-  return <PatternSurfaceMaterial kind={kind} preset={preset} repeat={repeat} roughness={roughness} side={side} />;
+  if (surface.image) return <ImageSurfaceMaterial image={surface.image} repeat={repeat} rotation={surface.rotation ?? 0} roughness={roughness} side={side} transparent={transparent} opacity={opacity} />;
+  return <PatternSurfaceMaterial kind={kind} preset={preset} repeat={repeat} roughness={roughness} side={side} transparent={transparent} opacity={opacity} />;
 }
 
-function ImageSurfaceMaterial({ image, repeat, rotation, roughness, side }) {
+function ImageSurfaceMaterial({ image, repeat, rotation, roughness, side, transparent, opacity }) {
   const loadedTexture = useLoader(TextureLoader, image);
   const texture = useMemo(() => loadedTexture.clone(), [loadedTexture]);
   texture.wrapS = texture.wrapT = RepeatWrapping;
@@ -57,10 +57,10 @@ function ImageSurfaceMaterial({ image, repeat, rotation, roughness, side }) {
   texture.colorSpace = SRGBColorSpace;
   texture.needsUpdate = true;
   useEffect(() => () => texture.dispose(), [texture]);
-  return <meshStandardMaterial map={texture} roughness={roughness} side={side} />;
+  return <meshStandardMaterial map={texture} roughness={roughness} side={side} transparent={transparent} opacity={opacity} />;
 }
 
-function PatternSurfaceMaterial({ kind, preset, repeat, roughness, side }) {
+function PatternSurfaceMaterial({ kind, preset, repeat, roughness, side, transparent, opacity }) {
   const texture = useMemo(() => {
     const value = new CanvasTexture(drawPattern(kind, preset));
     value.wrapS = value.wrapT = RepeatWrapping;
@@ -71,5 +71,5 @@ function PatternSurfaceMaterial({ kind, preset, repeat, roughness, side }) {
   }, [kind, preset, repeat[0], repeat[1]]);
 
   useEffect(() => () => texture.dispose(), [texture]);
-  return <meshStandardMaterial map={texture} roughness={roughness} side={side} />;
+  return <meshStandardMaterial map={texture} roughness={roughness} side={side} transparent={transparent} opacity={opacity} />;
 }

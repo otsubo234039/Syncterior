@@ -58,7 +58,7 @@
 | ID | 監査時の文言 | 表示条件・場所 | 判断 | 理由・整理案 | 出典 |
 | --- | --- | --- | --- | --- | --- |
 | T031 | この変更は適用できません。床の交差、壁の長さ、開口の重なりやはみ出しを確認してください。 | 対応する操作の失敗時だけ | **短縮済み** | 必要なエラーだが、今回失敗した対象の原因だけに絞ると対処しやすい。 | [floor-plan-editor.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/floor-plan-editor.jsx:41) |
-| T032 | 選択・頂点を動かす | 図面モード（選択・ツール・下絵の有無に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [floor-plan-editor.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/floor-plan-editor.jsx:107) |
+| T032 | 選択・線や頂点を動かす | 図面モード（選択・ツール・下絵の有無に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [floor-plan-editor.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/floor-plan-editor.jsx:117) |
 | T033 | 壁を追加 | 図面モード（選択・ツール・下絵の有無に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [floor-plan-editor.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/floor-plan-editor.jsx:107) |
 | T034 | 線を消す | 図面モード（選択・ツール・下絵の有無に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [floor-plan-editor.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/floor-plan-editor.jsx:107) |
 | T035 | 扉を追加 | 図面モード（選択・ツール・下絵の有無に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [floor-plan-editor.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/floor-plan-editor.jsx:107) |
@@ -171,8 +171,8 @@
 | T132 | 平面図 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:29) |
 | T133 | 3D | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:30) |
 | T134 | 一人称 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:31) |
-| T135 | 初期視点 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:32) |
-| T136 | 正面 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:33) |
+| T135 | 初期視点 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 2026-11-19、利用者の指示で視点プリセット操作を削除。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:32) |
+| T136 | 正面 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 2026-11-19、利用者の指示で視点プリセット操作を削除。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:33) |
 | T137 | 歩ける場所が見つかりません。家具や床・壁を確認し、3Dまたは平面図へ戻って調整してください。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **短縮済み** | 「歩ける場所がありません。家具や床を調整してください」。失敗時の案内は必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:34) |
 | T138 | 3Dプレビューを読み込んでいます… | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:34) |
 | T139 | 平面図・1目盛 {数値・状態} m | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **必要時だけ** | 表示モードはボタンで分かる。操作説明・目盛りだけを必要な方式で示す。 | [planner-canvas.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-canvas.jsx:37) |

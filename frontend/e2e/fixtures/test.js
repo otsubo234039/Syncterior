@@ -54,7 +54,7 @@ async function prepareScene(context, mode) {
   if (mode === 'ui') {
     await context.route(/\/assets\/planner-viewport-[^/]+\.js(?:\?.*)?$/, route => {
       replaced = true;
-      return route.fulfill({ contentType: 'text/javascript', body: 'export default function TestViewport() { return null; }' });
+      return route.fulfill({ contentType: 'text/javascript', body: 'export default function TestViewport({ onReadyChange }) { queueMicrotask(() => onReadyChange(true)); return null; }' });
     });
   }
   return async page => {
@@ -78,13 +78,15 @@ function collectErrors(page) {
 
 export const test = base.extend({
   sceneMode: ['full', { option: true }],
-  page: async ({ page, context, sceneMode }, use) => {
+  expectedPageErrors: [[], { option: true }],
+  page: async ({ page, context, sceneMode, expectedPageErrors }, use) => {
     await installExternalAssets(context);
     const verifyScene = await prepareScene(context, sceneMode);
     const errors = collectErrors(page);
     await use(page);
     await verifyScene(page);
-    expect(errors, 'uncaught browser errors').toEqual([]);
+    // 失敗を注入するケースだけ、想定した内容と件数を厳密に検証する。
+    expect(errors, 'ブラウザのエラーが想定した内容と件数だけである').toEqual(expectedPageErrors.map(pattern => expect.stringMatching(pattern)));
   },
   guestPage: [async ({ browser, viewport, isMobile, baseURL, sceneMode }, use) => {
     const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile, baseURL });
@@ -102,19 +104,3 @@ export const test = base.extend({
   }, { timeout: 120_000 }],
 });
 export { expect };
-
-export async function maxImageChannelDelta(page, before, after) {
-  return page.evaluate(async ([before, after]) => {
-    const pixels = async encoded => {
-      const img = new Image(); img.src = `data:image/png;base64,${encoded}`; await img.decode();
-      const surface = document.createElement('canvas'); surface.width = img.width; surface.height = img.height;
-      const ctx = surface.getContext('2d'); ctx.drawImage(img, 0, 0);
-      return { width: img.width, height: img.height, data: ctx.getImageData(0, 0, img.width, img.height).data };
-    };
-    const a = await pixels(before), b = await pixels(after);
-    if (a.width !== b.width || a.height !== b.height) return Infinity;
-    let maximum = 0;
-    for (let i = 0; i < a.data.length; i++) maximum = Math.max(maximum, Math.abs(a.data[i] - b.data[i]));
-    return maximum;
-  }, [before.toString('base64'), after.toString('base64')]);
-}
