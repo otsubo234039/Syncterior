@@ -10,8 +10,8 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^1LDK/ }).click();
   await page.getByRole('button', { name: /^デスク/ }).click();
+  await page.getByLabel('前後位置 (Z)').fill('1.5');
   await page.getByLabel('左右位置 (X)').fill('0.7');
-  await page.getByLabel('前後位置 (Z)').fill('-0.5');
   await page.getByLabel('家具の色').fill('#123456');
   await page.getByRole('button', { name: '90° 回転' }).click();
   await expect(saving(page)).toContainText('保存しました');
@@ -20,7 +20,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   expect(data.version).toBe(1);
   expect(Object.keys(data.room).sort()).toEqual(['items', 'planKey']);
   const desk = data.room.items.find(item => item.type === 'desk');
-  expect(desk).toMatchObject({ x: .7, z: -.5, color: '#123456', rot: Math.PI / 2 });
+  expect(desk).toMatchObject({ x: .7, z: 1.5, color: '#123456', rot: Math.PI / 2 });
   await reloadLayout(page);
   await expect(page.getByRole('heading', { name: '1LDK' })).toBeVisible();
   await expect(count(page)).toContainText('5');

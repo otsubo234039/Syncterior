@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isRoomLayout } from '../utils/room-state';
-import { findFurniturePosition } from '../utils/floor-plan-furniture';
+import { findFurniturePosition, furnitureRectanglesOverlap } from '../utils/floor-plan-furniture';
 import { plans } from '../data/plans';
 import { initialFurniture, uid } from '../utils/furniture';
 import { createRoomSession } from '../utils/room-session';
@@ -10,7 +10,7 @@ import { createLocalRoomStorage } from '../utils/local-room-storage';
 import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea } from '../utils/floor-plan';
 import { createDrawingStorage, newDrawing, newDrawingId, legacyDrawingId } from '../utils/drawing-document';
 import { defaultSurfaces, isSurfaceSettings } from '../data/surfaces';
-import { constrainFurnitureToRoom } from '../utils/furniture-bounds';
+import { constrainFurnitureToRoom, findFurniturePositionInRoom } from '../utils/furniture-bounds';
 import { modelDimensionsValid } from '../utils/imported-furniture';
 import { MAX_MODEL_BYTES } from '../utils/furniture-glb';
 import { saveFurnitureAsset } from '../utils/furniture-asset-storage';
@@ -128,9 +128,11 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
     const error = !initial.name || initial.name.length > 80 ? '家具の名前を1〜80文字で入力してください。'
       : !modelDimensionsValid(initial) ? '幅・奥行き・高さを0.02〜20mで入力してください。' : '';
     if (error) { setFurnitureImport(previous => ({ ...previous, error })); return; }
-    const item = customPlan ? findFurniturePosition(initial, customPlan) : constrainFurnitureToRoom(initial, plan);
+    const item = customPlan
+      ? findFurniturePosition(initial, customPlan, items)
+      : findFurniturePositionInRoom(initial, plan, items);
     if (!item || items.length >= 200) {
-      setFurnitureImport(previous => ({ ...previous, error: items.length >= 200 ? '家具は200点まで配置できます。' : 'この家具が床と壁に収まる位置が見つかりませんでした。' }));
+      setFurnitureImport(previous => ({ ...previous, error: items.length >= 200 ? '家具は200点まで配置できます。' : '家具を配置できません。家具同士や壁に重ならない位置を選んでください。' }));
       return;
     }
     modelImportSaving.current = true;
@@ -175,15 +177,40 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   const addItem = catalogItem => {
     if (items.length >= 200) return;
     const initial = { ...catalogItem, id: uid(), x: 0, z: 0, rot: 0 };
-    const item = customPlan ? findFurniturePosition(initial, customPlan) : initial;
-    setPlacementError(item ? '' : 'この家具が床と壁に収まる位置が見つかりませんでした。');
+    const item = customPlan
+      ? findFurniturePosition(initial, customPlan, items)
+      : findFurniturePositionInRoom(initial, plan, items);
+    setPlacementError(item ? '' : '家具を配置できません。家具同士や壁に重ならない位置を選んでください。');
     if (!item) return;
     if (session.dispatch({ type: 'add', item })) setSelected(item.id);
   };
-  const update = (id, patch) => session.dispatch({ type: 'update', id, patch });
-  const moveItem = (id, x, z) => session.dispatch({ type: 'update', id, patch: { x, z },
+  const dispatchPlacement = operation => {
+    const room = session.getSnapshot().room;
+    const before = room.items.find(item => item.id === operation.id);
+    if (!before) return;
+    const next = operation.type === 'rotate'
+      ? { ...before, rot: (before.rot + Math.PI / 2) % (Math.PI * 2) }
+      : { ...before, ...operation.patch };
+    const bounded = constrainFurnitureToRoom(next, room.customPlan ?? plans[room.planKey],
+      operation.slideAlongWalls ? before : undefined);
+    const overlapping = bounded && room.items.some(other => furnitureRectanglesOverlap(bounded, other));
+    const accepted = session.dispatch(operation);
+    const action = operation.type === 'rotate' ? '回転' : '移動';
+    setPlacementError(!accepted ? '' : overlapping
+      ? `家具が重なるため${action}できません。重ならない位置へ動かしてください。`
+      : !bounded ? `家具が床や壁に収まらないため${action}できません。` : '');
+  };
+  const update = (id, patch) => {
+    if (Object.keys(patch).some(key => ['x', 'z'].includes(key))) {
+      dispatchPlacement({ type: 'update', id, patch });
+    } else {
+      session.dispatch({ type: 'update', id, patch });
+      setPlacementError('');
+    }
+  };
+  const moveItem = (id, x, z) => dispatchPlacement({ type: 'update', id, patch: { x, z },
     ...(customPlan ? { slideAlongWalls: true } : {}) });
-  const rotate = () => active && session.dispatch({ type: 'rotate', id: active.id });
+  const rotate = () => active && dispatchPlacement({ type: 'rotate', id: active.id });
   const removeSelected = () => {
     if (selected && session.dispatch({ type: 'remove', id: selected })) setSelected(null);
   };
