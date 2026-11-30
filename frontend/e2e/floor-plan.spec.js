@@ -10,7 +10,7 @@ const references = JSON.parse(readFileSync(new URL('./fixtures/floor-plans/refer
 const storage = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
 
 test('部屋の帖数で縦横比を保って概算補正し、再適用・換算値変更・取消を経て図面と3Dを別に保存できる', async ({ page }, testInfo) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/colored.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
@@ -58,7 +58,7 @@ test('部屋の帖数で縦横比を保って概算補正し、再適用・換�
 });
 
 test('帖数の対象をキーボードで調整し、方式切替で選択を消し、画像再解析で古い補正を残さない', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/colored.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
@@ -85,7 +85,7 @@ test('帖数の対象をキーボードで調整し、方式切替で選択を�
 
 for (const [name, file] of [['白黒図面', 'monochrome'], ['着色図面', 'colored'], ['黒背景の図面', 'dark-background'], ['木目のある図面', 'textured']]) {
   test(`${name}を実際のOpenCVで解析し、一辺でサイズを合わせた枠を保存・復元できる`, async ({ page }, testInfo) => {
-    await page.goto('/');
+    await page.goto('/planner');
     await openImageImport(page);
     await expect(page.getByRole('combobox', { name: '検出感度' })).toHaveCount(0);
     await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL(`./fixtures/floor-plans/${file}.jpg`, import.meta.url)));
@@ -134,7 +134,7 @@ for (const [name, file] of [['白黒図面', 'monochrome'], ['着色図面', 'co
 }
 
 test('不正な画像と中止後の再解析を処理し、既存の配置を保持する', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   const input = page.getByLabel('間取り画像', { exact: true });
   await input.setInputFiles({ name: 'invalid.txt', mimeType: 'text/plain', buffer: Buffer.from('invalid') });
@@ -155,7 +155,7 @@ test('不正な画像と中止後の再解析を処理し、既存の配置を�
 });
 
 test('認識された長い壁の途中でも任意の2点を基準にでき、補正の取消と再適用で保存前の配置を保つ', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/colored.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
@@ -190,7 +190,7 @@ test('認識された長い壁の途中でも任意の2点を基準にでき、�
 });
 
 test('長辺1024pxへ縮小する追加図面を解析し、短い断片があっても保存・復元できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/holdout/riverside.png', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
@@ -207,7 +207,7 @@ test('長辺1024pxへ縮小する追加図面を解析し、短い断片があ�
 });
 
 test('通常解析が空になる色付き壁の追加図面を自動再解析し、保存して編集を続けられる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/holdout/cottage.png', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
@@ -219,7 +219,7 @@ test('通常解析が空になる色付き壁の追加図面を自動再解析�
 });
 
 test('透明PNGの黒い枠を白背景と同じ形状で取り込み保存できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   const plans = [];
   for (const transparent of [false, true]) {
     // 復元した配置から図面モードの変換パネルを開き直す。
@@ -248,7 +248,7 @@ test('透明PNGの黒い枠を白背景と同じ形状で取り込み保存で�
 });
 
 test('計測点をドラッグしても保存せず、ポインターのキャンセル後も選び直せる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();

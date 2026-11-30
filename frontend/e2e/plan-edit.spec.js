@@ -3,7 +3,7 @@ import { test, expect } from './fixtures/test.js';
 import { seedEditablePlan, savedPlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
 
 test('下絵を固定表示して壁を調整し、図面保存と3D配置への反映を分ける', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/');
+  await seedEditablePlan(page); await page.goto('/planner');
   const before = await savedPlan(page);
   await importDrawingImage(page);
   const image = editDrawing(page).locator('image');
@@ -37,7 +37,7 @@ test('下絵を固定表示して壁を調整し、図面保存と3D配置への
 });
 
 test('壁と開口を2点で追加し、取消・元に戻す・やり直すを利用できる', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/'); const before = await savedPlan(page);
+  await seedEditablePlan(page); await page.goto('/planner'); const before = await savedPlan(page);
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
@@ -57,7 +57,7 @@ test('壁と開口を2点で追加し、取消・元に戻す・やり直すを�
 });
 
 test('床の頂点を編集し、不正な形状を拒否してから有効な形状を適用できる', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/');
+  await seedEditablePlan(page); await page.goto('/planner');
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await page.getByRole('button', { name: '床1を選択', exact: true }).focus(); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '床の頂点1', exact: true }).focus(); await page.keyboard.press('ArrowLeft');
@@ -74,7 +74,7 @@ test('床の頂点を編集し、不正な形状を拒否してから有効な�
 
 test('家具に重なる壁を適用せず家具と保存内容を維持する', async ({ page }) => {
   await seedEditablePlan(page, [{ id: 'desk', type: 'desk', name: 'デスク', w: 1.2, d: .6, h: .74, x: -2, z: 0, rot: 0, color: '#b88b62' }]);
-  await page.goto('/'); const before = await savedPlan(page);
+  await page.goto('/planner'); const before = await savedPlan(page);
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [2,2]); await pickEditPoint(page, [2,4]);
@@ -85,7 +85,7 @@ test('家具に重なる壁を適用せず家具と保存内容を維持する',
 });
 
 test('破損画像は拒否し、有効な別画像は元の図面の縦横比に関係なく読み込める', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/'); const before = await savedPlan(page);
+  await seedEditablePlan(page); await page.goto('/planner'); const before = await savedPlan(page);
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles({ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('broken') });
   await expect(page.getByRole('alert')).toContainText('画像を読み込めません');
@@ -108,7 +108,7 @@ test('破損画像は拒否し、有効な別画像は元の図面の縦横比�
 });
 
 test('窓の開口を追加・端点編集・削除・復元し、位置と高さを保存できる', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/');
+  await seedEditablePlan(page); await page.goto('/planner');
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await page.getByRole('button', { name: '窓を追加', exact: true }).click();
   await pickEditPoint(page, [2,1]); await pickEditPoint(page, [3,1]);
@@ -128,7 +128,7 @@ test('窓の開口を追加・端点編集・削除・復元し、位置と高�
 });
 
 test('グリッドを目安に壁の線を追加・削除し、元に戻してから保存できる', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/'); const before = await savedPlan(page);
+  await seedEditablePlan(page); await page.goto('/planner'); const before = await savedPlan(page);
   await enterLayout(page);
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   await expect(page.getByRole('img', { name: 'グリッド：1目盛0.25m、太線1m', exact: true })).toBeVisible();

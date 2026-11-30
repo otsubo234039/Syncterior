@@ -2,7 +2,7 @@ import { openLayout } from './fixtures/workspace.js';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
 test('平面図のドラッグとキャンセル後も操作でき通常3Dへ戻れる', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await waitForSceneToSettle(page);
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   const bed = page.getByRole('button', { name: 'ダブルベッドを選択', exact: true });

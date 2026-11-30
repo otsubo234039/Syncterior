@@ -3,7 +3,7 @@ import { expect } from './test.js';
 export async function enterLayout(page) {
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
 }
-export async function openLayout(page, url = '/') {
+export async function openLayout(page, url = '/planner') {
   await page.goto(url); await enterLayout(page);
 }
 export async function reloadLayout(page) {

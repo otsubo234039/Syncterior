@@ -68,7 +68,7 @@ test('共有APIは重なる更新と同時追加を確定せず、再送でも�
     expect(rejected.revision).toBe(snapshot.revision + 1);
     expect(rejected.appliedOperationIds.filter(id => id === update.id)).toHaveLength(1);
   }
-  await openLayout(page, `/?room=${shared.id}`);
+  await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   await expect(page.getByRole('button', { name: 'デスクを選択', exact: true })).toHaveCount(2);

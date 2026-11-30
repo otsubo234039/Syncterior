@@ -4,7 +4,7 @@ import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 test.use({ sceneMode: 'full' });
 
 test('マス目表示を切り替えると実WebGLの床グリッドが消える', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
   await waitForSceneToSettle(page);
@@ -16,7 +16,7 @@ test('マス目表示を切り替えると実WebGLの床グリッドが消える
 });
 
 test('床と壁の画像テクスチャを選択すると対応する実画像へ切り替わる', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
   await waitForSceneToSettle(page);
@@ -61,7 +61,7 @@ test('床と壁の画像テクスチャを選択すると対応する実画像�
 
 test('静止中は描画を止め、家具と視点の変更時に3D表示を更新する', async ({ page }) => {
   await startWithEmptyRoom(page);
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();

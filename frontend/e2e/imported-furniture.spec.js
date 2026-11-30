@@ -5,7 +5,7 @@ import { test, expect } from './fixtures/test.js';
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
 
 test('画像から作成した間取りで家具を追加・編集・保存・復元・削除できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact:true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg',import.meta.url)));
   await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();

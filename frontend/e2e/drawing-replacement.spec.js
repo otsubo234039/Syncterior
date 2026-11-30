@@ -15,7 +15,7 @@ async function seedOldLayout(page) {
 }
 
 test('新しい画像で前の図面・下絵を消し、解析途中に図面ファイルを開いても古い結果と履歴を残さない', async ({ page }) => {
-  await seedOldLayout(page); await page.goto('/');
+  await seedOldLayout(page); await page.goto('/planner');
   const before = await savedPlan(page);
   await importDrawingImage(page);
   await expect(editDrawing(page).locator('image')).toBeVisible();
@@ -54,7 +54,7 @@ test('画像の読み込み中に後から選んだ図面ファイルを、古�
       return text.call(this);
     };
   });
-  await page.goto('/'); await openImageImport(page);
+  await page.goto('/planner'); await openImageImport(page);
   const bytes = await page.evaluate(() => {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 64;
     return canvas.toDataURL('image/png').split(',')[1];
@@ -72,7 +72,7 @@ test('画像の読み込み中に後から選んだ図面ファイルを、古�
 });
 
 test('別の間取り画像を取り込んで保存・再読込しても以前の家具に妨げられず3Dを表示できる', async ({ page }) => {
-  await seedOldLayout(page); await page.goto('/');
+  await seedOldLayout(page); await page.goto('/planner');
   const before = await savedPlan(page);
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
@@ -104,7 +104,7 @@ test('別の間取り画像を取り込んで保存・再読込しても以前�
 });
 
 test('同じ図面のサイズ補正では保存・再読込後も家具を消さず収まらない反映を拒否する', async ({ page }) => {
-  await seedOldLayout(page); await page.goto('/'); const before = await savedPlan(page);
+  await seedOldLayout(page); await page.goto('/planner'); const before = await savedPlan(page);
   await openImageImport(page);
   await calibrateDrawing(page, .5);
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
@@ -117,7 +117,7 @@ test('同じ図面のサイズ補正では保存・再読込後も家具を消�
 });
 
 test('別の図面ファイルは家具なしで生成し、同じ図面ファイルを開き直すと家具を維持する', async ({ page }) => {
-  await seedOldLayout(page); await page.goto('/');
+  await seedOldLayout(page); await page.goto('/planner');
   const plan = { ...editablePlan, name: '別の図面ファイル', walls: [] };
   await openDrawingTools(page);
   const input = page.getByLabel('図面ファイルを開く', { exact: true });
