@@ -15,6 +15,8 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
     if (!localStorage.getItem('syncterior.personal-room')) localStorage.setItem('syncterior.personal-room',JSON.stringify({version:2,room:{planKey:'custom',items:[],customPlan:{version:1,name:'モデル取込の床',w:6,d:5,h:2.5,wallThickness:.1,floors:[{id:'floor',kind:'room',points:[[0,0],[6,0],[6,5],[0,5]]}],walls:[]}}}));
   });
   await openLayout(page);
+  await page.getByRole('combobox', { name: '床', exact: true }).selectOption('carpet');
+  await page.getByRole('combobox', { name: '壁', exact: true }).selectOption('gray');
   const panel=await upload(page);
   await expect(page.getByRole('img',{name:'取り込む家具のプレビュー'})).toBeVisible();
   await page.getByLabel('家具の名前',{exact:true}).fill('写真から作った机');
@@ -43,6 +45,8 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
     expect(models[0].assetId).toBe(models[1].assetId); expect(models[0].id).not.toBe(models[1].id);
   }
   await reloadLayout(page);
+  await expect(page.getByRole('combobox', { name: '床', exact: true })).toHaveValue('carpet');
+  await expect(page.getByRole('combobox', { name: '壁', exact: true })).toHaveValue('gray');
   await page.getByRole('button',{name:'平面図',exact:true}).click();
   await page.getByRole('button',{name:'写真から作った机を選択',exact:true}).click();
   await expect(page.getByLabel('左右位置 (X)')).toHaveValue('1.0');

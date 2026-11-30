@@ -76,3 +76,23 @@ test('モデル保存領域が使えなくても原本をこの画面で利用�
   assert.deepEqual(await loadFurnitureAsset(first.assetId),bytes);
   await assert.rejects(loadFurnitureAsset('b'.repeat(64)));
 });
+
+
+test('取込家具の第3版と床壁テクスチャ・元図面IDを一緒に復元し、不正設定では保存を上書きしない', () => {
+  const { local, data } = localStorage();
+  const surfaces = { floor: 'carpet', wall: 'concrete' };
+  for (const custom of [false, true]) {
+    const layout = custom ? { ...room(), planKey: 'custom', customPlan: newDrawing() } : room();
+    const drawingId = custom ? 'drawing-model' : undefined;
+    assert.equal(local.save(layout, drawingId, surfaces).error, '');
+    const raw = data.get(LOCAL_ROOM_KEY);
+    assert.equal(JSON.parse(raw).version, 3);
+    assert.deepEqual(local.load(), { room: layout, error: '', surfaces,
+      ...(custom ? { drawingId } : {}) });
+    assert.ok(local.save(layout, drawingId, { floor: 'missing', wall: 'white' }).error);
+    assert.equal(data.get(LOCAL_ROOM_KEY), raw);
+    data.set(LOCAL_ROOM_KEY, JSON.stringify({ ...JSON.parse(raw), surfaces: { floor: 'wood', wall: 'sage' } }));
+    assert.deepEqual(local.load().surfaces, { floor: 'natural', wall: 'gray' });
+    assert.deepEqual(local.load().room, layout);
+  }
+});
