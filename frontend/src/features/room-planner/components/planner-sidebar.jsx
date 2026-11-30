@@ -1,5 +1,5 @@
 import React from 'react';
-import { Armchair, BedDouble, Box, Lamp, Monitor, Refrigerator, Sofa, Tv } from 'lucide-react';
+import { Armchair, BedDouble, Box, Lamp, Monitor, Refrigerator, Sofa, Trash2, Tv } from 'lucide-react';
 import { plans } from '../data/plans';
 import { catalog } from '../data/catalog';
 import { surfacePresets } from '../data/surfaces';
@@ -17,6 +17,10 @@ export function PlannerSidebar({
   planKey,
   changePlan,
   addItem,
+  items,
+  selected,
+  setSelected,
+  removeItem,
   editable = true,
   canAdd = true,
   custom = false,
@@ -43,5 +47,19 @@ export function PlannerSidebar({
     {custom && <p className="sharing-limit">家具は床と壁に収まる位置へ追加します。図面から作成した間取りは個人保存のみ対応しています。</p>}
     {!canAdd && <p className="sharing-limit" role="status">家具は200点まで配置できます。</p>}
     {children}
+    <section className="placed-furniture" role="region" aria-labelledby="placed-furniture-title">
+      <div className="section-heading"><span className="step">04</span><div><h2 id="placed-furniture-title">配置中の家具</h2><p>{items.length}点</p></div></div>
+      {items.length ? <ul className="placed-furniture-list">{items.map((item, index) => <li key={item.id}>
+        <div className={`placed-furniture-card${selected === item.id ? ' selected' : ''}`}>
+          <button type="button" className="placed-furniture-select" aria-pressed={selected === item.id}
+            aria-label={`${item.name}を選択 (${index + 1})`} onClick={() => setSelected(item.id)}>
+            <span className="placed-furniture-name">{item.name}</span>
+            <small className="placed-furniture-size">{item.w.toFixed(2)} × {item.d.toFixed(2)} × {item.h.toFixed(2)} m</small>
+          </button>
+          <button type="button" className="placed-furniture-delete" aria-label={`${item.name}を削除 (${index + 1})`}
+            onClick={() => removeItem(item.id)}><Trash2 size={16} /></button>
+        </div>
+      </li>)}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
+    </section>
    </aside>;
 }
