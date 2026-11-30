@@ -18,7 +18,8 @@ test('家具の重なる移動・回転を拒否し、接触位置と同じ座�
   const z = page.getByLabel('前後位置 (Z)');
   await z.fill('0');
   await x.fill('0.84');
-  await expect(x).toHaveValue('0.84');
+  await expect(x).toHaveValue('0.8');
+  await expect.poll(async () => (await saved(page))[1].x).toBe(.84);
   await expect(page.getByRole('alert')).toHaveCount(0);
   const touching = await saved(page);
   await x.fill('0');
