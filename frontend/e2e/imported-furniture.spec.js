@@ -5,7 +5,7 @@ import { test, expect } from './fixtures/test.js';
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
 
 test('画像から作成した間取りで家具を追加・編集・保存・復元・削除できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact:true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg',import.meta.url)));
   await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
@@ -32,7 +32,7 @@ test('取込間取りに収まらない家具は追加せず理由を表示す�
   await page.addInitScript(()=>localStorage.setItem('syncterior.personal-room',JSON.stringify({version:2,room:{planKey:'custom',items:[],customPlan:{version:1,name:'狭い間取り',w:1,d:1,h:2.5,wallThickness:.1,floors:[{id:'floor',kind:'room',points:[[0,0],[1,0],[1,1],[0,1]]}],walls:[]}}})));
   await openLayout(page);
   await page.getByRole('button',{name:/^デスク/}).click();
-  await expect(page.getByRole('alert')).toContainText('収まる位置が見つかりません');
+  await expect(page.getByRole('alert')).toContainText('家具を配置できません');
   expect((await saved(page)).room.items).toHaveLength(0);
   await page.getByRole('button',{name:/^ダイニングチェア/}).click();
   await expect(page.getByRole('alert')).toHaveCount(0);

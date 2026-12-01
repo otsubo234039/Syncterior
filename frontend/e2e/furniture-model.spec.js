@@ -15,6 +15,8 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
     if (!localStorage.getItem('syncterior.personal-room')) localStorage.setItem('syncterior.personal-room',JSON.stringify({version:2,room:{planKey:'custom',items:[],customPlan:{version:1,name:'モデル取込の床',w:6,d:5,h:2.5,wallThickness:.1,floors:[{id:'floor',kind:'room',points:[[0,0],[6,0],[6,5],[0,5]]}],walls:[]}}}));
   });
   await openLayout(page);
+  await page.getByRole('combobox', { name: '床', exact: true }).selectOption('carpet');
+  await page.getByRole('combobox', { name: '壁', exact: true }).selectOption('gray');
   const panel=await upload(page);
   await expect(page.getByRole('img',{name:'取り込む家具のプレビュー'})).toBeVisible();
   await page.getByLabel('家具の名前',{exact:true}).fill('写真から作った机');
@@ -28,6 +30,7 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
   const before=(await saved(page)).room.items.find(item=>item.type==='model');
   expect(before).toMatchObject({w:1.4,d:.7,h:.75,modelUp:'y',modelFront:1});
   await page.getByLabel('家具の色').fill('#123456');
+  await page.getByLabel('前後位置 (Z)').fill('1.3');
   await page.getByLabel('左右位置 (X)').fill('1');
   await page.getByRole('button',{name:'90° 回転'}).click();
   await expect.poll(async()=> (await saved(page)).room.items.find(item=>item.type==='model').rot).toBeCloseTo(Math.PI/2);
@@ -43,6 +46,8 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
     expect(models[0].assetId).toBe(models[1].assetId); expect(models[0].id).not.toBe(models[1].id);
   }
   await reloadLayout(page);
+  await expect(page.getByRole('combobox', { name: '床', exact: true })).toHaveValue('carpet');
+  await expect(page.getByRole('combobox', { name: '壁', exact: true })).toHaveValue('gray');
   await page.getByRole('button',{name:'平面図',exact:true}).click();
   await page.getByRole('button',{name:'写真から作った机を選択',exact:true}).click();
   await expect(page.getByLabel('左右位置 (X)')).toHaveValue('1.0');
@@ -72,7 +77,7 @@ test('外部参照を拒否し、収まらない寸法や取消・モード切�
   await expect(page.getByRole('img',{name:'取り込む家具のプレビュー'})).toBeVisible();
   await panel.getByLabel('幅 (m)',{exact:true}).fill('20');
   await page.getByRole('button',{name:'この家具を配置'}).click();
-  await expect(panel.getByRole('alert')).toContainText('収まる位置が見つかりません');
+  await expect(panel.getByRole('alert')).toContainText('家具を配置できません');
   await page.getByRole('button',{name:'取り込みを中止'}).click();
   await expect(page.getByRole('button',{name:'この家具を配置'})).toHaveCount(0);
   await upload(page);
@@ -89,6 +94,7 @@ test('モデル保存領域が拒否されても取込家具を編集し、再�
   await expect(page.getByRole('button',{name:'この家具を配置'})).toBeVisible();
   await page.getByRole('button',{name:'この家具を配置'}).click();
   await expect(panel.getByRole('alert')).toContainText('再取り込みが必要');
+  await page.getByLabel('前後位置 (Z)').fill('1.3');
   await page.getByLabel('左右位置 (X)').fill('1');
   await expect.poll(async()=> (await saved(page)).room.items.find(item=>item.type==='model').x).toBe(1);
 });

@@ -10,7 +10,7 @@ import { calibrateDrawing, calibrateDrawingByRoom } from './fixtures/floor-plan.
 for (const [name, width] of [['デスクトップ幅', 1440], ['モバイル幅', 390]]) {
   test(`${name}で自動認識した部屋の帖数補正を保存とは分けて実WebGLに反映できる`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/');
+    await page.goto('/planner');
     await openImageImport(page);
     await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/colored.jpg', import.meta.url)));
     await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();

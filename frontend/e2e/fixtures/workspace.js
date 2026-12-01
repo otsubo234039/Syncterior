@@ -3,7 +3,7 @@ import { expect } from './test.js';
 export async function enterLayout(page) {
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
 }
-export async function openLayout(page, url = '/') {
+export async function openLayout(page, url = '/planner') {
   await page.goto(url); await enterLayout(page);
 }
 export async function reloadLayout(page) {
@@ -27,4 +27,14 @@ export async function convertAndPreview(page) {
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
   await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
   await previewDrawing(page);
+}
+
+export async function startWithEmptyRoom(page) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('syncterior.personal-room')) {
+      localStorage.setItem('syncterior.personal-room', JSON.stringify({
+        version: 1, room: { planKey: 'studio', items: [] },
+      }));
+    }
+  });
 }

@@ -1,4 +1,5 @@
-import { SIMULATOR_URL } from '../config.js'
+import React from 'react';
+import { LOGIN_URL, SIMULATOR_URL } from '../config.js'
 
 const pills = ['間取りをつくる', '家具を置く', 'みんなで確かめる']
 
@@ -33,8 +34,8 @@ export default function Hero() {
               いま持っている家具を、そのままのサイズで部屋に置く。ふたりで、みんなで、同じ部屋を見ながらレイアウトを決められる、家具配置シミュレーターです。
             </p>
             <div className="btns">
-              <a className="btn" href={SIMULATOR_URL}>登録なしで試してみる</a>
-              <a className="btn ghost" href="#features">特徴を見る</a>
+              <a className="btn" href={LOGIN_URL}>ログイン</a>
+              <a className="btn ghost" href={SIMULATOR_URL}>登録なしで試してみる</a>
             </div>
             <p className="note">プロトタイプ版 ・ ブラウザだけで動きます</p>
           </div>

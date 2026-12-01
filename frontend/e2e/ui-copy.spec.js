@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test.js';
 
 test('削除対象の説明を表示せず、図面編集・3D表示・共有の操作を残す', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
   await expect(page.getByText('未保存', { exact: true })).toBeVisible();
   await expect(page.getByRole('contentinfo')).toContainText('家具寸法は目安です。実際の製品寸法をご確認ください。');

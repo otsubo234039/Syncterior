@@ -136,3 +136,30 @@ test('境界に接する家具は重なりとせず、わずかでも重なる�
   assert.equal(furnitureRectanglesOverlap(first, touching), false);
   assert.equal(furnitureRectanglesOverlap(first, overlapping), true);
 });
+
+
+test('接触している家具の移動・回転を拒否しても、後続の有効な移動と確定snapshotは一致する', () => {
+  const desk = { ...catalog[3], id: 'desk', x: 0, z: 0, rot: 0 };
+  const chair = { ...catalog[4], id: 'chair', x: .84, z: 0, rot: 0 };
+  const original = { ...room(desk), items: [desk, chair] };
+  const operations = [
+    { type: 'update', id: chair.id, patch: { x: 0 } },
+    { type: 'rotate', id: chair.id },
+    { type: 'update', id: chair.id, patch: { z: 1 } },
+    { type: 'rotate', id: chair.id },
+  ];
+  const rejected = operations.slice(0, 2).reduce(applyRoomOperation, original);
+  assert.deepEqual(rejected, original);
+  const confirmed = operations.reduce(applyRoomOperation, original);
+  assert.equal(confirmed.items[1].rot, Math.PI / 2);
+  assert.equal(confirmed.items[1].z, 1);
+  const pending = operations.map((operation, id) => ({ id, planVersion: 0, operation }));
+  assert.deepEqual(projectRoom(original, pending), confirmed);
+  assert.equal(original.items[1], chair);
+});
+
+test('家具で床全体が埋まっていると追加先を返さず、不正な寸法も追加しない', () => {
+  const occupied = { ...bed(), id: 'occupied', w: plans.studio.w, d: plans.studio.d };
+  assert.equal(findFurniturePositionInRoom({ ...bed(), id: 'new' }, plans.studio, [occupied]), null);
+  assert.equal(findFurniturePositionInRoom({ ...bed(), w: NaN }, plans.studio), null);
+});

@@ -7,11 +7,11 @@ const saving = page => page.getByRole('region', { name: '個人配置の保存' 
 const saved = page => page.evaluate(key => localStorage.getItem(key), KEY);
 
 test('個人編集を再読み込みと別タブで復元し、保存だけを消去して次の編集から再保存できる', async ({ page, context }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^1LDK/ }).click();
   await page.getByRole('button', { name: /^デスク/ }).click();
+  await page.getByLabel('前後位置 (Z)').fill('1.5');
   await page.getByLabel('左右位置 (X)').fill('0.7');
-  await page.getByLabel('前後位置 (Z)').fill('-0.5');
   await page.getByLabel('家具の色').fill('#123456');
   await page.getByRole('button', { name: '90° 回転' }).click();
   await expect(saving(page)).toContainText('保存しました');
@@ -20,7 +20,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   expect(data.version).toBe(1);
   expect(Object.keys(data.room).sort()).toEqual(['items', 'planKey']);
   const desk = data.room.items.find(item => item.type === 'desk');
-  expect(desk).toMatchObject({ x: .7, z: -.5, color: '#123456', rot: Math.PI / 2 });
+  expect(desk).toMatchObject({ x: .7, z: 1.5, color: '#123456', rot: Math.PI / 2 });
   await reloadLayout(page);
   await expect(page.getByRole('heading', { name: '1LDK' })).toBeVisible();
   await expect(count(page)).toContainText('5');
@@ -47,7 +47,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
 });
 
 test('破損した個人保存は案内して初期配置を表示し、編集すると有効な保存へ更新する', async ({ page }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.evaluate(key => localStorage.setItem(key, '{broken'), KEY);
   await reloadLayout(page);
   await expect(saving(page)).toContainText('読み込めませんでした');
@@ -70,7 +70,7 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
       };
     }
   }, KEY);
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await expect(saving(page)).toContainText('読み込めませんでした');
   await page.getByRole('button', { name: /^デスク/ }).click();
   await expect(count(page)).toContainText('5');
@@ -86,7 +86,7 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
 });
 
 test('共有リンクは個人配置を送信せず、共有の確定・未確定操作と退出でも個人保存を上書きしない', async ({ page, request }) => {
-  await openLayout(page, '/');
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^ファミリー/ }).click();
   await page.getByRole('button', { name: /^デスク/ }).click();
   const personal = await saved(page);
@@ -95,7 +95,7 @@ test('共有リンクは個人配置を送信せず、共有の確定・未確�
   const shared = await response.json();
   const posts = [];
   page.on('request', request => { if (request.method() === 'POST') posts.push(request.url()); });
-  await openLayout(page, `/?room=${shared.id}`);
+  await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   await expect(count(page)).toContainText('0');
   await expect(saving(page)).toHaveCount(0);

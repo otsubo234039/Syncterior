@@ -6,7 +6,7 @@ import { seedEditablePlan, editablePlan, pickEditPoint } from './fixtures/plan-e
 const stored = page => page.evaluate(() => ({ drawing: JSON.parse(localStorage.getItem('syncterior.drawing')), room: localStorage.getItem('syncterior.personal-room') }));
 
 test('初期表示の図面を3Dなしで作図・保存し、再読込して同じ壁と高さを復元できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await expect(page.getByRole('button', { name: '図面モード', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('canvas')).toHaveCount(0);
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
@@ -30,7 +30,7 @@ test('初期表示の図面を3Dなしで作図・保存し、再読込して同
 });
 
 test('図面ファイルを往復し、破損ファイルを拒否して現在の図面と保存を維持する', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   const file = page.getByLabel('図面ファイルを開く', { exact: true });
   await file.setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, plan: editablePlan })) });
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
@@ -48,7 +48,7 @@ test('図面ファイルを往復し、破損ファイルを拒否して現在�
 });
 
 test('未保存の図面はモード切替で維持し、別図面の読み込みでは確認なしで編集と履歴を置き換える', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [1,1]); await pickEditPoint(page, [7,1]);
@@ -82,7 +82,7 @@ test('図面の保存失敗を案内し、編集とファイル書き出しを�
       return write.call(this, key, value);
     };
   });
-  await page.goto('/');
+  await page.goto('/planner');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('図面を保存できません');
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
@@ -98,7 +98,7 @@ test('図面の保存失敗を案内し、編集とファイル書き出しを�
 });
 
 test('既存の個人配置から図面を開き、保存だけでは家具配置を上書きしない', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/');
+  await seedEditablePlan(page); await page.goto('/planner');
   const before = await stored(page);
   await page.getByRole('button', { name: '壁1を選択', exact: true }).focus(); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '壁の終点', exact: true }).focus(); await page.keyboard.press('Shift+ArrowDown');
@@ -111,7 +111,7 @@ test('既存の個人配置から図面を開き、保存だけでは家具配�
 });
 
 test('画像を使わず寸法を指定して新しい図面を作成できる', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/planner');
   await openDrawingTools(page);
   await page.locator('.drawing-new > summary').click();
   await page.locator('.drawing-new').getByLabel('図面名', { exact: true }).fill('手描きの図面');
@@ -125,7 +125,7 @@ test('画像を使わず寸法を指定して新しい図面を作成できる',
 });
 
 test('端点のドラッグ中に図面を読み込んでも古い編集の後始末で図面を上書きしない', async ({ page }) => {
-  await seedEditablePlan(page); await page.goto('/');
+  await seedEditablePlan(page); await page.goto('/planner');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.getByRole('button', { name: '壁1を選択', exact: true }).click();
   const endpoint = page.getByRole('button', { name: '壁の終点', exact: true });

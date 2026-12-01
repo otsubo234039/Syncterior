@@ -32,8 +32,8 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   await page.getByRole('button', { name: '3D', exact: true }).click();
   await expect(guest.getByRole('button', { name: '3D', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const guestDraws = sceneMode === 'full' ? await drawCalls(guest) : 0;
-  await page.getByLabel('左右位置 (X)').fill('99');
   await page.getByLabel('前後位置 (Z)').fill('99');
+  await page.getByLabel('左右位置 (X)').fill('99');
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
   await page.getByRole('button', { name: '90° 回転' }).click();
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');

@@ -26,7 +26,7 @@ async function expectUnderlayVisible(page, testInfo, name) {
 }
 
 test('部屋のクリック・タップと補正後も下絵を表示し、キーボードで部屋と頂点の選択が分かる', async ({ page, isMobile }, testInfo) => {
-  await page.goto('/'); await openImageImport(page);
+  await page.goto('/planner'); await openImageImport(page);
   const png = await page.evaluate(() => {
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 400;
     const context = canvas.getContext('2d'); context.fillStyle = '#fff'; context.fillRect(0, 0, 400, 400);

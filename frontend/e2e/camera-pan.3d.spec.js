@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { openLayout } from './fixtures/workspace.js';
+import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect, drawCalls, waitForSceneToSettle } from './fixtures/test.js';
 
 const saved = page => page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
@@ -49,8 +49,10 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
 }
 
 test('家具上のホイール押し込みで平行移動し、キャンセル・画面離脱で停止して回転とズームも維持する', async ({ page }) => {
+  await startWithEmptyRoom(page);
   await openLayout(page); await page.getByRole('button', { name: /^デスク/ }).click();
   await page.getByLabel('左右位置 (X)').fill('0.5');
+  await expect(page.getByLabel('左右位置 (X)')).toHaveValue('0.5');
   const beforeSave = await saved(page), canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded(); await waitForSceneToSettle(page);
   const box = await canvas.boundingBox(), camera = new PerspectiveCamera(42, box.width / box.height, .1, 1000);

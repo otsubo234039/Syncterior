@@ -8,7 +8,7 @@ test('3Dモジュールの取得中に読み込み表示を出し、平面図へ
   const gate = new Promise(resolve => { release = resolve; });
   const started = new Promise(resolve => { requested = resolve; });
   await page.route(viewportModule, async route => { requested(); await gate; await route.fallback(); });
-  await page.goto('/');
+  await page.goto('/planner');
   await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
   await expect(loading(page)).toHaveCount(0);
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click(); await started;
@@ -32,7 +32,7 @@ test('3Dモジュールの取得中に読み込み表示を出し、平面図へ
 
 test('3Dモジュールを開けない場合は読み込みを終えて、平面図で編集を続けられる', async ({ page }) => {
   await page.route(viewportModule, route => route.fulfill({ contentType: 'text/javascript', body: 'throw new Error("3D module unavailable"); export default function Viewport() { return null; }' }));
-  await page.goto('/');
+  await page.goto('/planner');
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveText('3Dを表示できませんでした。');
   await expect(loading(page)).toHaveCount(0);

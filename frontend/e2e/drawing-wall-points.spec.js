@@ -29,7 +29,7 @@ async function startDrag(page, side, offset) {
 
 for (const [label, side, offset] of [['白い点の内側', 'start', 2], ['白い点の周囲12px', 'end', 12]]) {
   test(`${label}から壁の${side === 'start' ? '始点' : '終点'}をドラッグし、履歴・保存・再読込を利用できる`, async ({ page }) => {
-    await seedEditablePlan(page); await page.goto('/');
+    await seedEditablePlan(page); await page.goto('/planner');
     const personal = await page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
     await selectWall(page);
     await startDrag(page, side, offset);
@@ -55,7 +55,7 @@ for (const [label, side, offset] of [['白い点の内側', 'start', 2], ['白�
 
 for (const reason of ['Esc', 'pointercancel', 'lostpointercapture', 'blur']) {
   test(`壁の頂点を周囲からドラッグして${reason}で取り消すと形状と履歴を戻し、再び操作できる`, async ({ page }) => {
-    await seedEditablePlan(page); await page.goto('/'); await selectWall(page);
+    await seedEditablePlan(page); await page.goto('/planner'); await selectWall(page);
     await startDrag(page, 'end', 12);
     if (reason === 'Esc') await page.keyboard.press('Escape');
     if (reason === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));

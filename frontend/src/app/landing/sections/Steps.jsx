@@ -1,3 +1,5 @@
+import React from 'react';
+
 const steps = [
   {
     title: '間取りをつくる',

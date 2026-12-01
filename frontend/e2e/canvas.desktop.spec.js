@@ -1,11 +1,12 @@
-import { openLayout } from './fixtures/workspace.js';
+import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
 test.use({ sceneMode: 'full' });
 
 test('実際の3Dキャンバス上で家具をドラッグできる', async ({ page }) => {
-  await openLayout(page, '/');
+  await startWithEmptyRoom(page);
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   await page.getByLabel('左右位置 (X)').fill('0.5');
   const canvas = page.locator('canvas');
@@ -31,7 +32,8 @@ test('実際の3Dキャンバス上で家具をドラッグできる', async ({ 
 });
 
 test('回転した家具を壁際へドラッグしても外形が部屋に収まり、そのまま内側へ戻せる', async ({ page }) => {
-  await openLayout(page, '/');
+  await startWithEmptyRoom(page);
+  await openLayout(page, '/planner');
   await page.getByRole('button', { name: /^デスク/ }).click();
   await page.getByRole('button', { name: '90° 回転' }).click();
   const xInput = page.getByLabel('左右位置 (X)');
@@ -64,4 +66,39 @@ test('回転した家具を壁際へドラッグしても外形が部屋に収�
     await page.mouse.up();
   }
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
+});
+
+
+test('実3Dのドラッグで他の家具との重なりを防ぎ、空いた場所へ続けて移動できる', async ({ page }) => {
+  await startWithEmptyRoom(page);
+  await openLayout(page);
+  await page.getByRole('button', { name: /^デスク/ }).click();
+  await page.getByRole('button', { name: /^ダイニングチェア/ }).click();
+  await page.getByLabel('前後位置 (Z)').fill('0');
+  await page.getByLabel('左右位置 (X)').fill('1.2');
+  const canvas = page.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  await waitForSceneToSettle(page);
+  const bounds = await canvas.boundingBox();
+  const camera = new PerspectiveCamera(42, bounds.width / bounds.height, .1, 1000);
+  camera.position.set(8, 7, 9); camera.lookAt(0, .5, 0); camera.updateMatrixWorld();
+  const screen = (x, z) => {
+    const point = new Vector3(x, .74, z).project(camera);
+    return [bounds.x + (point.x + 1) * bounds.width / 2, bounds.y + (1 - point.y) * bounds.height / 2];
+  };
+  await page.mouse.move(...screen(0, 0));
+  await page.mouse.down();
+  try {
+    await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
+    await page.mouse.move(...screen(1.2, 0), { steps: 12 });
+    await expect(page.getByRole('alert')).toContainText('家具が重なるため移動できません');
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room'))
+      .room.items.find(item => item.type === 'desk').x)).toBeLessThanOrEqual(.36 + 1e-8);
+    await page.mouse.move(...screen(0, 1), { steps: 12 });
+    await expect(page.getByLabel('左右位置 (X)')).toHaveValue('0.0');
+    await expect(page.getByLabel('前後位置 (Z)')).toHaveValue('1.0');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  } finally {
+    await page.mouse.up();
+  }
 });

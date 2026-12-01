@@ -1,3 +1,4 @@
+import React from 'react';
 import { SIMULATOR_URL, GITHUB_URL } from '../config.js'
 
 export default function Footer() {
