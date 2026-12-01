@@ -99,6 +99,12 @@ test('家具を追加し、選択した家具の編集・回転・削除がで�
   await page.getByLabel('左右位置 (X)').fill('0.5');
   await expect(page.getByLabel('左右位置 (X)')).toHaveValue('0.5');
   await expect(page.getByLabel('前後位置 (Z)')).toHaveValue('1.5');
+  await page.getByLabel('家具の幅 (W)').fill('0.9');
+  await page.getByLabel('家具の奥行 (D)').fill('0.45');
+  await page.getByLabel('家具の高さ (H)').fill('0.8');
+  await expect(page.getByLabel('家具の幅 (W)')).toHaveValue('0.90');
+  await expect(page.getByLabel('家具の奥行 (D)')).toHaveValue('0.45');
+  await expect(page.getByLabel('家具の高さ (H)')).toHaveValue('0.8');
   await page.getByLabel('家具の色').fill('#123456');
   await expect(page.getByLabel('家具の色')).toHaveValue('#123456');
   await page.getByRole('button', { name: '90° 回転' }).click();
@@ -144,4 +150,26 @@ test('長方形家具を壁際で回転・数値移動しても各方向の境�
     await expect(x).toHaveValue((sign * maxX).toFixed(1));
     await expect(z).toHaveValue((sign * maxZ).toFixed(1));
   }
+});
+
+test('サイズ変更の拒否後も同じ位置を入力でき、寸法を保存・復元できる', async ({ page }) => {
+  await startWithEmptyRoom(page);
+  await openLayout(page);
+  await page.getByRole('button', { name: /^デスク/ }).click();
+  const width = page.getByLabel('家具の幅 (W)');
+  await width.fill('0.9');
+  await page.getByLabel('家具の高さ (H)').fill('0.8');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.items[0]);
+  await expect.poll(async () => (await saved()).w).toBe(0.9);
+  const before = await saved();
+  await width.fill('20');
+  await expect(page.getByRole('alert')).toContainText('家具のサイズを変更できません');
+  expect(await saved()).toEqual(before);
+  const x = page.getByLabel('左右位置 (X)');
+  // 表示と異なる表記で同じ数値を入力し、Reactの変更イベントを発生させる。
+  await x.fill(before.x.toFixed(2));
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
+  expect(await saved()).toEqual(before);
 });
