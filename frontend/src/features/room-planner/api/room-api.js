@@ -6,16 +6,32 @@ export class RoomApiError extends Error {
   }
 }
 
+// ログイン中なら ID トークンを返す関数。main.jsx で設定する(未設定ならトークンを付けない)
+let authTokenProvider;
+export function setAuthTokenProvider(provider) {
+  authTokenProvider = provider;
+}
+
 // Set this to /api for a same-origin API, or to an external HTTPS API base URL.
-export function createRoomApi(baseUrl, { fetcher = globalThis.fetch, EventSourceClass = globalThis.EventSource } = {}) {
+export function createRoomApi(baseUrl, { fetcher = globalThis.fetch, EventSourceClass = globalThis.EventSource, getAuthToken } = {}) {
   const base = baseUrl?.replace(/\/$/, '');
   async function request(path, options = {}) {
     if (!base) throw new RoomApiError('共同編集は現在利用できません。個人での編集は引き続き利用できます。', 503);
+    let token;
+    try {
+      token = await getAuthToken?.();
+    } catch {
+      token = undefined;
+    }
     let response;
     try {
       response = await fetcher(`${base}/rooms${path}`, {
         ...options,
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          // Cognito オーソライザーは ID トークンをそのまま受け取る(Bearer は付けない)
+          ...(token ? { Authorization: token } : {}),
+        },
       });
     } catch {
       throw new RoomApiError('共有サーバーに接続できません。接続を確認してください。', 0);
@@ -62,4 +78,4 @@ export function resolveRoomApiUrl(runtimeConfig, buildTimeUrl) {
 export const roomApi = createRoomApi(resolveRoomApiUrl(
   globalThis.SYNCTERIOR_CONFIG,
   import.meta.env?.VITE_ROOM_API_URL,
-));
+), { getAuthToken: () => authTokenProvider?.() });
