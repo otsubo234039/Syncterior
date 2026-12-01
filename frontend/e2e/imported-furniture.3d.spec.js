@@ -1,4 +1,4 @@
-import { openLayout, reloadLayout } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, reloadLayout } from './fixtures/workspace.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
@@ -9,7 +9,7 @@ const layout={version:2,room:{planKey:'custom',items:[],customPlan:{version:1,na
 test('取込間取りの実際の3D家具をドラッグ・回転し、壁沿いに滑らせて反対側へ移動・保存できる',async({page},testInfo)=>{
   await page.addInitScript(value=>{if(!localStorage.getItem('syncterior.personal-room'))localStorage.setItem('syncterior.personal-room',JSON.stringify(value));},layout);
   await openLayout(page, '/planner');
-  await page.getByRole('button',{name:/^デスク/}).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByRole('button',{name:'90° 回転'}).click();
   const canvas=page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();

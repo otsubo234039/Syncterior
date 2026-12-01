@@ -1,4 +1,4 @@
-import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
 test.use({ sceneMode: 'full' });
@@ -62,7 +62,7 @@ test('床と壁の画像テクスチャを選択すると対応する実画像�
 test('静止中は描画を止め、家具と視点の変更時に3D表示を更新する', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
   const calls = () => page.evaluate(() => window.__e2eDrawCalls);

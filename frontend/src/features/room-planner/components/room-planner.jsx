@@ -24,6 +24,7 @@ export function RoomPlanner({ generateFurnitureModel = null }) {
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
     <PlannerSidebar planKey={planKey} changePlan={changePlan} addItem={addItem}
       editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
+      wallConvertible={collaboration.status === 'local' && !planner.customPlan}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}>
       {collaboration.status === 'local' && <>
         <FurnitureGenerator generation={planner.furnitureGeneration} canAdd={items.length < 200} importing={planner.furnitureImport.busy} />

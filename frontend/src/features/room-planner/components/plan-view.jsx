@@ -34,13 +34,29 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
       {plan.floors.map(floor => <polygon key={floor.id} points={floor.points.map(([x, z]) => `${x - plan.w / 2},${z - plan.d / 2}`).join(' ')} fill={floor.kind === 'balcony' ? '#f1efe7' : '#fff'} fillOpacity=".2" stroke="#bbc2bc" strokeWidth=".02" />)}
       {plan.walls.map(wall => {
         const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
-        return <g key={wall.id} transform={`translate(${wall.start[0] - plan.w / 2} ${wall.start[1] - plan.d / 2}) rotate(${Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]) * 180 / Math.PI})`}>
-          <path d={`M0 0 H${length}`} stroke="#46554c" strokeWidth={plan.wallThickness * (wall.thicknessRatio ?? 1)} />
+        const handle = items.find(item => item.wallId === wall.id);
+        return <g key={wall.id} transform={`translate(${wall.start[0] - plan.w / 2} ${wall.start[1] - plan.d / 2}) rotate(${Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]) * 180 / Math.PI})`}
+          {...(handle ? {
+            role: 'button', tabIndex: 0, 'aria-label': `${handle.name}を選択`, 'aria-pressed': selected === handle.id,
+            className: 'plan-furniture', style: { cursor: 'pointer' },
+            onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(handle.id); } },
+            onClick: event => { event.stopPropagation(); setSelected(handle.id); },
+            onPointerDown: event => {
+              if (event.button !== 0) return;
+              event.stopPropagation(); setSelected(handle.id);
+              const p = point(event);
+              if (!editable || !p) return;
+              stop(); event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = { id: handle.id, pointerId: event.pointerId, element: event.currentTarget, dx: handle.x - p.x, dz: handle.z - p.y };
+            },
+          } : {})}>
+          <path d={`M0 0 H${length}`} stroke={selected === handle?.id ? '#26795b' : '#46554c'} strokeWidth={plan.wallThickness * (wall.thicknessRatio ?? 1)} />
+          {handle && <path d={`M0 0 H${length}`} fill="none" stroke="transparent" strokeWidth=".3" />}
           {wall.openings.map(opening => <path key={opening.id} d={`M${opening.offset} 0 h${opening.width}`} stroke={opening.kind === 'window' ? '#83aebe' : '#fff'} strokeWidth={plan.wallThickness * (wall.thicknessRatio ?? 1) + .01} />)}
         </g>;
       })}
     </> : <rect x={-plan.w / 2} y={-plan.d / 2} width={plan.w} height={plan.d} fill="#fff" fillOpacity=".2" stroke="#46554c" strokeWidth=".09" />}
-    {items.map(item => <g key={item.id} role="button" tabIndex={0} aria-label={`${item.name}を選択`} aria-pressed={selected === item.id}
+    {items.filter(item => item.wallBacked !== true).map(item => <g key={item.id} role="button" tabIndex={0} aria-label={`${item.name}を選択`} aria-pressed={selected === item.id}
       className="plan-furniture" transform={`translate(${item.x} ${item.z})`}
       onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(item.id); } }}
       onPointerDown={event => {

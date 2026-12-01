@@ -1,4 +1,4 @@
-import { openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 const furnitureCount = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
@@ -60,7 +60,7 @@ test('床・壁のテクスチャを個人保存して再読み込み時に復�
   await wallSelector.selectOption('concrete');
   await expect(page.getByRole('region', { name: '個人配置の保存' })).toContainText('テクスチャ');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
-  expect(saved.surfaces).toEqual({ floor: 'carpet', wall: 'concrete' });
+  expect(saved.surfaces).toEqual({ floor: 'carpet', wall: 'concrete', wallMode: 'ghost' });
   await reloadLayout(page);
   await expect(page.getByRole('combobox', { name: '床', exact: true })).toHaveValue('carpet');
   await expect(wallSelector).toHaveValue('concrete');
@@ -68,7 +68,7 @@ test('床・壁のテクスチャを個人保存して再読み込み時に復�
 
 test('家具を追加し、選択した家具の編集・回転・削除ができる', async ({ page }) => {
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect(furnitureCount(page)).toContainText('5');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   // 追加位置から先に空いている手前側へ移して、既存家具との重なりを避ける。
@@ -98,14 +98,14 @@ test('共有API未設定でも共有リンク作成ボタンを押せて、何�
   await expect(page.locator('.sharing-notice')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect(furnitureCount(page)).toContainText('5');
 });
 
 test('長方形家具を壁際で回転・数値移動しても各方向の境界に収まり中央へ戻らない', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^ダブルベッド/ }).click();
+  await addCatalogItem(page, 'ダブルベッド');
   const x = page.getByLabel('左右位置 (X)');
   const z = page.getByLabel('前後位置 (Z)');
   await x.fill('99');

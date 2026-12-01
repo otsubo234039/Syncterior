@@ -11,6 +11,8 @@ import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea } from '../utils/floor-plan';
 import { createDrawingStorage, newDrawing, newDrawingId, legacyDrawingId } from '../utils/drawing-document';
 import { defaultSurfaces, isSurfaceSettings } from '../data/surfaces';
 import { constrainFurnitureToRoom, findFurniturePositionInRoom } from '../utils/furniture-bounds';
+import { findWallItemPosition, floorPlanFromPreset, isWallBackedItem, syncWallItems } from '../utils/wall-items';
+import { findWallMountPosition } from '../utils/wall-mount';
 import { modelDimensionsValid } from '../utils/imported-furniture';
 import { MAX_MODEL_BYTES } from '../utils/furniture-glb';
 import { saveFurnitureAsset } from '../utils/furniture-asset-storage';
@@ -176,10 +178,33 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   };
   const addItem = catalogItem => {
     if (items.length >= 200) return;
-    const initial = { ...catalogItem, id: uid(), x: 0, z: 0, rot: 0 };
-    const item = customPlan
-      ? findFurniturePosition(initial, customPlan, items)
-      : findFurniturePositionInRoom(initial, plan, items);
+    const { category, ...fields } = catalogItem;
+    const initial = { ...fields, id: uid(), x: 0, z: 0, rot: 0 };
+    let wallPlan = customPlan;
+    if (fields.wallBacked && !customPlan) {
+      // プリセット間取りは外周壁を持つ図面へ変換してから壁を追加する。共有中は変換できない。
+      if (collaboration.status !== 'local' || !Object.hasOwn(plans, planKey)) {
+        setPlacementError('壁の家具は図面モードの間取りでのみ配置できます。');
+        return;
+      }
+      wallPlan = floorPlanFromPreset(plans[planKey]);
+      session.dispatch({ type: 'change-plan', planKey: CUSTOM_PLAN_KEY, customPlan: wallPlan, items });
+      if (session.getSnapshot().room.planKey !== CUSTOM_PLAN_KEY) {
+        setPlacementError('家具が壁や床に収まらないため、壁の家具を追加できません。家具を移動してから再度お試しください。');
+        return;
+      }
+      sceneDrawingId.current = undefined;
+      setSelected(null);
+    }
+    const pose = fields.wallBacked ? findWallItemPosition(initial, wallPlan, items) : null;
+    const mountPose = fields.wallMount ? findWallMountPosition(initial, customPlan ?? plans[planKey]) : null;
+    const item = fields.wallBacked
+      ? (pose ? { ...initial, ...pose } : null)
+      : fields.wallMount
+        ? (mountPose ? { ...initial, ...mountPose } : null)
+        : customPlan
+          ? findFurniturePosition(initial, customPlan, items)
+          : findFurniturePositionInRoom(initial, plan, items);
     setPlacementError(item ? '' : '家具を配置できません。家具同士や壁に重ならない位置を選んでください。');
     if (!item) return;
     if (session.dispatch({ type: 'add', item })) setSelected(item.id);
@@ -188,6 +213,11 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
     const room = session.getSnapshot().room;
     const before = room.items.find(item => item.id === operation.id);
     if (!before) return;
+    if (isWallBackedItem(before) || before.wallMount === true) {
+      session.dispatch(operation);
+      setPlacementError('');
+      return;
+    }
     const next = operation.type === 'rotate'
       ? { ...before, rot: (before.rot + Math.PI / 2) % (Math.PI * 2) }
       : { ...before, ...operation.patch };
@@ -235,7 +265,7 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   };
   const importFloorPlan = (value, preserveItems = false) => {
     if (collaboration.status !== 'local' || !isFloorPlan(value)) return false;
-    const nextItems = preserveItems && customPlan ? items : [];
+    const nextItems = preserveItems && customPlan ? syncWallItems(items, value) : [];
     if (!isRoomLayout({ planKey: CUSTOM_PLAN_KEY, customPlan: value, items: nextItems })) return false;
     setSelected(null);
     setPlacementError('');

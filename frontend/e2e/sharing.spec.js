@@ -1,4 +1,4 @@
-import { openLayout } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 import { verifySharedRoom } from './fixtures/shared-room-flow.js';
 
@@ -13,7 +13,7 @@ async function share(page) {
 test('共有リンクの作成時に自動コピーして通知し、確定済みの配置を保って退出できる', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://127.0.0.1:4173' });
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const url = await share(page);
   expect(new URL(url).searchParams.get('room')).toMatch(/^[\w-]{32}$/);
   await page.bringToFront();
@@ -45,7 +45,7 @@ test('2つのブラウザから同じ部屋に参加し、家具・間取り・�
 
 test('送信失敗時は編集を停止し、再接続後に未確定の操作を再送する', async ({ page }) => {
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await share(page);
   await page.getByRole('button', { name: '共有ダイアログを閉じる' }).click();
   const operations = '**/api/rooms/*/operations';
@@ -66,18 +66,18 @@ test('存在しない部屋を案内し、初期配置を送信せずに個人�
   await openLayout(page, `/planner?room=${'z'.repeat(32)}`);
   await expect(page.getByRole('heading', { name: '共有された部屋を開けませんでした' })).toBeVisible();
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^デスク/ })).toBeDisabled();
+  await expect(page.getByRole('button', { name: /^ダイニングチェア/ })).toBeDisabled();
   await page.getByRole('button', { name: '個人編集に戻る', exact: true }).click();
   await expect(page.getByRole('button', { name: '部屋を共有', exact: true })).toBeEnabled();
   await expect(page.locator('.sharing-summary')).toHaveCount(0);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect(count(page)).toContainText('5');
 });
 
 test('リンクの作成失敗時も配置を保持し、再試行できる', async ({ page }) => {
   await page.route('**/api/rooms', route => route.fulfill({ status: 503, json: { error: '共有を開始できませんでした。' } }));
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('共有を開始できませんでした');

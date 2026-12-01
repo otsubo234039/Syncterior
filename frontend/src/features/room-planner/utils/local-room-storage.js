@@ -8,13 +8,15 @@ import { MODEL_FIELDS, localRoomVersion } from './imported-furniture.js';
 
 export const LOCAL_ROOM_KEY = 'syncterior.personal-room';
 const MAX_LENGTH = 1_000_000;
-const ITEM_FIELDS = ['id', 'type', 'name', 'w', 'd', 'h', 'color', 'x', 'z', 'rot'];
+const ITEM_FIELDS = ['id', 'type', 'name', 'w', 'd', 'h', 'color', 'x', 'z', 'rot', 'flat', 'wallMount', 'mountY', 'wallBacked', 'wallId'];
 
 function validLayout(room) {
   return isRoomLayout(room) && Object.keys(room).every(key =>
     (room.planKey === CUSTOM_PLAN_KEY ? ['planKey', 'items', 'customPlan'] : ['planKey', 'items']).includes(key))
     && room.items.every(item => {
       if (!Object.keys(item).every(key => ITEM_FIELDS.includes(key) || (item.type === 'model' && MODEL_FIELDS.includes(key)))) return false;
+      // 壁家具は壁側の整合性を isRoomLayout が検証済み。家具の外形クランプは適用しない。
+      if (item.wallBacked === true) return true;
       const bounded = constrainFurnitureToRoom(item, room.planKey === CUSTOM_PLAN_KEY ? room.customPlan : plans[room.planKey]);
       return bounded && Math.abs(bounded.x - item.x) <= 1e-9 && Math.abs(bounded.z - item.z) <= 1e-9;
     });

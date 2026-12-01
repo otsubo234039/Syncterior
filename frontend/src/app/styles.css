@@ -51,3 +51,7 @@ button:disabled{opacity:.5;cursor:not-allowed}.sharing-notice{display:flex;align
 .surface-controls .section-heading{grid-column:1/-1;margin-bottom:2px}
 .surface-controls label{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#818b83}
 .surface-controls select{width:100%;min-width:0;border:1px solid #dce2db;border-radius:6px;background:#fff;color:#48564c;padding:9px 8px;font:11px 'Manrope','Noto Sans JP',sans-serif}
+.catalog-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.catalog-tab{border:1px solid #e2e4de;background:#fff;border-radius:20px;padding:5px 10px;font-size:9px;color:#6d7870;cursor:pointer;white-space:nowrap}
+.catalog-tab:hover:not(.active){border-color:#9cb6a5}
+.catalog-tab.active{background:#e7f0e8;border-color:#9cb6a5;color:#427258;font-weight:700}

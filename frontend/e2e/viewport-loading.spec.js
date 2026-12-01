@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/test.js';
+import { addCatalogItem } from './fixtures/workspace.js';
 
 const viewportModule = /\/assets\/planner-viewport-[^/]+\.js(?:\?.*)?$/;
 const loading = page => page.getByRole('status').filter({ hasText: '3Dを読み込み中…' });
@@ -38,6 +39,6 @@ test('3Dモジュールを開けない場合は読み込みを終えて、平面
   await expect(loading(page)).toHaveCount(0);
   await page.getByRole('button', { name: '平面図で続ける', exact: true }).click();
   await expect(page.getByLabel('部屋の平面図')).toBeVisible();
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
 });

@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { catalog, categories } from '../../data/catalog.js';
+import { isRoomLayout } from '../room-state.js';
+import { furnitureRectanglesOverlap } from '../floor-plan-furniture.js';
+
+test('カタログの全アイテムがカテゴリ・寸法・色を持ち、家具レイアウトとして受理される', () => {
+  assert.ok(catalog.length > 0);
+  const types = new Set();
+  for (const entry of catalog) {
+    assert.ok(categories.includes(entry.category), `${entry.type} のカテゴリが不正`);
+    assert.ok(!types.has(entry.type), `${entry.type} が重複`);
+    types.add(entry.type);
+    for (const key of ['w', 'd', 'h']) {
+      assert.ok(Number.isFinite(entry[key]) && entry[key] > 0, `${entry.type} の ${key} が不正`);
+    }
+    const { category, ...fields } = entry;
+    const layout = { planKey: 'family', items: [{ ...fields, id: 'item-1', x: 0, z: 0, rot: 0 }] };
+    if (fields.wallBacked) {
+      // 壁家具は図面モードの間取り（customPlan）の壁としてのみ配置できる。
+      assert.equal(isRoomLayout(layout), false, `${entry.type} がプリセット間取りで受理された`);
+      continue;
+    }
+    assert.ok(isRoomLayout(layout), `${entry.type} が isRoomLayout を通らない`);
+  }
+});
+
+test('ラグや壁掛け装飾は家具と重なってもよい', () => {
+  const sofa = { id: 'sofa-1', type: 'sofa', name: 'ソファ', w: 1.6, d: .82, h: .78, color: '#7f9b76', x: 0, z: 0, rot: 0 };
+  const rug = { id: 'rug-1', type: 'rug', name: 'ラグ', flat: true, w: 1.8, d: 1.2, h: .03, color: '#b7a184', x: 0, z: 0, rot: 0 };
+  const hanging = { id: 'window-1', type: 'window', name: '窓', wallMount: true, w: 1.2, d: .08, h: 1.2, color: '#f2f0ea', x: 0, z: 0, rot: 0 };
+  assert.equal(furnitureRectanglesOverlap(sofa, rug), false);
+  assert.equal(furnitureRectanglesOverlap(sofa, hanging), false);
+  assert.ok(isRoomLayout({ planKey: 'studio', items: [sofa, rug, hanging] }));
+});
+
+test('通常の家具同士は従来どおり重なりを拒否する', () => {
+  const sofa = { id: 'sofa-1', type: 'sofa', name: 'ソファ', w: 1.6, d: .82, h: .78, color: '#7f9b76', x: 0, z: 0, rot: 0 };
+  const table = { id: 'table-1', type: 'table', name: 'テーブル', w: 1, d: .55, h: .38, color: '#b88b62', x: .5, z: 0, rot: 0 };
+  assert.equal(furnitureRectanglesOverlap(sofa, table), true);
+  assert.equal(isRoomLayout({ planKey: 'studio', items: [sofa, table] }), false);
+});

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js';
-import { openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.items);
 
@@ -8,9 +8,9 @@ test('家具の重なる移動・回転を拒否し、接触位置と同じ座�
   await openLayout(page);
   await page.getByRole('combobox', { name: '床', exact: true }).selectOption('carpet');
   await page.getByRole('combobox', { name: '壁', exact: true }).selectOption('gray');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const first = (await saved(page))[0];
-  await page.getByRole('button', { name: /^ダイニングチェア/ }).click();
+  await addCatalogItem(page, 'ダイニングチェア');
   // 追加時は中央の机を避け、既存の位置を変えない。
   const added = await saved(page);
   expect(added).toHaveLength(2);
@@ -46,7 +46,7 @@ test('家具の重なる移動・回転を拒否し、接触位置と同じ座�
 test('共有APIは重なる更新と同時追加を確定せず、再送でも有効な配置を返す', async ({ page, request }) => {
   await startWithEmptyRoom(page);
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const [desk] = await saved(page);
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [desk] } });
   expect(response.ok()).toBe(true);

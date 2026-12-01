@@ -1,5 +1,5 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect, drawCalls, waitForSceneToSettle } from './fixtures/test.js';
 
 const saved = page => page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
@@ -9,7 +9,7 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
     test.use({ hasTouch: width === 390 });
     test(`${name}で十字ボタンのクリック・長押し・中断と表示切替を実3Dで確認する`, async ({ page }) => {
       await page.setViewportSize({ width, height: 950 }); await openLayout(page);
-      await page.getByRole('button', { name: /^デスク/ }).click();
+      await addCatalogItem(page, 'デスク');
       const beforeSave = await saved(page), canvas = page.locator('canvas');
       await canvas.scrollIntoViewIfNeeded(); await waitForSceneToSettle(page);
       await page.getByRole('region', { name: '部屋の3Dプレビュー' }).screenshot({ path: test.info().outputPath('camera-pan-controls.png') });
@@ -50,7 +50,7 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
 
 test('家具上のホイール押し込みで平行移動し、キャンセル・画面離脱で停止して回転とズームも維持する', async ({ page }) => {
   await startWithEmptyRoom(page);
-  await openLayout(page); await page.getByRole('button', { name: /^デスク/ }).click();
+  await openLayout(page); await addCatalogItem(page, 'デスク');
   await page.getByLabel('左右位置 (X)').fill('0.5');
   await expect(page.getByLabel('左右位置 (X)')).toHaveValue('0.5');
   const beforeSave = await saved(page), canvas = page.locator('canvas');

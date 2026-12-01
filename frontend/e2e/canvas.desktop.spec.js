@@ -1,4 +1,4 @@
-import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
@@ -7,7 +7,7 @@ test.use({ sceneMode: 'full' });
 test('実際の3Dキャンバス上で家具をドラッグできる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByLabel('左右位置 (X)').fill('0.5');
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();
@@ -34,7 +34,7 @@ test('実際の3Dキャンバス上で家具をドラッグできる', async ({ 
 test('回転した家具を壁際へドラッグしても外形が部屋に収まり、そのまま内側へ戻せる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '90° 回転' }).click();
   const xInput = page.getByLabel('左右位置 (X)');
   const zInput = page.getByLabel('前後位置 (Z)');
@@ -72,8 +72,8 @@ test('回転した家具を壁際へドラッグしても外形が部屋に収�
 test('実3Dのドラッグで他の家具との重なりを防ぎ、空いた場所へ続けて移動できる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
-  await page.getByRole('button', { name: /^ダイニングチェア/ }).click();
+  await addCatalogItem(page, 'デスク');
+  await addCatalogItem(page, 'ダイニングチェア');
   await page.getByLabel('前後位置 (Z)').fill('0');
   await page.getByLabel('左右位置 (X)').fill('1.2');
   const canvas = page.locator('canvas');

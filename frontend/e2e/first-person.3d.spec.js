@@ -1,10 +1,10 @@
 import { test, expect, drawCalls, waitForSceneToSettle } from './fixtures/test.js';
-import { openLayout } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout } from './fixtures/workspace.js';
 for (const [name,width] of [['デスクトップ',1440],['モバイル幅',390]]) {
   test(`${name}で一人称のキー移動・見回し・停止と通常視点への復帰を実3Dで操作できる`, async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('syncterior.personal-room',JSON.stringify({version:1,room:{planKey:'studio',items:[]}})));
     await page.setViewportSize({width,height:900}); await openLayout(page);
-    await page.getByRole('button',{name:/^デスク/}).click();
+    await addCatalogItem(page, 'デスク');
     // 正面の家具を目印にする。無地の壁だけでは横移動しても同じ画像になる。
     await page.getByLabel('左右位置 (X)').fill('0');
     await page.getByLabel('前後位置 (Z)').fill('-1.5');
