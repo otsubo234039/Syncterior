@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { PlanGrid } from './plan-grid';
 
 // SVGのY軸をワールドのZ軸に合わせる。Three.jsのY回転は図面では逆向き。
-export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, editable, showGrid = true }) {
+export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, editable, showGrid = true, preview = false }) {
   const svg = useRef(null);
   const drag = useRef(null);
   const stop = () => {
@@ -22,7 +22,7 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
   };
   const margin = Math.max(plan.w, plan.d) * .12;
   return <svg ref={svg} className="plan-view" aria-label="部屋の平面図" viewBox={`${-plan.w / 2 - margin} ${-plan.d / 2 - margin} ${plan.w + margin * 2} ${plan.d + margin * 2}`}
-    onPointerDown={() => setSelected(null)} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
+    onPointerDown={() => !preview && setSelected(null)} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
     onPointerMove={event => {
       const active = drag.current;
       if (!active || active.pointerId !== event.pointerId || !editable) return;
@@ -36,7 +36,7 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
         const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
         const handle = items.find(item => item.wallId === wall.id);
         return <g key={wall.id} transform={`translate(${wall.start[0] - plan.w / 2} ${wall.start[1] - plan.d / 2}) rotate(${Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]) * 180 / Math.PI})`}
-          {...(handle ? {
+          {...(handle && !preview ? {
             role: 'button', tabIndex: 0, 'aria-label': `${handle.name}を選択`, 'aria-pressed': selected === handle.id,
             className: 'plan-furniture', style: { cursor: 'pointer' },
             onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(handle.id); } },
@@ -56,11 +56,11 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
         </g>;
       })}
     </> : <rect x={-plan.w / 2} y={-plan.d / 2} width={plan.w} height={plan.d} fill="#fff" fillOpacity=".2" stroke="#46554c" strokeWidth=".09" />}
-    {items.filter(item => item.wallBacked !== true).map(item => <g key={item.id} role="button" tabIndex={0} aria-label={`${item.name}を選択`} aria-pressed={selected === item.id}
+    {items.filter(item => item.wallBacked !== true).map(item => <g key={item.id} role={preview ? undefined : "button"} tabIndex={preview ? undefined : 0} aria-label={preview ? item.name : `${item.name}を選択`} aria-pressed={preview ? undefined : selected === item.id}
       className="plan-furniture" transform={`translate(${item.x} ${item.z})`}
-      onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(item.id); } }}
+      onKeyDown={event => { if (preview) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(item.id); } }}
       onPointerDown={event => {
-        if (event.button !== 0) return;
+        if (preview || event.button !== 0) return;
         event.stopPropagation(); setSelected(item.id);
         const p = point(event);
         if (!editable || !p) return;
