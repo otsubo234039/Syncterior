@@ -54,6 +54,9 @@ export function applyRoomOperation(room, operation) {
         const next = operation.type === 'rotate'
           ? { ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }
           : { ...item, ...operation.patch };
+        if (operation.type === 'update' && operation.patch
+          && ['w', 'd', 'h'].some(key => Object.hasOwn(operation.patch, key))
+          && !modelDimensionsValid(next)) return item;
         if (item.wallMount === true) {
           // 窓・額縁・コンセントは常に壁へ付ける。移動は最寄りの壁への吸着、回転は次の壁への付け替え。
           const pose = operation.type === 'rotate'

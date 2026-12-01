@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Tv, WashingMachine } from 'lucide-react';
+import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Trash2, Tv, WashingMachine } from 'lucide-react';
 import { plans } from '../data/plans';
 import { catalog, categories } from '../data/catalog';
 import { surfacePresets, wallModes } from '../data/surfaces';
@@ -28,6 +28,10 @@ export function PlannerSidebar({
   planKey,
   changePlan,
   addItem,
+  items,
+  selected,
+  setSelected,
+  removeItem,
   editable = true,
   canAdd = true,
   custom = false,
@@ -60,5 +64,19 @@ export function PlannerSidebar({
     {wallConvertible && <p className="sharing-limit">仕切り壁などの壁の家具を置くと、間取りが図面データに変換され共有は利用できなくなります。</p>}
     {!canAdd && <p className="sharing-limit" role="status">家具は200点まで配置できます。</p>}
     {children}
+    <section className="placed-furniture" role="region" aria-labelledby="placed-furniture-title">
+      <div className="section-heading"><span className="step">04</span><div><h2 id="placed-furniture-title">配置中の家具</h2><p>{items.length}点</p></div></div>
+      {items.length ? <ul className="placed-furniture-list">{items.map((item, index) => <li key={item.id}>
+        <div className={`placed-furniture-card${selected === item.id ? ' selected' : ''}`}>
+          <button type="button" className="placed-furniture-select" aria-pressed={selected === item.id}
+            aria-label={`${item.name}を選択 (${index + 1})`} onClick={() => setSelected(item.id)}>
+            <span className="placed-furniture-name">{item.name}</span>
+            <small className="placed-furniture-size">{item.w.toFixed(2)} × {item.d.toFixed(2)} × {item.h.toFixed(2)} m</small>
+          </button>
+          <button type="button" className="placed-furniture-delete" aria-label={`${item.name}を削除 (${index + 1})`}
+            onClick={() => removeItem(item.id)}><Trash2 size={16} /></button>
+        </div>
+      </li>)}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
+    </section>
    </aside>;
 }

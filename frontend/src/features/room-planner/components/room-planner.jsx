@@ -11,7 +11,7 @@ import { hasImportedFurniture } from '../utils/imported-furniture';
 
 export function RoomPlanner({ generateFurnitureModel = null }) {
   const planner = useRoomPlanner({ generateFurnitureModel });
-  const { plan, items, planKey, changePlan, addItem, active, rotate, update, editable,
+  const { plan, items, planKey, changePlan, addItem, active, rotate, update, removeItem, editable,
     collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
   const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
@@ -25,7 +25,8 @@ export function RoomPlanner({ generateFurnitureModel = null }) {
     <PlannerSidebar planKey={planKey} changePlan={changePlan} addItem={addItem}
       editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
       wallConvertible={collaboration.status === 'local' && !planner.customPlan}
-      surfaces={planner.surfaces} changeSurface={planner.changeSurface}>
+      surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+      items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
       {collaboration.status === 'local' && <>
         <FurnitureGenerator generation={planner.furnitureGeneration} canAdd={items.length < 200} importing={planner.furnitureImport.busy} />
         <FurnitureImporter state={planner.furnitureImport} readFile={planner.readFurnitureFile}
@@ -57,7 +58,8 @@ export function RoomPlanner({ generateFurnitureModel = null }) {
           <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
           <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
         </div>
-        <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update} editable={editable} />
+        <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update} editable={editable}
+          canResize={collaboration.status === 'local'} />
       </>}
     </section>
     </>}

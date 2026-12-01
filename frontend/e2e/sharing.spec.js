@@ -52,7 +52,7 @@ test('送信失敗時は編集を停止し、再接続後に未確定の操作�
   await page.route(operations, route => route.abort('failed'));
   await page.getByLabel('家具の色').fill('#abcdef');
   await expect(page.locator('.sharing-summary')).toContainText('再接続中');
-  await expect(page.getByRole('button', { name: /^デスク/ })).toBeDisabled();
+  await expect(page.locator('.catalog').getByRole('button', { name: /^デスク/ })).toBeDisabled();
   await expect(page.getByLabel('家具の色')).toBeDisabled();
   await page.unroute(operations);
   // The client reconnects automatically. Its button may disappear before a click.

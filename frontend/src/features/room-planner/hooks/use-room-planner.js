@@ -231,7 +231,16 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
       : !bounded ? `家具が床や壁に収まらないため${action}できません。` : '');
   };
   const update = (id, patch) => {
-    if (Object.keys(patch).some(key => ['x', 'z'].includes(key))) {
+    if (Object.keys(patch).some(key => ['w', 'd', 'h'].includes(key))) {
+      const before = session.getSnapshot().room.items.find(item => item.id === id);
+      const accepted = session.dispatch({ type: 'update', id, patch });
+      const after = session.getSnapshot().room.items.find(item => item.id === id);
+      const rejected = accepted && before && after
+        && ['w', 'd', 'h'].some(key => Object.hasOwn(patch, key) && before[key] !== patch[key])
+        && ['w', 'd', 'h'].every(key => before[key] === after[key]);
+      setPlacementError(rejected
+        ? '家具のサイズを変更できません。0.02〜20mの範囲で、部屋と他の家具に収まる値を指定してください。' : '');
+    } else if (Object.keys(patch).some(key => ['x', 'z'].includes(key))) {
       dispatchPlacement({ type: 'update', id, patch });
     } else {
       session.dispatch({ type: 'update', id, patch });
@@ -241,9 +250,10 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   const moveItem = (id, x, z) => dispatchPlacement({ type: 'update', id, patch: { x, z },
     ...(customPlan ? { slideAlongWalls: true } : {}) });
   const rotate = () => active && dispatchPlacement({ type: 'rotate', id: active.id });
-  const removeSelected = () => {
-    if (selected && session.dispatch({ type: 'remove', id: selected })) setSelected(null);
+  const removeItem = id => {
+    if (id && session.dispatch({ type: 'remove', id }) && selected === id) setSelected(null);
   };
+  const removeSelected = () => removeItem(selected);
   const clearLocalSave = () => setLocalSave({
     ...local.storage.clear(), message: '保存データを削除しました。画面の配置は残ります。',
   });
@@ -308,7 +318,7 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
 
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
-    changePlan, addItem, update, moveItem, rotate, setSelected, removeSelected,
+    changePlan, addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
     collaboration, shareRoom: session.share, reconnect: session.reconnect, leaveRoom,

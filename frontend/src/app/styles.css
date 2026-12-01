@@ -19,6 +19,18 @@ button:disabled{opacity:.5;cursor:not-allowed}.sharing-notice{display:flex;align
 .canvas-status .canvas-label{position:static;flex-shrink:0;max-width:none}
 .canvas-placement-error{margin:0;padding:8px 0;color:#b42318;font-size:10px;font-weight:700;line-height:1.5}
 .share-success{display:flex;align-items:center;gap:7px;margin:12px 0 0;padding:10px 12px;border-radius:7px;background:#e8f3e8;color:#386a4b;font-size:12px}
+.property-note{margin:8px 0 0;color:#7a817b;font-size:10px;line-height:1.6}
+.placed-furniture{margin-top:24px;padding-top:18px;border-top:1px solid #e3e4dd}
+.placed-furniture .section-heading{margin-bottom:12px}
+.placed-furniture-list{display:grid;gap:6px;max-height:320px;overflow-y:auto;list-style:none;padding:0;margin:0}
+.placed-furniture-card{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 8px;border:1px solid #e5e7e0;border-radius:7px;background:#fff}
+.placed-furniture-card:hover,.placed-furniture-card.selected{border-color:#65917a;background:#f6faf6}
+.placed-furniture-select{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:0;border:0;background:transparent;color:#343b36;text-align:left;cursor:pointer}
+.placed-furniture-name{font-size:11px;min-width:0;overflow-wrap:anywhere}
+.placed-furniture-size{font:9px 'DM Mono',monospace;color:#858d86;white-space:nowrap}
+.placed-furniture-delete{width:28px;height:28px;flex-shrink:0;display:grid;place-items:center;padding:0;border:0;border-radius:5px;background:transparent;color:#8a6259;cursor:pointer}
+.placed-furniture-delete:hover{background:#fff0eb;color:#a33f31}
+.placed-furniture-empty{margin:0;padding:14px;background:#f0f2ec;border-radius:7px;color:#879087;font-size:11px}
 /* Floor-plan image import */
 .floor-import{margin:0 0 18px;padding:14px;border:1px solid #dce3d7;border-radius:9px;background:#fbfbf8;min-width:0}
 .floor-import summary{cursor:pointer;font-size:14px;font-weight:700;color:#345e4e}.floor-import p{font-size:11px;line-height:1.8;color:#68766d}

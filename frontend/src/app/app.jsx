@@ -2,19 +2,42 @@ import React, { useEffect } from 'react';
 import { AppLayout } from '../components/layout/app-layout';
 import { RoomPlanner } from '../features/room-planner';
 import { LandingPage } from './landing';
+import { PasswordHelpPage, RegistrationPage } from './account-pages';
+import { LoginPage } from './login-page';
 
 const PLANNER_PATH = '/planner';
+const LOGIN_PATH = '/login';
+const REGISTER_PATH = '/register';
+const PASSWORD_HELP_PATH = '/forgot-password';
 
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const isPlanner = path === PLANNER_PATH;
+  const isLogin = path === LOGIN_PATH;
+  const isRegister = path === REGISTER_PATH;
+  const isPasswordHelp = path === PASSWORD_HELP_PATH;
   useEffect(() => {
     document.title = isPlanner
       ? 'シンクテリア / 3Dレイアウト'
-      : 'シンクテリア | みんなで同時に部屋づくり';
-  }, [isPlanner]);
+      : isLogin
+        ? 'ログイン | シンクテリア'
+        : isRegister
+          ? '新規登録 | シンクテリア'
+          : isPasswordHelp
+            ? 'パスワード再設定 | シンクテリア'
+            : 'シンクテリア | みんなで同時に部屋づくり';
+  }, [isPlanner, isLogin, isRegister, isPasswordHelp]);
   if (isPlanner) {
     return <AppLayout><RoomPlanner /></AppLayout>;
+  }
+  if (isLogin) {
+    return <LoginPage />;
+  }
+  if (isRegister) {
+    return <RegistrationPage />;
+  }
+  if (isPasswordHelp) {
+    return <PasswordHelpPage />;
   }
   return <LandingPage />;
 }

@@ -1,21 +1,37 @@
 import React from 'react';
 import { RotateCw } from 'lucide-react';
 import { mountHeight } from '../utils/furniture';
+
+function DimensionInput({ active, dimension, label, update, disabled }) {
+  const [draft, setDraft] = React.useState(active[dimension].toFixed(2));
+  const [focused, setFocused] = React.useState(false);
+  React.useEffect(() => {
+    if (!focused) setDraft(active[dimension].toFixed(2));
+  }, [active.id, active[dimension], focused]);
+
+  return <input aria-label={`家具の${label}`} type="number" min=".02" max="20" step=".01"
+    value={draft} disabled={disabled} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+    onChange={event => {
+      const value = event.target.value;
+      setDraft(value);
+      if (value !== '' && Number.isFinite(Number(value))) update(active.id, { [dimension]: Number(value) });
+    }} />;
+}
+
 export function FurnitureProperties({
   active,
   plan,
   rotate,
   update,
-  editable = true
+  editable = true,
+  canResize = true
 }) {
+  const dimensions = [['w', '幅 (W)'], ['d', '奥行 (D)'], ['h', '高さ (H)']];
   return <div className="properties">
       <div className="property-title"><div><h3>{active ? active.name : '家具を選択してください'}</h3></div>{active && <button className="rotate-btn" disabled={!editable} onClick={rotate}><RotateCw size={15} /> 90° 回転</button>}</div>
       {active ? <fieldset className="property-grid" disabled={!editable} aria-label="家具のプロパティ">
-        {[['w', '幅 (W)', 10], ['d', '奥行 (D)', 10], ['h', '高さ (H)', plan.h]].map(([key, label, max]) => <label key={key}>{label}<div className="value-box">{active.wallBacked ? <>{active[key].toFixed(2)} <small>m</small></> : <><input type="number" step=".05" min=".02" max={max} value={Number(active[key].toFixed(2))} onChange={e => {
-              if (e.target.value === '') return;
-              const value = Number(e.target.value);
-              if (Number.isFinite(value)) update(active.id, { [key]: Math.min(max, Math.max(.02, value)) });
-            }} /><small>m</small></>}</div></label>)}
+        {dimensions.map(([key, label]) => <label key={key}>{label}<div className="value-box">{active.wallBacked ? <>{active[key].toFixed(2)} <small>m</small></> : <><DimensionInput active={active} dimension={key}
+            label={label} update={update} disabled={!canResize} /><small>m</small></>}</div></label>)}
         <label>左右位置 (X)<div className="value-box"><input type="number" step=".1" value={active.x.toFixed(1)} onChange={e => update(active.id, {
             x: Math.max(-plan.w / 2, Math.min(plan.w / 2, Number(e.target.value)))
           })} /><small>m</small></div></label>
@@ -29,5 +45,6 @@ export function FurnitureProperties({
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}
       </fieldset> : <div className="empty-property">カタログから追加するか、画面内の家具を選択してください。</div>}
+      {active && !canResize && <p className="property-note">家具のサイズ変更は個人編集で利用できます。共有中は変更できません。</p>}
     </div>;
 }
