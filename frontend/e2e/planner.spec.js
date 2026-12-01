@@ -143,7 +143,8 @@ test('サイズ変更の拒否後も同じ位置を入力でき、寸法を保�
   await expect(page.getByRole('alert')).toContainText('家具のサイズを変更できません');
   expect(await saved()).toEqual(before);
   const x = page.getByLabel('左右位置 (X)');
-  await x.fill(await x.inputValue());
+  // 表示と異なる表記で同じ数値を入力し、Reactの変更イベントを発生させる。
+  await x.fill(before.x.toFixed(2));
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
