@@ -12,12 +12,14 @@ export function Room({
   selected,
   setSelected,
   moveItem,
+  onMoveStart,
+  onMoveEnd,
   editable = true,
   surfaces = defaultSurfaces,
   showGrid = true
 }) {
   if (planKey === 'custom') return <group>{showGrid && <Grid position={[0, -.025, 0]} args={[plan.w, plan.d]} cellSize={.25} cellThickness={.45} sectionSize={1} sectionThickness={.8} fadeDistance={18} fadeStrength={1} cellColor="#c9c6bf" sectionColor="#aaa69e" infiniteGrid={false} />}<FloorPlanShell plan={plan} surfaces={surfaces} />
-    {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} editable={editable} />)}
+    {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable} />)}
   </group>;
   const p = plans[planKey],
     wall = .09;
@@ -37,7 +39,7 @@ export function Room({
       pos: [0, p.h / 2, p.d / 2],
       size: [p.w, p.h, wall]
     }].map((w, i) => <mesh key={i} position={w.pos} castShadow><boxGeometry args={w.size} /><SurfaceMaterial kind="wall" preset={surfaces.wall} repeat={[Math.max(w.size[0], w.size[2]) / 1, w.size[1] / 1.5]} roughness={.92} transparent opacity={.78} /></mesh>)}
-  {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} editable={editable} />)}
+  {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable} />)}
   <ContactShadows position={[0, -.02, 0]} opacity={.22} scale={Math.max(p.w, p.d) * 1.5} blur={2.5} far={3} />
  </group>;
 }

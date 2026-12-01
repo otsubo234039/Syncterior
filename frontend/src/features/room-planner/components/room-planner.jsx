@@ -54,9 +54,13 @@ export function RoomPlanner({ generateFurnitureModel = null }) {
         <PlannerCanvas {...planner} />
         <div className="workspace-bottom">
           <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
+          {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">
+            <span role="status">共同編集中の操作履歴は未対応です。他の参加者の変更を巻き戻すことはできません。</span>
+          </div>}
           <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
         </div>
-        <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update} editable={editable} />
+        <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update}
+          beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory} editable={editable} />
       </>}
     </section>
     </>}

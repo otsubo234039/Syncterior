@@ -27,6 +27,20 @@ test('共有リンクの作成時に自動コピーして通知し、確定済�
   await expect(count(page)).toContainText('5');
 });
 
+test('共同編集中は履歴操作を無効にして他の参加者の変更を巻き戻さない', async ({ page }) => {
+  await openLayout(page, '/planner');
+  await page.getByRole('button', { name: /^デスク/ }).click();
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeEnabled();
+  await share(page);
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'やり直す', exact: true })).toBeDisabled();
+  await expect(page.locator('.history-controls').getByRole('status')).toContainText('共同編集中の操作履歴は未対応');
+  await expect(count(page)).toContainText('5');
+  await page.getByRole('button', { name: '共同編集から退出', exact: true }).click();
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
+  await expect(count(page)).toContainText('5');
+});
+
 test('クリップボードへのアクセスが拒否された場合に手動コピーを案内する', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', {
     value: { writeText: async () => { throw new Error('permission denied'); } },

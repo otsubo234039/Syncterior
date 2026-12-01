@@ -1,7 +1,7 @@
 import { Plane, Vector3 } from 'three';
 
 // Disable controls synchronously: OrbitControls also handles the native pointerdown.
-export function createFurnitureDrag(controls, eventSource) {
+export function createFurnitureDrag(controls, eventSource, { onStart = () => {}, onEnd = () => {} } = {}) {
   let drag = null;
 
   function end(event) {
@@ -17,6 +17,7 @@ export function createFurnitureDrag(controls, eventSource) {
     if (target.hasPointerCapture?.(pointerId)) {
       target.releasePointerCapture(pointerId);
     }
+    onEnd();
   }
 
   function begin(event, position) {
@@ -37,6 +38,7 @@ export function createFurnitureDrag(controls, eventSource) {
       controlsEnabled: controls.enabled,
     };
     controls.enabled = false;
+    onStart();
     eventSource.addEventListener('pointerup', end);
     eventSource.addEventListener('pointercancel', end);
     eventSource.addEventListener('lostpointercapture', end);

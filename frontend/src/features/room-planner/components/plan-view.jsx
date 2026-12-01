@@ -2,12 +2,13 @@ import React, { useEffect, useRef } from 'react';
 import { PlanGrid } from './plan-grid';
 
 // SVGのY軸をワールドのZ軸に合わせる。Three.jsのY回転は図面では逆向き。
-export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, editable, showGrid = true }) {
+export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, showGrid = true }) {
   const svg = useRef(null);
   const drag = useRef(null);
   const stop = () => {
     const active = drag.current;
     drag.current = null;
+    if (active) onMoveEnd?.();
     if (active?.element.hasPointerCapture(active.pointerId)) active.element.releasePointerCapture(active.pointerId);
   };
   useEffect(() => {
@@ -50,6 +51,7 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
         if (!editable || !p) return;
         stop(); event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { id: item.id, pointerId: event.pointerId, element: event.currentTarget, dx: item.x - p.x, dz: item.z - p.y };
+        onMoveStart?.();
       }}>
       <g transform={`rotate(${-item.rot * 180 / Math.PI})`}>
         <rect x={-item.w / 2} y={-item.d / 2} width={item.w} height={item.d} rx=".025" fill={item.color} fillOpacity=".35" stroke={selected === item.id ? '#26795b' : '#68776d'} strokeWidth={selected === item.id ? '.055' : '.025'} />

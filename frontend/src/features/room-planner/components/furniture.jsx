@@ -6,9 +6,11 @@ export function Furniture({
   selected,
   onSelect,
   onMove,
+  onMoveStart,
+  onMoveEnd,
   editable = true
 }) {
-  const drag = useFurnitureDrag(editable);
+  const drag = useFurnitureDrag(editable, onMoveStart, onMoveEnd);
   const shape = item.type;
   const color = item.color;
   const mats = c => <meshStandardMaterial color={c} roughness={.78} />;

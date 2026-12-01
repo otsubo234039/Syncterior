@@ -55,6 +55,25 @@ test('API未設定でも個人編集ができ、無効な共有リンクを発�
   session.stop();
 });
 
+test('個人編集の履歴復元は部屋の間取りと家具を一度に置き換える', () => {
+  const { session } = setup();
+  const previous = structuredClone(session.getSnapshot().room);
+  session.dispatch({ type: 'add', item: { ...item, id: 'sofa3', x: 1.8 } });
+  assert.equal(session.getSnapshot().room.items.length, 3);
+  assert.equal(session.restoreLocalRoom(previous), true);
+  assert.equal(session.getSnapshot().room.items.length, 2);
+  assert.equal(session.restoreLocalRoom({ planKey: 'invalid', items: [] }), false);
+  session.stop();
+});
+
+test('共有編集中の履歴復元は他の参加者の変更を上書きしない', async () => {
+  const c = setup({ shared: true });
+  await connected(c);
+  assert.equal(c.session.restoreLocalRoom({ planKey: 'studio', items: [] }), false);
+  assert.equal(c.session.getSnapshot().room.items.length, 2);
+  c.session.stop();
+});
+
 test('編集中の配置を共有し、初回の配信データを受け取ってから編集を許可する', async () => {
   const c = setup();
   c.session.start();
