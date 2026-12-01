@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { SIMULATOR_URL } from './landing/config.js';
 import { AccountPageLayout } from './account-page-layout';
 import {
@@ -12,6 +12,18 @@ import {
 } from './auth';
 
 const PASSWORD_HINT = '8文字以上で、大文字・小文字・数字・記号をそれぞれ1つ以上含めてください。';
+
+// ブラウザの「戻る」で、前に見ていた画面がそのまま出てきたとき(入力済み・「ログイン中…」のまま止まった画面)は、
+// 読み込み直して今のログイン状態で表示し直す。入力欄に残ったパスワードも消える
+export function useReloadOnBackForward() {
+  useEffect(() => {
+    function handlePageShow(event) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+}
 
 // エラー文(なければ何も出さない)
 export function FormError({ message }) {
@@ -69,6 +81,7 @@ export function ConfirmCodeForm({ email, onConfirm, submitLabel = '確認する'
 }
 
 export function RegistrationPage() {
+  useReloadOnBackForward();
   const [step, setStep] = useState('form'); // 'form' | 'confirm'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -87,7 +100,7 @@ export function RegistrationPage() {
     try {
       const result = await registerWithEmail(email, password);
       if (result.step === 'confirm') setStep('confirm');
-      else window.location.assign('/login');
+      else window.location.replace('/login');
     } catch (err) {
       setError(authErrorMessage(err));
     } finally {
@@ -97,7 +110,8 @@ export function RegistrationPage() {
 
   async function handleConfirm(code) {
     const result = await confirmRegistration(email, code, password);
-    window.location.assign(result.step === 'done' ? SIMULATOR_URL : '/login');
+    // replace: 履歴に登録画面を残さない(「戻る」で入力済みの登録画面に戻らないように)
+    window.location.replace(result.step === 'done' ? SIMULATOR_URL : '/login');
   }
 
   if (step === 'confirm') {
@@ -142,6 +156,7 @@ export function RegistrationPage() {
 }
 
 export function PasswordHelpPage() {
+  useReloadOnBackForward();
   const [step, setStep] = useState('email'); // 'email' | 'reset' | 'done'
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');

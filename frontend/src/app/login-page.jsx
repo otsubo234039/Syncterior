@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { SIMULATOR_URL } from './landing/config.js';
 import { AccountPageLayout } from './account-page-layout';
-import { ConfirmCodeForm, FormError } from './account-pages';
+import { ConfirmCodeForm, FormError, useReloadOnBackForward } from './account-pages';
 import { authConfigured, authErrorMessage, confirmRegistration, signInWithEmail, signInWithGoogle, useAuth } from './auth';
 
 export function LoginPage() {
+  useReloadOnBackForward();
   const auth = useAuth();
   const [step, setStep] = useState('form'); // 'form' | 'confirm'
   const [email, setEmail] = useState('');
@@ -24,7 +25,8 @@ export function LoginPage() {
     try {
       const result = await signInWithEmail(email, password);
       if (result.step === 'done') {
-        window.location.assign(SIMULATOR_URL);
+        // replace: 履歴にログイン画面を残さない(「戻る」で入力済みのログイン画面に戻らないように)
+        window.location.replace(SIMULATOR_URL);
         return;
       }
       if (result.step === 'confirm') {
@@ -44,7 +46,7 @@ export function LoginPage() {
     setBusy(true);
     try {
       const result = await signInWithGoogle(); // ふつうは Google の画面へ移動する
-      if (result.step === 'done') window.location.assign(SIMULATOR_URL);
+      if (result.step === 'done') window.location.replace(SIMULATOR_URL);
     } catch (err) {
       setError(authErrorMessage(err));
       setBusy(false);
@@ -53,7 +55,7 @@ export function LoginPage() {
 
   async function handleConfirm(code) {
     const result = await confirmRegistration(email, code, password);
-    if (result.step === 'done') window.location.assign(SIMULATOR_URL);
+    if (result.step === 'done') window.location.replace(SIMULATOR_URL);
     else setStep('form');
   }
 
