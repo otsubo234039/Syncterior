@@ -2,15 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { defaultSurfaces, isSurfaceSettings, migrateSurfaceSettings, surfacePresets } from '../../data/surfaces.js';
 
-test('床と壁のテクスチャプリセットだけを有効な設定として受理する', () => {
+test('床と壁のテクスチャプリセットと壁の表示モードだけを有効な設定として受理する', () => {
   assert.equal(isSurfaceSettings(defaultSurfaces), true);
-  assert.equal(isSurfaceSettings({ floor: 'oak', wall: 'gray' }), true);
+  assert.equal(isSurfaceSettings({ floor: 'oak', wall: 'gray', wallMode: 'solid' }), true);
   for (const value of [
     null,
     {},
-    { floor: 'unknown', wall: 'white' },
-    { floor: 'wood', wall: 'unknown' },
-    { floor: 'wood', wall: 'white', extra: true },
+    { floor: 'unknown', wall: 'white', wallMode: 'ghost' },
+    { floor: 'wood', wall: 'unknown', wallMode: 'ghost' },
+    { floor: 'wood', wall: 'white', wallMode: 'unknown' },
+    { floor: 'wood', wall: 'white' },
+    { floor: 'wood', wall: 'white', wallMode: 'ghost', extra: true },
   ]) assert.equal(isSurfaceSettings(value), false);
 });
 
@@ -55,8 +57,9 @@ test('すべてのプリセットに表示名と色を持つ', () => {
   }
 });
 
-test('削除した床材と壁紙は後継素材へ移行する', () => {
-  assert.deepEqual(migrateSurfaceSettings({ floor: 'wood', wall: 'white' }), { floor: 'natural', wall: 'white' });
-  assert.deepEqual(migrateSurfaceSettings({ floor: 'stone', wall: 'sage' }), { floor: 'concrete', wall: 'gray' });
-  assert.deepEqual(migrateSurfaceSettings({ floor: 'natural', wall: 'concrete' }), { floor: 'natural', wall: 'concrete' });
+test('削除した床材と壁紙は後継素材へ移行し、壁の表示モードは半透明を既定にする', () => {
+  assert.deepEqual(migrateSurfaceSettings({ floor: 'wood', wall: 'white' }), { floor: 'natural', wall: 'white', wallMode: 'ghost' });
+  assert.deepEqual(migrateSurfaceSettings({ floor: 'stone', wall: 'sage' }), { floor: 'concrete', wall: 'gray', wallMode: 'ghost' });
+  assert.deepEqual(migrateSurfaceSettings({ floor: 'natural', wall: 'concrete', wallMode: 'hidden' }), { floor: 'natural', wall: 'concrete', wallMode: 'hidden' });
+  assert.deepEqual(migrateSurfaceSettings({ floor: 'natural', wall: 'concrete', wallMode: 'bogus' }), { floor: 'natural', wall: 'concrete', wallMode: 'ghost' });
 });

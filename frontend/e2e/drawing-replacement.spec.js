@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures/test.js';
 import { editablePlan, savedPlan, editDrawing, importDrawingImage } from './fixtures/plan-edit.js';
-import { openImageImport, openDrawingTools } from './fixtures/workspace.js';
+import { addCatalogItem, openImageImport, openDrawingTools } from './fixtures/workspace.js';
 import { calibrateDrawing } from './fixtures/floor-plan.js';
 
 const oldPlan = { ...editablePlan, name: '以前の広い間取り', w: 60, d: 60,
@@ -90,7 +90,7 @@ test('別の間取り画像を取り込んで保存・再読込しても以前�
   const applied = await savedPlan(page);
   expect(applied.room.customPlan).toEqual(converted.plan); expect(applied.room.items).toEqual([]);
   expect(applied.drawingId).toBe(await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.drawing')).drawingId));
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect.poll(async () => (await savedPlan(page)).room.items.length).toBe(1);
   const placed = (await savedPlan(page)).room.items;
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
@@ -126,7 +126,7 @@ test('別の図面ファイルは家具なしで生成し、同じ図面ファ�
   const document = await page.evaluate(() => localStorage.getItem('syncterior.drawing'));
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   expect((await savedPlan(page)).room.items).toEqual([]);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const items = (await savedPlan(page)).room.items; expect(items).toHaveLength(1);
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await openDrawingTools(page);

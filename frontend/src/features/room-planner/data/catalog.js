@@ -1,20 +1,25 @@
+export const categories = ['リビング', '寝室', 'キッチン・水回り', 'インテリア', '造作'];
+
 export const catalog = [{
   type: 'sofa',
   name: '2人掛けソファ',
+  category: 'リビング',
   w: 1.6,
   d: .82,
   h: .78,
-  color: '#9eab9a'
+  color: '#7f9b76'
 }, {
   type: 'bed',
   name: 'ダブルベッド',
+  category: '寝室',
   w: 1.4,
   d: 2,
   h: .48,
-  color: '#d5c7b5'
+  color: '#a98a72'
 }, {
   type: 'table',
   name: 'ローテーブル',
+  category: 'リビング',
   w: 1.0,
   d: .55,
   h: .38,
@@ -22,13 +27,15 @@ export const catalog = [{
 }, {
   type: 'desk',
   name: 'デスク',
+  category: '寝室',
   w: 1.2,
   d: .6,
   h: .74,
-  color: '#b88b62'
+  color: '#a99176'
 }, {
   type: 'chair',
   name: 'ダイニングチェア',
+  category: 'リビング',
   w: .48,
   d: .5,
   h: .82,
@@ -36,6 +43,7 @@ export const catalog = [{
 }, {
   type: 'tv',
   name: 'テレビ台＋TV',
+  category: 'リビング',
   w: 1.2,
   d: .36,
   h: .72,
@@ -43,6 +51,7 @@ export const catalog = [{
 }, {
   type: 'fridge',
   name: '冷蔵庫',
+  category: 'キッチン・水回り',
   w: .62,
   d: .68,
   h: 1.75,
@@ -50,8 +59,106 @@ export const catalog = [{
 }, {
   type: 'lamp',
   name: 'フロアランプ',
+  category: 'リビング',
   w: .32,
   d: .32,
   h: 1.55,
   color: '#d4b86c'
+}, {
+  type: 'rug',
+  name: 'ラグ',
+  category: 'インテリア',
+  flat: true,
+  w: 1.8,
+  d: 1.2,
+  h: .03,
+  color: '#b7a184'
+}, {
+  type: 'carpet',
+  name: 'カーペット',
+  category: 'インテリア',
+  flat: true,
+  w: .9,
+  d: 1.8,
+  h: .035,
+  color: '#93a184'
+}, {
+  type: 'window',
+  name: '窓',
+  category: 'インテリア',
+  wallMount: true,
+  w: 1.2,
+  d: .08,
+  h: 1.2,
+  color: '#f2f0ea'
+}, {
+  type: 'frame',
+  name: '額縁',
+  category: 'インテリア',
+  wallMount: true,
+  w: .55,
+  d: .05,
+  h: .7,
+  color: '#7a5236'
+}, {
+  type: 'plant',
+  name: '観葉植物',
+  category: 'インテリア',
+  w: .42,
+  d: .42,
+  h: 1.1,
+  color: '#5d7a4e'
+}, {
+  type: 'washing',
+  name: '洗濯機',
+  category: 'キッチン・水回り',
+  w: .55,
+  d: .55,
+  h: .85,
+  color: '#e8ecee'
+}, {
+  type: 'partition',
+  name: '仕切り壁',
+  category: '造作',
+  wallBacked: true,
+  w: 2.4,
+  d: .12,
+  h: 2.4,
+  color: '#ece5d8'
+}, {
+  type: 'doorwall',
+  name: '扉付き仕切り壁',
+  category: '造作',
+  wallBacked: true,
+  w: 2.4,
+  d: .12,
+  h: 2.4,
+  color: '#e3dccb'
+}, {
+  type: 'floor',
+  name: '床パネル',
+  category: '造作',
+  flat: true,
+  w: 1,
+  d: 1,
+  h: .02,
+  color: '#cfc4ae'
+}, {
+  type: 'hallfloor',
+  name: '廊下の床',
+  category: '造作',
+  flat: true,
+  w: 1.2,
+  d: 3.6,
+  h: .02,
+  color: '#d8c6a5'
+}, {
+  type: 'outlet',
+  name: 'コンセント',
+  category: '造作',
+  wallMount: true,
+  w: .14,
+  d: .05,
+  h: .14,
+  color: '#e8e6e0'
 }];

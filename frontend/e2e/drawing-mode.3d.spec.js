@@ -1,7 +1,7 @@
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 import { editablePlan } from './fixtures/plan-edit.js';
 import { fileURLToPath } from 'node:url';
-import { openImageImport } from './fixtures/workspace.js';
+import { addCatalogItem, openImageImport } from './fixtures/workspace.js';
 
 test('保存した2D図面から同じ壁・床・高さの3Dを生成し、家具を配置できる', async ({ page }) => {
   await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), editablePlan);
@@ -12,7 +12,7 @@ test('保存した2D図面から同じ壁・床・高さの3Dを生成し、家�
   const room = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room);
   expect(room.customPlan).toEqual(editablePlan); expect(room.items).toHaveLength(0);
   await page.getByRole('region', { name: '部屋の3Dプレビュー', exact: true }).screenshot({ path: test.info().outputPath('drawing-generated-3d.png') });
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   await waitForSceneToSettle(page);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.items.length)).toBe(1);

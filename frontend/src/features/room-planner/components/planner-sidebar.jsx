@@ -1,8 +1,8 @@
-import React from 'react';
-import { Armchair, BedDouble, Box, Lamp, Monitor, Refrigerator, Sofa, Trash2, Tv } from 'lucide-react';
+import React, { useState } from 'react';
+import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Trash2, Tv, WashingMachine } from 'lucide-react';
 import { plans } from '../data/plans';
-import { catalog } from '../data/catalog';
-import { surfacePresets } from '../data/surfaces';
+import { catalog, categories } from '../data/catalog';
+import { surfacePresets, wallModes } from '../data/surfaces';
 const furnitureIcons = {
   sofa: Sofa,
   bed: BedDouble,
@@ -11,7 +11,18 @@ const furnitureIcons = {
   chair: Armchair,
   tv: Tv,
   fridge: Refrigerator,
-  lamp: Lamp
+  lamp: Lamp,
+  rug: RectangleHorizontal,
+  carpet: RectangleVertical,
+  window: AppWindow,
+  frame: Frame,
+  plant: Flower2,
+  washing: WashingMachine,
+  partition: BrickWall,
+  doorwall: DoorOpen,
+  floor: Square,
+  hallfloor: Rows2,
+  outlet: Plug
 };
 export function PlannerSidebar({
   planKey,
@@ -24,10 +35,13 @@ export function PlannerSidebar({
   editable = true,
   canAdd = true,
   custom = false,
+  wallConvertible = false,
   surfaces,
   changeSurface,
   children
 }) {
+  const [category, setCategory] = useState(categories[0]);
+  const visible = catalog.filter(c => c.category === category);
   return <aside className="sidebar">
     <div className="section-heading"><span className="step">01</span><div><h2>間取りを選ぶ</h2></div></div>
     <div className="plan-list">{Object.entries(plans).map(([key, p]) => <button key={key} disabled={!editable} className={'plan-card ' + (planKey === key ? 'chosen' : '')} onClick={() => changePlan(key)}>
@@ -38,13 +52,16 @@ export function PlannerSidebar({
       <div className="section-heading"><span className="step">02</span><div><h2>床・壁のテクスチャ</h2><p>個人編集でのみ適用</p></div></div>
       <label>床<select disabled={!editable} value={surfaces.floor} onChange={event => changeSurface('floor', event.target.value)}>{Object.entries(surfacePresets.floor).filter(([key]) => key !== 'wood' && key !== 'stone').map(([key, preset]) => <option key={key} value={key}>{preset.name}</option>)}</select></label>
       <label>壁<select disabled={!editable} value={surfaces.wall} onChange={event => changeSurface('wall', event.target.value)}>{Object.entries(surfacePresets.wall).map(([key, preset]) => <option key={key} value={key}>{preset.name}</option>)}</select></label>
+      <label>壁の表示<select disabled={!editable} value={surfaces.wallMode} onChange={event => changeSurface('wallMode', event.target.value)}>{Object.entries(wallModes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     </div>}
     <div className="section-heading furniture-heading"><span className="step">03</span><div><h2>家具・家電を追加</h2><p>{custom ? '選択すると壁に収まる位置に配置' : '選択すると部屋の中央に配置'}</p></div></div>
-    <div className="catalog">{catalog.map(c => {
-        const Icon = furnitureIcons[c.type];
-        return <button key={c.type} disabled={!editable || !canAdd} className="catalog-item" onClick={() => addItem(c)}><span className="catalog-icon"><Icon size={19} /></span><span className="catalog-name">{c.name}<small>{c.w} × {c.d} × {c.h} m</small></span><span className="add">＋</span></button>;
+    <div className="catalog-tabs" role="tablist">{categories.map(c => <button key={c} role="tab" aria-selected={category === c} className={category === c ? 'catalog-tab active' : 'catalog-tab'} onClick={() => setCategory(c)}>{c}</button>)}</div>
+    <div className="catalog">{visible.map(c => {
+        const Icon = furnitureIcons[c.type] || Box;
+        return <button key={c.type} disabled={!editable || !canAdd || (c.wallBacked && !custom && !wallConvertible)} title={c.wallBacked && !custom && !wallConvertible ? '壁の家具は図面モードの間取りでのみ配置できます' : undefined} className="catalog-item" onClick={() => addItem(c)}><span className="catalog-icon"><Icon size={19} /></span><span className="catalog-name">{c.name}<small>{c.w} × {c.d} × {c.h} m</small></span><span className="add">＋</span></button>;
       })}</div>
     {custom && <p className="sharing-limit">家具は床と壁に収まる位置へ追加します。図面から作成した間取りは個人保存のみ対応しています。</p>}
+    {wallConvertible && <p className="sharing-limit">仕切り壁などの壁の家具を置くと、間取りが図面データに変換され共有は利用できなくなります。</p>}
     {!canAdd && <p className="sharing-limit" role="status">家具は200点まで配置できます。</p>}
     {children}
     <section className="placed-furniture" role="region" aria-labelledby="placed-furniture-title">

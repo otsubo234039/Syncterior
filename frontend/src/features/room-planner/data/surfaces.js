@@ -23,13 +23,16 @@ export const surfacePresets = {
   },
 };
 
-export const defaultSurfaces = { floor: 'natural', wall: 'white' };
+export const wallModes = { solid: '通常', ghost: '半透明', hidden: '透明' };
+
+export const defaultSurfaces = { floor: 'natural', wall: 'white', wallMode: 'ghost' };
 
 export function isSurfaceSettings(value) {
   return Boolean(value
     && Object.hasOwn(surfacePresets.floor, value.floor)
     && Object.hasOwn(surfacePresets.wall, value.wall)
-    && Object.keys(value).every(key => ['floor', 'wall'].includes(key)));
+    && Object.hasOwn(wallModes, value.wallMode)
+    && Object.keys(value).every(key => ['floor', 'wall', 'wallMode'].includes(key)));
 }
 
 export function migrateSurfaceSettings(value) {
@@ -39,5 +42,6 @@ export function migrateSurfaceSettings(value) {
     ...value,
     floor: legacyFloorPresets[value.floor] ?? value.floor,
     wall: legacyWallPresets[value.wall] ?? value.wall,
+    wallMode: Object.hasOwn(wallModes, value.wallMode) ? value.wallMode : 'ghost',
   };
 }

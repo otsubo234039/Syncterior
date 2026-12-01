@@ -25,6 +25,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
     <PlannerSidebar planKey={planKey} changePlan={changePlan} addItem={addItem}
       editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
+      wallConvertible={collaboration.status === 'local' && !planner.customPlan}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}
       items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
       {collaboration.status === 'local' && <>

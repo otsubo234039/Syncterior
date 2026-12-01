@@ -1,4 +1,4 @@
-import { openLayout } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout } from './fixtures/workspace.js';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
 const hdr = /\.hdr(?:\?|$)/;
@@ -53,7 +53,7 @@ test.describe('3D素材の取得失敗', () => {
     await expect(loading(page)).toHaveCount(0);
     await page.getByRole('button', { name: '平面図で続ける', exact: true }).click();
     await expect(page.getByLabel('部屋の平面図')).toBeVisible();
-    await page.getByRole('button', { name: /^デスク/ }).click();
+    await addCatalogItem(page, 'デスク');
     await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   });
 });
