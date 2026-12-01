@@ -211,9 +211,10 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   const moveItem = (id, x, z) => dispatchPlacement({ type: 'update', id, patch: { x, z },
     ...(customPlan ? { slideAlongWalls: true } : {}) });
   const rotate = () => active && dispatchPlacement({ type: 'rotate', id: active.id });
-  const removeSelected = () => {
-    if (selected && session.dispatch({ type: 'remove', id: selected })) setSelected(null);
+  const removeItem = id => {
+    if (id && session.dispatch({ type: 'remove', id }) && selected === id) setSelected(null);
   };
+  const removeSelected = () => removeItem(selected);
   const clearLocalSave = () => setLocalSave({
     ...local.storage.clear(), message: '保存データを削除しました。画面の配置は残ります。',
   });
@@ -278,7 +279,7 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
 
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
-    changePlan, addItem, update, moveItem, rotate, setSelected, removeSelected,
+    changePlan, addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
     collaboration, shareRoom: session.share, reconnect: session.reconnect, leaveRoom,
