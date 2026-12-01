@@ -11,7 +11,7 @@ import { hasImportedFurniture } from '../utils/imported-furniture';
 
 export function RoomPlanner({ generateFurnitureModel = null }) {
   const planner = useRoomPlanner({ generateFurnitureModel });
-  const { plan, items, planKey, changePlan, addItem, active, rotate, update, editable,
+  const { plan, items, planKey, changePlan, addItem, active, rotate, update, removeItem, editable,
     collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
   const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
@@ -24,7 +24,8 @@ export function RoomPlanner({ generateFurnitureModel = null }) {
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
     <PlannerSidebar planKey={planKey} changePlan={changePlan} addItem={addItem}
       editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
-      surfaces={planner.surfaces} changeSurface={planner.changeSurface}>
+      surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+      items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
       {collaboration.status === 'local' && <>
         <FurnitureGenerator generation={planner.furnitureGeneration} canAdd={items.length < 200} importing={planner.furnitureImport.busy} />
         <FurnitureImporter state={planner.furnitureImport} readFile={planner.readFurnitureFile}

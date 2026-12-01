@@ -23,6 +23,29 @@ test('初期配置・間取り切り替え・寸法表示・モバイル幅の�
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
+test('サイドバーの家具一覧から配置中の家具を選択できる', async ({ page }) => {
+  await openLayout(page, '/planner');
+  const list = page.getByRole('region', { name: '配置中の家具' });
+  await expect(list.getByRole('listitem')).toHaveCount(4);
+  const card = list.locator('.placed-furniture-card').filter({ hasText: '2人掛けソファ' });
+  const sofa = card.getByRole('button', { name: '2人掛けソファを選択 (1)' });
+  const size = card.locator('.placed-furniture-size');
+  const deleteButton = card.getByRole('button', { name: '2人掛けソファを削除 (1)' });
+  await expect(size).toBeVisible();
+  await expect(deleteButton).toBeVisible();
+  const [sizeBox, deleteBox] = await Promise.all([size.boundingBox(), deleteButton.boundingBox()]);
+  expect(deleteBox.x).toBeGreaterThan(sizeBox.x + sizeBox.width);
+  await expect(sofa).toHaveAttribute('aria-pressed', 'false');
+  await sofa.click();
+  await expect(sofa).toHaveAttribute('aria-pressed', 'true');
+  await expect(card).toHaveClass(/selected/);
+  await expect(page.getByRole('heading', { name: '2人掛けソファ', exact: true })).toBeVisible();
+  await deleteButton.click();
+  await expect(list.getByRole('listitem')).toHaveCount(3);
+  await expect(furnitureCount(page)).toContainText('3');
+  await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
+});
+
 test('マス目表示を寸法表示の横のボタンでオン・オフできる', async ({ page }) => {
   await openLayout(page, '/planner');
   const grid = page.getByRole('button', { name: 'マス目表示', exact: true });
