@@ -6,7 +6,8 @@ import { initialFurniture, uid } from '../utils/furniture';
 import { createRoomSession } from '../utils/room-session';
 import { roomLink, sharedRoomId } from '../utils/room-link';
 import { roomApi } from '../api/room-api';
-import { createLocalRoomStorage } from '../utils/local-room-storage';
+import { useSavedLayouts } from './use-saved-layouts';
+import { createLocalRoomStorage, createRoomDocument, parseRoomDocument } from '../utils/local-room-storage';
 import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea } from '../utils/floor-plan';
 import { createDrawingStorage, newDrawing, newDrawingId, legacyDrawingId } from '../utils/drawing-document';
 import { defaultSurfaces, isSurfaceSettings } from '../data/surfaces';
@@ -16,7 +17,7 @@ import { MAX_MODEL_BYTES } from '../utils/furniture-glb';
 import { saveFurnitureAsset } from '../utils/furniture-asset-storage';
 import { useFurnitureGeneration } from './use-furniture-generation';
 
-export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
+export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null } = {}) {
   const [local] = useState(() => {
     const storage = createLocalRoomStorage();
     const roomId = sharedRoomId(window.location.href);
@@ -67,6 +68,28 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   const plan = customPlan ? { ...customPlan,
     area: customPlan.floors.filter(floor => floor.kind === 'room').reduce((area, floor) => area + polygonArea(floor.points), 0) } : plans[planKey];
   const active = items.find(item => item.id === selected);
+
+  const savedLayouts = useSavedLayouts({ repository: layoutRepository, room: collaboration.room,
+    surfaces, mode: workspaceMode, status: collaboration.status,
+    createDocument: () => createRoomDocument(session.getSnapshot().room, sceneDrawingId.current, surfacesRef.current),
+    applyDocument: document => {
+      if (session.getSnapshot().status !== 'local') return false;
+      const restored = parseRoomDocument(document);
+      const nextSurfaces = restored.surfaces ?? defaultSurfaces;
+      const nextDrawingId = restored.drawingId
+        ?? (restored.room.customPlan ? legacyDrawingId(restored.room.customPlan) : undefined);
+      sceneDrawingId.current = nextDrawingId;
+      surfacesRef.current = nextSurfaces;
+      setSurfaces(nextSurfaces);
+      session.dispatch({ type: 'change-plan', ...restored.room });
+      if (restored.room.customPlan) {
+        setDrawing(previous => ({ plan: restored.room.customPlan, drawingId: nextDrawingId,
+          image: null, generation: previous.generation + 1, modified: true }));
+      }
+      setSelected(null); setPlacementError(''); setWorkspaceMode('layout');
+      return true;
+    },
+  });
 
   const cancelFurnitureImport = () => {
     modelImportController.current?.abort(); modelImportSaving.current = false;
@@ -292,7 +315,7 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
     collaboration, shareRoom: session.share, reconnect: session.reconnect, leaveRoom,
-    localSave, clearLocalSave,
+    localSave, clearLocalSave, savedLayouts,
     customPlan, importFloorPlan, placementError,
     furnitureImport, readFurnitureFile, updateFurnitureDraft, importFurniture, cancelFurnitureImport,
     furnitureGeneration,
