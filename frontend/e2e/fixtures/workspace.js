@@ -6,7 +6,7 @@ export async function addCatalogItem(page, name) {
   const entry = catalog.find(item => item.name.startsWith(name));
   if (!entry) throw new Error(`カタログに「${name}」がありません`);
   await page.getByRole('tab', { name: entry.category, exact: true }).click();
-  await page.getByRole('button', { name: new RegExp(`^${entry.name}`) }).click();
+  await page.locator('.catalog').getByRole('button', { name: new RegExp(`^${entry.name}`) }).click();
 }
 
 export async function enterLayout(page) {

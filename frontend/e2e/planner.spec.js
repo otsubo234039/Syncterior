@@ -155,7 +155,7 @@ test('長方形家具を壁際で回転・数値移動しても各方向の境�
 test('サイズ変更の拒否後も同じ位置を入力でき、寸法を保存・復元できる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const width = page.getByLabel('家具の幅 (W)');
   await width.fill('0.9');
   await page.getByLabel('家具の高さ (H)').fill('0.8');
