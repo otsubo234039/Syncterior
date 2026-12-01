@@ -21,6 +21,7 @@ test('床と壁の画像テクスチャを選択すると対応する実画像�
   await canvas.scrollIntoViewIfNeeded();
   await waitForSceneToSettle(page);
   let previous = await canvas.screenshot();
+  const viewport = page.locator('.viewport-scene');
   for (const [kind, preset] of [
     ['床', 'oak'], ['床', 'natural'], ['床', 'dark'], ['床', 'tatami'],
     ['床', 'whiteTile'], ['床', 'concrete'], ['壁', 'darkWood'],
@@ -28,7 +29,8 @@ test('床と壁の画像テクスチャを選択すると対応する実画像�
   ]) {
     await page.getByRole('combobox', { name: kind, exact: true }).selectOption(preset);
     // 非同期の画像読み込み中も直前の描画は静止するため、停止だけで完了としない。
-    await expect.poll(async () => previous.equals(await canvas.screenshot()), {
+    await expect.poll(async () => await viewport.getAttribute('aria-busy') !== 'false'
+      || previous.equals(await canvas.screenshot()), {
       message: `${kind}の${preset}選択後にキャンバスの画像が変化する`,
     }).toBe(false);
     await waitForSceneToSettle(page);

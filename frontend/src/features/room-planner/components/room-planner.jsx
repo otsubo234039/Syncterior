@@ -1,5 +1,6 @@
 import React from 'react';
 import { useRoomPlanner } from '../hooks/use-room-planner';
+import { SavedLayouts } from './saved-layouts';
 import { PlannerSidebar } from './planner-sidebar';
 import { PlannerCanvas } from './planner-canvas';
 import { FurnitureProperties } from './furniture-properties';
@@ -9,8 +10,8 @@ import { FurnitureImporter } from './furniture-importer';
 import { FurnitureGenerator } from './furniture-generator';
 import { hasImportedFurniture } from '../utils/imported-furniture';
 
-export function RoomPlanner({ generateFurnitureModel = null }) {
-  const planner = useRoomPlanner({ generateFurnitureModel });
+export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = null }) {
+  const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository });
   const { plan, items, planKey, changePlan, addItem, active, rotate, update, removeItem, editable,
     collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
   const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
@@ -36,6 +37,7 @@ export function RoomPlanner({ generateFurnitureModel = null }) {
     <section className="workspace">
       <RoomSharing collaboration={collaboration} shareRoom={shareRoom} shareUrl={shareUrl}
         reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />
+      {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
       {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
         <p role="status">{planner.localSave.error || planner.localSave.message}</p>
         <button className="sharing-text-button" onClick={planner.clearLocalSave}>保存した個人配置を消去</button>
