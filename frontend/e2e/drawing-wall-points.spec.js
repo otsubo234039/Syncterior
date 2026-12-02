@@ -5,6 +5,11 @@ const endpoint = (page, side) => page.getByRole('button', { name: `壁の${side 
 const selectWall = page => page.getByRole('button', { name: '壁1を選択', exact: true }).click();
 const readDrawing = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.drawing')).plan);
 
+async function expectEndpoint(page, side, point) {
+  await expect.poll(async () => (await endpoint(page, side).getAttribute('transform'))
+    .slice(10, -1).split(' ').map(value => Number(Number(value).toFixed(4)))).toEqual(point);
+}
+
 async function screenPoint(page, point) {
   const svg = editDrawing(page);
   await svg.scrollIntoViewIfNeeded();
@@ -34,18 +39,19 @@ for (const [label, side, offset] of [['白い点の内側', 'start', 2], ['白�
     await selectWall(page);
     await startDrag(page, side, offset);
     await page.mouse.up();
+    const expected = side === 'start' ? [2,2] : [6,2];
+    await page.getByRole('button', { name: '元に戻す', exact: true }).click();
+    await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
+    await selectWall(page);
+    await expect(endpoint(page, side)).toHaveAttribute('transform', `translate(${editablePlan.walls[0][side].join(' ')})`);
+    await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+    await selectWall(page);
+    await expectEndpoint(page, side, expected);
     await page.getByRole('button', { name: '図面を保存', exact: true }).click();
     const moved = await readDrawing(page);
-    const expected = side === 'start' ? [2,2] : [6,2];
     moved.walls[0][side].forEach((value, axis) => expect(value).toBeCloseTo(expected[axis], 4));
     expect(moved.walls[0][side === 'start' ? 'end' : 'start']).toEqual(editablePlan.walls[0][side === 'start' ? 'end' : 'start']);
     expect(moved.walls[0].thicknessRatio).toBe(2);
-    await page.getByRole('button', { name: '元に戻す', exact: true }).click();
-    await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
-    await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-    expect(await readDrawing(page)).toEqual(editablePlan);
-    await page.getByRole('button', { name: 'やり直す', exact: true }).click();
-    await page.getByRole('button', { name: '図面を保存', exact: true }).click();
     expect(await readDrawing(page)).toEqual(moved);
     expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).toBe(personal);
     await page.reload(); await selectWall(page);

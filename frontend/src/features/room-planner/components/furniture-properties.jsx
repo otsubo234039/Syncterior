@@ -23,6 +23,8 @@ export function FurnitureProperties({
   plan,
   rotate,
   update,
+  beginColorChange,
+  finishColorChange,
   editable = true,
   canResize = true
 }) {
@@ -41,7 +43,7 @@ export function FurnitureProperties({
         {active.wallMount && <label>取付高さ<div className="value-box"><input type="number" step=".05" min="0.2" max={plan.h - .1} value={mountHeight(active).toFixed(2)} onChange={e => update(active.id, {
             mountY: Math.max(.2, Math.min(plan.h - .1, Number(e.target.value)))
           })} /><small>m</small></div></label>}
-        {!active.wallBacked && <label>{active.type === 'model' ? '色味（白で元の色）' : '色'}<div className="value-box color-box"><input aria-label="家具の色" type="color" value={active.color} onChange={e => update(active.id, {
+        {!active.wallBacked && <label>{active.type === 'model' ? '色味（白で元の色）' : '色'}<div className="value-box color-box"><input aria-label="家具の色" type="color" value={active.color} onFocus={() => beginColorChange(active.id)} onBlur={finishColorChange} onChange={e => update(active.id, {
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}
       </fieldset> : <div className="empty-property">カタログから追加するか、画面内の家具を選択してください。</div>}

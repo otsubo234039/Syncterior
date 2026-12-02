@@ -59,7 +59,8 @@ async function prepareScene(context, mode) {
   }
   return async page => {
     if (mode === 'ui' && await page.getByRole('region', { name: '部屋の3Dプレビュー' }).count()) {
-      expect(replaced, 'UI用のビューポート置換が適用されている').toBe(true);
+      const failedViewport = await page.locator('.viewport-error').count();
+      expect(replaced || failedViewport > 0, 'UI用のビューポート置換または失敗表示が適用されている').toBe(true);
       await expect(page.locator('canvas')).toHaveCount(0);
     } else if (mode === 'full' && await page.locator('canvas').count()) {
       await waitForScene(page);

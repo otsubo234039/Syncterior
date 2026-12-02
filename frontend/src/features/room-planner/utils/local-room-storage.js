@@ -75,7 +75,7 @@ export function createRoomDocument(room, drawingId, surfaces) {
     ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: room.customPlan } : {}) };
   const document = { version: localRoomVersion(layout), room: layout,
     ...(room.planKey === CUSTOM_PLAN_KEY && drawingId !== undefined ? { drawingId } : {}),
-    ...(surfaces !== undefined ? { surfaces } : {}) };
+    ...(surfaces !== undefined ? { surfaces: migrateSurfaceSettings(surfaces) } : {}) };
   parseRoomDocument(document);
   return structuredClone(document);
 }

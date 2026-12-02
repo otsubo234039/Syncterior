@@ -87,12 +87,12 @@ test('取込家具の第3版と床壁テクスチャ・元図面IDを一緒に�
     assert.equal(local.save(layout, drawingId, surfaces).error, '');
     const raw = data.get(LOCAL_ROOM_KEY);
     assert.equal(JSON.parse(raw).version, 3);
-    assert.deepEqual(local.load(), { room: layout, error: '', surfaces,
+    assert.deepEqual(local.load(), { room: layout, error: '', surfaces: { ...surfaces, wallMode: 'ghost' },
       ...(custom ? { drawingId } : {}) });
     assert.ok(local.save(layout, drawingId, { floor: 'missing', wall: 'white' }).error);
     assert.equal(data.get(LOCAL_ROOM_KEY), raw);
     data.set(LOCAL_ROOM_KEY, JSON.stringify({ ...JSON.parse(raw), surfaces: { floor: 'wood', wall: 'sage' } }));
-    assert.deepEqual(local.load().surfaces, { floor: 'natural', wall: 'gray' });
+    assert.deepEqual(local.load().surfaces, { floor: 'natural', wall: 'gray', wallMode: 'ghost' });
     assert.deepEqual(local.load().room, layout);
   }
 });

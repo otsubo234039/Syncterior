@@ -63,7 +63,7 @@ export function DrawingWorkspace({ planner }) {
     <p className="drawing-footnote" role="status">{planner.preserveDrawingItems
       ? '同じ図面の修正として3Dへ反映します。現在の家具を維持します。'
       : '新しい図面から家具なしの3Dを作成します。現在の間取り・家具配置は3D表示時に置き換わります。'}</p>
-    {drawing.plan ? <FloorPlanEditor key={drawing.generation} plan={drawing.plan} image={drawing.image}
+    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image}
       onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}
     <p className="drawing-footnote">図面の保存はこのブラウザ内です。図面ファイルで別のブラウザにも持ち出せます。下絵・編集履歴は保存しません。同じ図面の修正では家具の位置・寸法を維持し、収まらない変更は拒否します。新規作成・別の画像や図面ファイルの取り込みでは家具なしの3Dを作成します。</p>

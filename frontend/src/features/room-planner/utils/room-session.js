@@ -1,4 +1,4 @@
-import { applyRoomOperation, isRoomSnapshot, projectRoom } from './room-state.js';
+import { applyRoomOperation, isRoomLayout, isRoomSnapshot, projectRoom } from './room-state.js';
 import { CUSTOM_PLAN_KEY } from './floor-plan.js';
 import { hasImportedFurniture } from './imported-furniture.js';
 
@@ -164,6 +164,20 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
       }
       publish({ error: '' });
       void flush();
+      return true;
+    },
+    restoreLocalRoom(room) {
+      if (state.status !== 'local' || !isRoomLayout(room)) return false;
+      const previous = { ...base };
+      delete previous.customPlan;
+      base = {
+        ...previous,
+        planKey: room.planKey,
+        items: structuredClone(room.items),
+        ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: structuredClone(room.customPlan) } : {}),
+      };
+      onLocalChange(base);
+      publish();
       return true;
     },
     async share() {

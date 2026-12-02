@@ -62,9 +62,10 @@ test('床・壁のテクスチャ設定を個人保存へ含め、不正な設�
   const { local, data } = setup();
   const layout = room();
   const surfaces = { floor: 'oak', wall: 'gray' };
+  const normalizedSurfaces = { ...surfaces, wallMode: 'ghost' };
   assert.equal(local.save(layout, undefined, surfaces).error, '');
-  assert.deepEqual(JSON.parse(data.get(LOCAL_ROOM_KEY)).surfaces, surfaces);
-  assert.deepEqual(local.load().surfaces, surfaces);
+  assert.deepEqual(JSON.parse(data.get(LOCAL_ROOM_KEY)).surfaces, normalizedSurfaces);
+  assert.deepEqual(local.load().surfaces, normalizedSurfaces);
   const before = data.get(LOCAL_ROOM_KEY);
   assert.notEqual(local.save(layout, undefined, { floor: 'unknown', wall: 'gray' }).error, '');
   assert.equal(data.get(LOCAL_ROOM_KEY), before);
@@ -79,7 +80,7 @@ test('削除した床素材を含む個人配置を保持し、後継素材へ�
     const { local } = setup(raw);
     const restored = local.load();
     assert.deepEqual(restored.room, layout);
-    assert.deepEqual(restored.surfaces, { floor: replacement, wall: 'white' });
+    assert.deepEqual(restored.surfaces, { floor: replacement, wall: 'white', wallMode: 'ghost' });
     assert.equal(restored.error, '');
   }
 });
@@ -91,7 +92,7 @@ test('削除した壁紙はグレーへ移行し、コンクリート壁紙は�
     const { local } = setup(raw);
     const restored = local.load();
     assert.deepEqual(restored.room, layout);
-    assert.deepEqual(restored.surfaces, { floor: 'natural', wall: expected });
+    assert.deepEqual(restored.surfaces, { floor: 'natural', wall: expected, wallMode: 'ghost' });
     assert.equal(restored.error, '');
   }
 });

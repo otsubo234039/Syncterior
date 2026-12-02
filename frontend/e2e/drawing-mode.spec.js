@@ -5,17 +5,43 @@ import { seedEditablePlan, editablePlan, pickEditPoint } from './fixtures/plan-e
 
 const stored = page => page.evaluate(() => ({ drawing: JSON.parse(localStorage.getItem('syncterior.drawing')), room: localStorage.getItem('syncterior.personal-room') }));
 
+test('図面から3Dへの反映を元に戻しても図面と配置の識別を混同しない', async ({ page }) => {
+  await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), editablePlan);
+  await page.goto('/planner');
+  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await expect(page.getByRole('heading', { name: editablePlan.name, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
+  let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
+  expect(saved.room.customPlan).toEqual(editablePlan);
+  expect(saved.drawingId).toBeDefined();
+
+  await page.getByRole('button', { name: '元に戻す', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'ワンルーム', exact: true })).toBeVisible();
+  await expect(page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong')).toContainText('4');
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
+  expect(saved.room.customPlan).toBeUndefined();
+  expect(saved.drawingId).toBeUndefined();
+
+  await page.getByRole('button', { name: 'やり直す', exact: true }).click();
+  await expect(page.getByRole('heading', { name: editablePlan.name, exact: true })).toBeVisible();
+  saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
+  expect(saved.room.customPlan).toEqual(editablePlan);
+  expect(saved.drawingId).toBeDefined();
+});
+
 test('初期表示の図面を3Dなしで作図・保存し、再読込して同じ壁と高さを復元できる', async ({ page }) => {
   await page.goto('/planner');
   await expect(page.getByRole('button', { name: '図面モード', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('canvas')).toHaveCount(0);
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [1,1]); await pickEditPoint(page, [7,1]);
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeEnabled();
   await page.locator('.drawing-metadata-panel > summary').click();
   await page.locator('.drawing-metadata-panel').getByLabel('図面名', { exact: true }).fill('保存する図面');
   await page.locator('.drawing-metadata-panel').getByLabel('壁の高さ (m)', { exact: true }).fill('3');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: '保存済み' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
   const before = await stored(page);
   expect(before.room).toBeNull(); expect(before.drawing.plan.walls).toHaveLength(1);
   expect(before.drawing.plan.h).toBe(3); expect(before.drawing.plan.name).toBe('保存する図面');

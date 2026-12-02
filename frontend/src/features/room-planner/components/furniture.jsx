@@ -9,9 +9,11 @@ export function Furniture({
   selected,
   onSelect,
   onMove,
+  onMoveStart,
+  onMoveEnd,
   editable = true
 }) {
-  const drag = useFurnitureDrag(editable);
+  const drag = useFurnitureDrag(editable, onMoveStart, onMoveEnd);
   // 壁家具の見た目はcustomPlanの壁（FloorPlanShell）が描くため、ここでは当たり判定と選択枠だけを置く。
   if (isWallBackedItem(item)) {
     return <group position={[item.x, 0, item.z]} rotation={[0, item.rot, 0]} onClick={e => {

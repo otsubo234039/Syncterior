@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js';
-import { openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 
 const KEY = 'syncterior.saved-layouts';
 async function saveAs(page, name) {
@@ -13,7 +13,7 @@ async function saveAs(page, name) {
 test('名前付き配置を複数保存し2Dプレビューから家具の位置・回転・色と床壁を復元する', async ({ page }, testInfo) => {
   await startWithEmptyRoom(page);
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByLabel('左右位置 (X)').fill('1');
   await page.getByLabel('家具の色').fill('#123456');
   await page.getByRole('button', { name: '90° 回転' }).click();
@@ -107,7 +107,7 @@ test('図面の形状を含む配置を復元し、図面の再反映でも家�
     room: { planKey: 'custom', items: [], customPlan: { version: 1, name: '保存用の部屋', w: 6, d: 5, h: 2.5,
       wallThickness: .1, floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [6, 0], [6, 5], [0, 5]] }], walls: [] } } })));
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await saveAs(page, '図面の配置');
   await page.getByRole('button', { name: /^ワンルーム/ }).click();
   await page.getByRole('button', { name: '保存した配置を読み込む', exact: true }).click();

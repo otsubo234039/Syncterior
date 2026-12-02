@@ -43,8 +43,8 @@ function projectOnWall(item, wall) {
 
 function distanceToWall(item, wall) {
   const { dx, dz, length } = wallMetrics(wall);
-  const t = Math.min(1, Math.max(0, ((item.x - wall.ax) * dx + (item.z - wall.az) * dz) / length));
-  return Math.hypot(item.x - (wall.ax + dx * t), item.z - (wall.az + dz * t));
+  const along = Math.min(length, Math.max(0, (item.x - wall.ax) * dx + (item.z - wall.az) * dz));
+  return Math.hypot(item.x - (wall.ax + dx * along), item.z - (wall.az + dz * along));
 }
 
 // side=±1で壁の両側を試し、家具の前面(+Z)が部屋側を向く回転を返す。

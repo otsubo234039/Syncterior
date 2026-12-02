@@ -38,6 +38,9 @@ async function expectEndpoints(page, start, end) {
   }
 }
 
+const readEndpoint = async (page, side) => (await endpoint(page, side).getAttribute('transform'))
+  .slice(10, -1).split(' ').map(Number);
+
 test('未選択の壁を中心以外からドラッグし、開口ごと移動・一括Undo・Redo・保存・復元できる', async ({ page }) => {
   const plan = structuredClone(editablePlan);
   plan.walls[0].openings = [
@@ -52,14 +55,19 @@ test('未選択の壁を中心以外からドラッグし、開口ごと移動�
   await page.mouse.up();
   await expect.poll(async () => (await page.getByRole('button', { name: '扉1を選択', exact: true }).getAttribute('transform'))
     .match(/^translate\(([^)]+)\)/)[1].split(' ').map(value => Number(Number(value).toFixed(5)))).toEqual([2.25,3]);
-  await save(page);
-  const moved = await readDrawing(page);
+  const moved = structuredClone(plan);
+  moved.walls[0].start = await readEndpoint(page, 'start');
+  moved.walls[0].end = await readEndpoint(page, 'end');
+  await undo(page).click(); await expect(undo(page)).toBeDisabled();
+  await wall(page).focus(); await page.keyboard.press('Enter');
+  await expectEndpoints(page, [1,1], [7,1]);
+  await redo(page).click();
+  await wall(page).focus(); await page.keyboard.press('Enter');
+  await expectEndpoints(page, [1.75,3], [7.75,3]);
+  await save(page); expect(await readDrawing(page)).toEqual(moved);
   expect(moved.walls[0].openings).toEqual(plan.walls[0].openings);
   expect(moved.walls[0].thicknessRatio).toBe(2);
   expect(moved.walls[1]).toEqual(plan.walls[1]); expect(moved.floors).toEqual(plan.floors);
-  await undo(page).click(); await expect(undo(page)).toBeDisabled();
-  await save(page); expect(await readDrawing(page)).toEqual(plan);
-  await redo(page).click(); await save(page); expect(await readDrawing(page)).toEqual(moved);
   expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).toBe(personal);
   await page.reload(); await wall(page).focus(); await page.keyboard.press('Enter');
   await expectEndpoints(page, [1.75,3], [7.75,3]);

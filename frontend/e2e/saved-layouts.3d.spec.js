@@ -1,11 +1,11 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
-import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 
 test('名前付き保存から読み込んだ家具を実WebGLへ反映し、選択できる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByLabel('家具の色').fill('#123456');
   await page.getByRole('button', { name: '名前を付けて配置を保存', exact: true }).click();
   await page.getByLabel('配置の名前', { exact: true }).fill('3Dの配置');

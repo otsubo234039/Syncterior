@@ -6,7 +6,7 @@ import { PlanView } from './plan-view';
 import { CameraPanButtons } from './camera-pan-buttons';
 import { ViewportLoading } from './viewport-loading';
 import { ViewportErrorBoundary } from './viewport-error-boundary';
-import { Grid3X3, Ruler, Trash2 } from 'lucide-react';
+import { Grid3X3, Redo2, Ruler, Trash2, Undo2 } from 'lucide-react';
 const PlannerViewport = lazy(() => import('./planner-viewport'));
 export function PlannerCanvas({
   planKey,
@@ -15,6 +15,12 @@ export function PlannerCanvas({
   selected,
   setSelected,
   moveItem,
+  beginMoveHistory,
+  finishMoveHistory,
+  history,
+  undo,
+  redo,
+  collaboration,
   showSizes,
   toggleSizes,
   showGrid,
@@ -39,14 +45,20 @@ export function PlannerCanvas({
     <button aria-pressed={view === 'plan'} onClick={() => setView('plan')}>平面図</button>
     <button aria-pressed={view === '3d'} onClick={() => setView('3d')}>3D</button>
     <button aria-pressed={view === 'walk'} onClick={() => setView('walk')}>一人称</button>
-  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className="canvas-wrap" role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} editable={editable} showGrid={showGrid} /> : <ViewportErrorBoundary onContinue={() => setView('plan')}><Suspense fallback={<ViewportLoading />}>
-      <PlannerViewport onReadyChange={setPreviewReady} pan={pan} planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} editable={editable} walking={view === 'walk' && Boolean(start)} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} />
+  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className="canvas-wrap" role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} showGrid={showGrid} /> : <ViewportErrorBoundary onContinue={() => setView('plan')}><Suspense fallback={<ViewportLoading />}>
+      <PlannerViewport onReadyChange={setPreviewReady} pan={pan} planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} walking={view === 'walk' && Boolean(start)} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} />
     </Suspense></ViewportErrorBoundary>}
     <div className="canvas-status">
       <div className="canvas-label"><span className="live-dot" /> {view === 'plan' ? `平面図・1目盛 ${planGridStep(plan)} m` : view === 'walk' ? '画面を選択 → WASD／矢印で移動・ドラッグで見回す・Escで終了' : '3D・ドラッグで視点を変更'}</div>
       {placementError && <p className="canvas-placement-error" role="alert">{placementError}</p>}
     </div>
-    <div className="canvas-tools"><button title="寸法表示" aria-label="寸法表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showSizes} className={showSizes ? 'tool active' : 'tool'} onClick={toggleSizes}><Ruler size={17} /></button><button title="マス目表示" aria-label="マス目表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showGrid} className={showGrid ? 'tool active' : 'tool'} onClick={toggleGrid}><Grid3X3 size={17} /></button><button title="選択を削除" aria-label="選択を削除" disabled={!editable || !selected || (view !== 'plan' && !previewReady)} className="tool" onClick={removeSelected}><Trash2 size={17} /></button></div>
+    <div className="canvas-tools">
+      <button title="元に戻す" aria-label="元に戻す" disabled={!editable || collaboration.status !== 'local' || !history.canUndo} className="tool" onClick={undo}><Undo2 size={17} /></button>
+      <button title="やり直す" aria-label="やり直す" disabled={!editable || collaboration.status !== 'local' || !history.canRedo} className="tool" onClick={redo}><Redo2 size={17} /></button>
+      <button title="寸法表示" aria-label="寸法表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showSizes} className={showSizes ? 'tool active' : 'tool'} onClick={toggleSizes}><Ruler size={17} /></button>
+      <button title="マス目表示" aria-label="マス目表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showGrid} className={showGrid ? 'tool active' : 'tool'} onClick={toggleGrid}><Grid3X3 size={17} /></button>
+      <button title="選択を削除" aria-label="選択を削除" disabled={!editable || !selected || (view !== 'plan' && !previewReady)} className="tool" onClick={removeSelected}><Trash2 size={17} /></button>
+    </div>
     {view === '3d' && previewReady && <CameraPanButtons onPan={panCamera} onStop={stopPan} />}
     {showSizes && <div className="dimension-tag width-tag">{dimensions.w.toFixed(1)} m</div>} {showSizes && <div className="dimension-tag depth-tag">{dimensions.d.toFixed(1)} m</div>}
     </div></>;
