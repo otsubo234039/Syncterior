@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useMemo, useCallback } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { walkingWorld, walkingStart } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
 import { planGridStep } from '../utils/plan-grid';
@@ -6,7 +6,7 @@ import { PlanView } from './plan-view';
 import { CameraPanButtons } from './camera-pan-buttons';
 import { ViewportLoading } from './viewport-loading';
 import { ViewportErrorBoundary } from './viewport-error-boundary';
-import { Grid3X3, Redo2, Ruler, Trash2, Undo2 } from 'lucide-react';
+import { Grid3X3, Maximize2, Minimize2, Redo2, Ruler, Trash2, Undo2 } from 'lucide-react';
 const PlannerViewport = lazy(() => import('./planner-viewport'));
 export function PlannerCanvas({
   planKey,
@@ -32,6 +32,17 @@ export function PlannerCanvas({
 }) {
   const [view, setView] = useState('3d');
   const [previewReady, setPreviewReady] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const wrapRef = useRef(null);
+  useEffect(() => {
+    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else wrapRef.current?.requestFullscreen?.();
+  };
   const [pan, setPan] = useState({ direction: null, revision: 0, holding: false });
   const panCamera = useCallback((direction, holding) => setPan(previous => ({ direction, holding, revision: previous.revision + 1 })), []);
   const stopPan = useCallback(() => setPan(previous => previous.holding ? { ...previous, holding: false } : previous), []);
@@ -45,7 +56,7 @@ export function PlannerCanvas({
     <button aria-pressed={view === 'plan'} onClick={() => setView('plan')}>平面図</button>
     <button aria-pressed={view === '3d'} onClick={() => setView('3d')}>3D</button>
     <button aria-pressed={view === 'walk'} onClick={() => setView('walk')}>一人称</button>
-  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className="canvas-wrap" role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} showGrid={showGrid} /> : <ViewportErrorBoundary onContinue={() => setView('plan')}><Suspense fallback={<ViewportLoading />}>
+  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className="canvas-wrap" ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} showGrid={showGrid} /> : <ViewportErrorBoundary onContinue={() => setView('plan')}><Suspense fallback={<ViewportLoading />}>
       <PlannerViewport onReadyChange={setPreviewReady} pan={pan} planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} walking={view === 'walk' && Boolean(start)} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} />
     </Suspense></ViewportErrorBoundary>}
     <div className="canvas-status">
@@ -58,6 +69,7 @@ export function PlannerCanvas({
       <button title="寸法表示" aria-label="寸法表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showSizes} className={showSizes ? 'tool active' : 'tool'} onClick={toggleSizes}><Ruler size={17} /></button>
       <button title="マス目表示" aria-label="マス目表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showGrid} className={showGrid ? 'tool active' : 'tool'} onClick={toggleGrid}><Grid3X3 size={17} /></button>
       <button title="選択を削除" aria-label="選択を削除" disabled={!editable || !selected || (view !== 'plan' && !previewReady)} className="tool" onClick={removeSelected}><Trash2 size={17} /></button>
+      <button title={fullscreen ? '全画面を終了' : '全画面表示'} aria-label={fullscreen ? '全画面を終了' : '全画面表示'} aria-pressed={fullscreen} className={fullscreen ? 'tool active' : 'tool'} onClick={toggleFullscreen}>{fullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}</button>
     </div>
     {view === '3d' && previewReady && <CameraPanButtons onPan={panCamera} onStop={stopPan} />}
     {showSizes && <div className="dimension-tag width-tag">{dimensions.w.toFixed(1)} m</div>} {showSizes && <div className="dimension-tag depth-tag">{dimensions.d.toFixed(1)} m</div>}
