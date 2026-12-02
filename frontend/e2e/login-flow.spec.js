@@ -34,7 +34,7 @@ test('ログイン画面のデモ遷移と案内、登録なしの利用導線�
   await expect(email).toHaveValue('test@example.com');
   await expect(password).toHaveValue('test-password');
 
-  await page.getByRole('button', { name: 'ログイン' }).click();
+  await page.getByRole('button', { name: 'ログイン', exact: true }).click();
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
 

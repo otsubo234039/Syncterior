@@ -43,6 +43,11 @@ export function LoginPage() {
 
   async function handleGoogle() {
     setError('');
+    // Cognito の設定がない環境(Vercel の設定前の本番、自動テストなど)では、ボタンは見せるが案内だけ出す
+    if (!authConfigured) {
+      setError('Google でのログインは準備中です。メールアドレスでログインするか、登録なしでシミュレーターをお試しください。');
+      return;
+    }
     setBusy(true);
     try {
       const result = await signInWithGoogle(); // ふつうは Google の画面へ移動する
@@ -128,7 +133,7 @@ export function LoginPage() {
           <FormError message={error} />
           <button type="submit" disabled={busy}>{busy ? 'ログイン中…' : 'ログイン'}</button>
         </form>
-        {authConfigured && <>
+        <>
           <div className="login-divider" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', margin: '1rem 0', color: '#6b7280', fontSize: '0.8125rem' }}>
             <span style={{ flex: 1, height: 1, background: '#e5e7eb' }} />
             または
@@ -144,7 +149,7 @@ export function LoginPage() {
             Google でログイン
           </button>
           <p className="login-description" style={{ marginTop: '0.5rem', fontSize: '0.75rem' }}>学校の Google アカウントは使えない場合があります。個人の Gmail をご利用ください。</p>
-        </>}
+        </>
         <div className="login-account-links">
           <a href="/register">新規登録をご希望の方</a>
           <a href="/forgot-password">パスワードをお忘れの方</a>
