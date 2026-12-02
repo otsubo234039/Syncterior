@@ -10,6 +10,7 @@ test('初期配置・間取り切り替え・寸法表示・モバイル幅の�
   await expect(page.getByRole('banner').getByText('シンクテリア', { exact: true })).toBeVisible();
   await expect(page.getByRole('contentinfo')).toContainText('シンクテリア © 2026');
   await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
+  await expect(page.locator('.catalog-name small')).toHaveCount(0);
   await expect(furnitureCount(page)).toContainText('4');
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
   await page.getByRole('button', { name: /^1LDK/ }).click();

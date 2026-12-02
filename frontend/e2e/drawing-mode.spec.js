@@ -11,6 +11,11 @@ test('図面から3Dへの反映を元に戻しても図面と配置の識別を
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   await expect(page.getByRole('heading', { name: editablePlan.name, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
+  const sidebar = page.locator('.sidebar');
+  await expect(sidebar.getByText('個人編集でのみ適用', { exact: true })).toHaveCount(0);
+  await expect(sidebar.getByText('選択すると壁に収まる位置に配置', { exact: true })).toHaveCount(0);
+  await expect(sidebar.getByText('家具は床と壁に収まる位置へ追加します。図面から作成した間取りは個人保存のみ対応しています。', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '配置中の家具' }).getByText(/^\d+点$/)).toHaveCount(0);
   let saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
   expect(saved.room.customPlan).toEqual(editablePlan);
   expect(saved.drawingId).toBeDefined();

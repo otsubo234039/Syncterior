@@ -19,8 +19,10 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
   return <>
     <nav className="workspace-modes" aria-label="作業モード">
-      <button aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={() => planner.setWorkspaceMode('drawing')}>図面モード</button>
-      <button aria-pressed={!drawingMode} onClick={() => planner.setWorkspaceMode('layout')}>3D・家具配置</button>
+      <button className="workspace-mode-button" aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={() => planner.setWorkspaceMode('drawing')}>図面モード</button>
+      <button className="workspace-mode-button" aria-pressed={!drawingMode} onClick={() => planner.setWorkspaceMode('layout')}>3D・家具配置</button>
+      {!drawingMode && <RoomSharing collaboration={collaboration} shareRoom={shareRoom} shareUrl={shareUrl}
+        reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />}
     </nav>
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
     <PlannerSidebar planKey={planKey} changePlan={changePlan} addItem={addItem}
@@ -36,8 +38,6 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       </>}
     </PlannerSidebar>
     <section className="workspace">
-      <RoomSharing collaboration={collaboration} shareRoom={shareRoom} shareUrl={shareUrl}
-        reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />
       {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
       {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
         <p role="status">{planner.localSave.error || planner.localSave.message}</p>
@@ -54,7 +54,6 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
             <div><span>家具数</span><strong>{items.length}<small> 点</small></strong></div>
           </div>
         </div>
-        {collaboration.status === 'local' && <p className="drawing-layout-entry"><button className="sharing-text-button" onClick={() => planner.setWorkspaceMode('drawing')}>図面の編集へ</button></p>}
         <PlannerCanvas {...planner} />
         <div className="workspace-bottom">
           <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
