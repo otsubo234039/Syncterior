@@ -47,6 +47,24 @@ test('サイドバーの家具一覧から配置中の家具を選択できる',
   await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
 });
 
+test('サイドバーを独立してスクロールできる', async ({ page }, testInfo) => {
+  await openLayout(page, '/planner');
+  const sidebar = page.locator('.sidebar');
+  if (testInfo.project.name === 'mobile') {
+    await expect(sidebar).toHaveCSS('position', 'static');
+    await expect(sidebar).toHaveCSS('max-height', 'none');
+    await expect(sidebar).toHaveCSS('overflow-y', 'visible');
+    return;
+  }
+
+  await expect.poll(() => sidebar.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  const bounds = await sidebar.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 200);
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => sidebar.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
 test('マス目表示を寸法表示の横のボタンでオン・オフできる', async ({ page }) => {
   await openLayout(page, '/planner');
   const grid = page.getByRole('button', { name: 'マス目表示', exact: true });
