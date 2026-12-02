@@ -183,9 +183,9 @@
 | T144 | 間取りを選ぶ | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:24) |
 | T145 | 部屋のベースを選択してください | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 見出し「間取りを選ぶ」で十分。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:24) |
 | T146 | 家具・家電を追加 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:29) |
-| T147 | 選択すると壁に収まる位置に配置 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **必要時だけ** | 初回の操作案内にまとめる。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:29) |
+| T147 | 選択すると壁に収まる位置に配置 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 追加時の配置位置に関する常設案内は不要。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:29) |
 | T148 | 選択すると部屋の中央に配置 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **必要時だけ** | 初回の操作案内としては有用。カタログ付近に常設しなくてもよい。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:29) |
-| T149 | 家具は床と壁に収まる位置へ追加します。図面から作成した間取りは個人保存のみ対応しています。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **必要時だけ** | 追加先と共有制限が混在。追加の失敗時・共有を開いた時へ分離する。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:34) |
+| T149 | 家具は床と壁に収まる位置へ追加します。図面から作成した間取りは個人保存のみ対応しています。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 常設の配置説明・共有制限案内を削除。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:34) |
 | T150 | 家具は200点まで配置できます。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:35) |
 | T151 | 家具はドラッグで移動、選択後に回転できます。寸法は一般的な製品の目安です。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | ドラッグ案内はプレビュー下と重複。寸法の注意もフッターと重複する。 | [planner-sidebar.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/planner-sidebar.jsx:36) |
 | T152 | 図面モード | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 操作名・入力項目・状態の識別に必要。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:18) |
@@ -200,8 +200,8 @@
 | T161 | {間取り名} / 3Dレイアウト | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **短縮済み** | 間取り名は必要。「/ 3Dレイアウト」は表示モードで分かる。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:38) |
 | T162 | ROOM SIZE | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **短縮済み** | 「面積」に統一すると日本語UIと揃う。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:40) |
 | T163 | FURNITURE | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **短縮済み** | 「家具数」に統一すると意味が明確。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:41) |
-| T164 | 壁・床・開口の作成や画像の変換は「図面モード」で行います。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 上のモード切り替えと「図面の編集へ」があれば説明は重複。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:44) |
-| T165 | 図面の編集へ | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **残す** | 直接操作できる導線。上部モード切り替えとの重複を整理する場合でも、少なくとも一方は残す。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:44) |
+| T164 | 壁・床・開口の作成や画像の変換は「図面モード」で行います。 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 上部のモード切り替えから図面モードへ移動できるため、説明は重複。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:44) |
+| T165 | 図面の編集へ | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 上部のモード切り替えと同じ導線のため、操作を重複させない。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:44) |
 | T166 | TIP | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 装飾的な英語。見出しや機能名と重複し、次の操作に役立たない。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:48) |
 | T167 | 壁・床・開口の変更は図面モードで編集してから3Dへ反映 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **削除済み** | 直上の案内と重複。同じ画面で二度説明する必要がない。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:48) |
 | T168 | 家具をクリックして選択、ドラッグして配置を調整 | 3D・家具配置（表示方式・選択・保存・共有状態に応じて切替） | **必要時だけ** | 初回・家具未選択時の一か所に残す。 | [room-planner.jsx](/workspaces/Syncterior/frontend/src/features/room-planner/components/room-planner.jsx:48) |

@@ -28,7 +28,13 @@ test('削除対象の説明を表示せず、図面編集・3D表示・共有の
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
-  await expect(page.getByRole('button', { name: '図面の編集へ', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '図面の編集へ', exact: true })).toHaveCount(0);
+  const workspaceModes = page.getByRole('navigation', { name: '作業モード' });
+  const shareButton = workspaceModes.getByRole('button', { name: '部屋を共有', exact: true });
+  await expect(shareButton).toBeVisible();
+  const [modesBox, shareBox] = await Promise.all([workspaceModes.boundingBox(), shareButton.boundingBox()]);
+  expect(shareBox).not.toBeNull();
+  expect(modesBox.x + modesBox.width - (shareBox.x + shareBox.width)).toBeLessThan(40);
   await absent();
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();

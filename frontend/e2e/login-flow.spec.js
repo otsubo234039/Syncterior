@@ -37,6 +37,9 @@ test('ログイン画面のデモ遷移と案内、登録なしの利用導線�
   await page.getByRole('button', { name: 'ログイン' }).click();
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
+  await page.getByRole('banner').getByRole('link', { name: 'ログイン', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'ログイン' })).toBeVisible();
 
   await page.goto('/');
   await page.locator('.hero .btns')
