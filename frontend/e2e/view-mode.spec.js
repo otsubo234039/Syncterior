@@ -1,9 +1,9 @@
-import { openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 test('平面図・3D・一人称だけを表示し切り替えても家具の配置・選択・個人保存を変更しない', async ({ page }) => {
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await page.getByLabel('前後位置 (Z)').fill('1.5');
   await page.getByLabel('左右位置 (X)').fill('0.5');
   const saved = await page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
@@ -28,7 +28,7 @@ test('平面図・3D・一人称だけを表示し切り替えても家具の配
 test('平面図で選択した家具を数値編集・回転・削除できる', async ({ page }) => {
   await startWithEmptyRoom(page);
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^ダブルベッド/ }).click();
+  await addCatalogItem(page, 'ダブルベッド');
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   await page.getByRole('button', { name: 'ダブルベッドを選択', exact: true }).click();
   await page.getByLabel('左右位置 (X)').fill('0.4');
@@ -57,7 +57,7 @@ test('取込間取りの床・厚い壁・扉と窓を平面図に表示し配�
   await expect(drawing.locator('path[stroke="#46554c"]').first()).toHaveAttribute('stroke-width', '0.24');
   await expect(drawing.locator('path[stroke="#fff"]')).toHaveCount(1);
   await expect(drawing.locator('path[stroke="#83aebe"]')).toHaveCount(1);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   await expect(drawing.getByRole('button', { name: 'デスクを選択' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: '3D', exact: true }).click();
 });

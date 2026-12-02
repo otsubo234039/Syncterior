@@ -4,6 +4,7 @@ import { CircleAlert } from 'lucide-react';
 export class ViewportErrorBoundary extends React.Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error('3Dビューポートの描画に失敗しました', error); }
   render() {
     if (!this.state.failed) return this.props.children;
     return <div className="viewport-error">

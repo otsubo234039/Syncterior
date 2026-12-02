@@ -7,17 +7,20 @@ import { createRoomSession } from '../utils/room-session';
 import { createRoomHistory } from '../utils/room-history';
 import { roomLink, sharedRoomId } from '../utils/room-link';
 import { roomApi } from '../api/room-api';
-import { createLocalRoomStorage } from '../utils/local-room-storage';
+import { useSavedLayouts } from './use-saved-layouts';
+import { createLocalRoomStorage, createRoomDocument, parseRoomDocument } from '../utils/local-room-storage';
 import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea } from '../utils/floor-plan';
 import { createDrawingStorage, newDrawing, newDrawingId, legacyDrawingId } from '../utils/drawing-document';
 import { defaultSurfaces, isSurfaceSettings } from '../data/surfaces';
 import { constrainFurnitureToRoom, findFurniturePositionInRoom } from '../utils/furniture-bounds';
+import { findWallItemPosition, floorPlanFromPreset, isWallBackedItem, syncWallItems } from '../utils/wall-items';
+import { findWallMountPosition } from '../utils/wall-mount';
 import { modelDimensionsValid } from '../utils/imported-furniture';
 import { MAX_MODEL_BYTES } from '../utils/furniture-glb';
 import { saveFurnitureAsset } from '../utils/furniture-asset-storage';
 import { useFurnitureGeneration } from './use-furniture-generation';
 
-export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
+export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null } = {}) {
   const [local] = useState(() => {
     const storage = createLocalRoomStorage();
     const roomId = sharedRoomId(window.location.href);
@@ -156,6 +159,28 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
     if (next && restoreEditorState(next)) updateHistoryState();
   };
 
+  const savedLayouts = useSavedLayouts({ repository: layoutRepository, room: collaboration.room,
+    surfaces, mode: workspaceMode, status: collaboration.status,
+    createDocument: () => createRoomDocument(session.getSnapshot().room, sceneDrawingId.current, surfacesRef.current),
+    applyDocument: document => {
+      if (session.getSnapshot().status !== 'local') return false;
+      const restored = parseRoomDocument(document);
+      const nextSurfaces = restored.surfaces ?? defaultSurfaces;
+      const nextDrawingId = restored.drawingId
+        ?? (restored.room.customPlan ? legacyDrawingId(restored.room.customPlan) : undefined);
+      sceneDrawingId.current = nextDrawingId;
+      surfacesRef.current = nextSurfaces;
+      setSurfaces(nextSurfaces);
+      session.dispatch({ type: 'change-plan', ...restored.room });
+      if (restored.room.customPlan) {
+        setDrawing(previous => ({ plan: restored.room.customPlan, drawingId: nextDrawingId,
+          image: null, generation: previous.generation + 1, modified: true }));
+      }
+      setSelected(null); setPlacementError(''); setWorkspaceMode('layout');
+      return true;
+    },
+  });
+
   const cancelFurnitureImport = () => {
     modelImportController.current?.abort(); modelImportSaving.current = false;
     setFurnitureImport({ draft: null, busy: false, error: '', message: '' });
@@ -273,10 +298,33 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   };
   const addItem = catalogItem => {
     if (items.length >= 200) return;
-    const initial = { ...catalogItem, id: uid(), x: 0, z: 0, rot: 0 };
-    const item = customPlan
-      ? findFurniturePosition(initial, customPlan, items)
-      : findFurniturePositionInRoom(initial, plan, items);
+    const { category, ...fields } = catalogItem;
+    const initial = { ...fields, id: uid(), x: 0, z: 0, rot: 0 };
+    let wallPlan = customPlan;
+    if (fields.wallBacked && !customPlan) {
+      // プリセット間取りは外周壁を持つ図面へ変換してから壁を追加する。共有中は変換できない。
+      if (collaboration.status !== 'local' || !Object.hasOwn(plans, planKey)) {
+        setPlacementError('壁の家具は図面モードの間取りでのみ配置できます。');
+        return;
+      }
+      wallPlan = floorPlanFromPreset(plans[planKey]);
+      session.dispatch({ type: 'change-plan', planKey: CUSTOM_PLAN_KEY, customPlan: wallPlan, items });
+      if (session.getSnapshot().room.planKey !== CUSTOM_PLAN_KEY) {
+        setPlacementError('家具が壁や床に収まらないため、壁の家具を追加できません。家具を移動してから再度お試しください。');
+        return;
+      }
+      sceneDrawingId.current = undefined;
+      setSelected(null);
+    }
+    const pose = fields.wallBacked ? findWallItemPosition(initial, wallPlan, items) : null;
+    const mountPose = fields.wallMount ? findWallMountPosition(initial, customPlan ?? plans[planKey]) : null;
+    const item = fields.wallBacked
+      ? (pose ? { ...initial, ...pose } : null)
+      : fields.wallMount
+        ? (mountPose ? { ...initial, ...mountPose } : null)
+        : customPlan
+          ? findFurniturePosition(initial, customPlan, items)
+          : findFurniturePositionInRoom(initial, plan, items);
     setPlacementError(item ? '' : '家具を配置できません。家具同士や壁に重ならない位置を選んでください。');
     if (!item) return;
     if (dispatchRoomOperation({ type: 'add', item })) setSelected(item.id);
@@ -285,6 +333,11 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
     const room = session.getSnapshot().room;
     const before = room.items.find(item => item.id === operation.id);
     if (!before) return;
+    if (isWallBackedItem(before) || before.wallMount === true) {
+      session.dispatch(operation);
+      setPlacementError('');
+      return;
+    }
     const next = operation.type === 'rotate'
       ? { ...before, rot: (before.rot + Math.PI / 2) % (Math.PI * 2) }
       : { ...before, ...operation.patch };
@@ -298,7 +351,16 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
       : !bounded ? `家具が床や壁に収まらないため${action}できません。` : '');
   };
   const update = (id, patch) => {
-    if (Object.keys(patch).some(key => ['x', 'z'].includes(key))) {
+    if (Object.keys(patch).some(key => ['w', 'd', 'h'].includes(key))) {
+      const before = session.getSnapshot().room.items.find(item => item.id === id);
+      const accepted = session.dispatch({ type: 'update', id, patch });
+      const after = session.getSnapshot().room.items.find(item => item.id === id);
+      const rejected = accepted && before && after
+        && ['w', 'd', 'h'].some(key => Object.hasOwn(patch, key) && before[key] !== patch[key])
+        && ['w', 'd', 'h'].every(key => before[key] === after[key]);
+      setPlacementError(rejected
+        ? '家具のサイズを変更できません。0.02〜20mの範囲で、部屋と他の家具に収まる値を指定してください。' : '');
+    } else if (Object.keys(patch).some(key => ['x', 'z'].includes(key))) {
       dispatchPlacement({ type: 'update', id, patch });
     } else {
       dispatchRoomOperation({ type: 'update', id, patch });
@@ -308,9 +370,10 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   const moveItem = (id, x, z) => dispatchPlacement({ type: 'update', id, patch: { x, z },
     ...(customPlan ? { slideAlongWalls: true } : {}) });
   const rotate = () => active && dispatchPlacement({ type: 'rotate', id: active.id });
-  const removeSelected = () => {
-    if (selected && dispatchRoomOperation({ type: 'remove', id: selected })) setSelected(null);
+  const removeItem = id => {
+    if (id && dispatchRoomOperation({ type: 'remove', id }) && selected === id) setSelected(null);
   };
+  const removeSelected = () => removeItem(selected);
   const clearLocalSave = () => setLocalSave({
     ...local.storage.clear(), message: '保存データを削除しました。画面の配置は残ります。',
   });
@@ -335,7 +398,7 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   };
   const importFloorPlan = (value, preserveItems = false, historyBefore = null) => {
     if (collaboration.status !== 'local' || !isFloorPlan(value)) return false;
-    const nextItems = preserveItems && customPlan ? items : [];
+    const nextItems = preserveItems && customPlan ? syncWallItems(items, value) : [];
     if (!isRoomLayout({ planKey: CUSTOM_PLAN_KEY, customPlan: value, items: nextItems })) return false;
     setSelected(null);
     setPlacementError('');
@@ -380,12 +443,12 @@ export function useRoomPlanner({ generateFurnitureModel = null } = {}) {
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
     beginColorChange, finishColorHistory,
-    changePlan, addItem, update, moveItem, rotate, setSelected, removeSelected,
+    changePlan, addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
     collaboration, shareRoom: session.share, reconnect: session.reconnect, leaveRoom,
-    localSave, clearLocalSave,
+    localSave, clearLocalSave, savedLayouts,
     customPlan, importFloorPlan, placementError,
     furnitureImport, readFurnitureFile, updateFurnitureDraft, importFurniture, cancelFurnitureImport,
     furnitureGeneration,

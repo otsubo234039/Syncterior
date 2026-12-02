@@ -48,6 +48,8 @@ function overlaps(a,b) {
 }
 export function furnitureRectanglesOverlap(a, b) {
   if (a.id && b.id && a.id === b.id) return false;
+  // 床に寝かせるラグ・床材と壁掛けの窓・額縁は、他の家具の下や壁面に重なってよい。
+  if (a.flat || b.flat || a.wallMount || b.wallMount) return false;
   if (!['x','z','w','d','rot'].every(key => Number.isFinite(a[key]) && Number.isFinite(b[key]))
     || a.w <= 0 || a.d <= 0 || b.w <= 0 || b.d <= 0) return false;
   return overlaps(

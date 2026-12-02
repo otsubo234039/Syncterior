@@ -20,6 +20,18 @@ button:disabled{opacity:.5;cursor:not-allowed}.sharing-notice{display:flex;align
 .canvas-placement-error{margin:0;padding:8px 0;color:#b42318;font-size:10px;font-weight:700;line-height:1.5}
 .share-success{display:flex;align-items:center;gap:7px;margin:12px 0 0;padding:10px 12px;border-radius:7px;background:#e8f3e8;color:#386a4b;font-size:12px}
 .history-controls{display:flex;align-items:center;gap:7px}.history-controls span{font-size:10px;line-height:1.6;color:#806739}
+.property-note{margin:8px 0 0;color:#7a817b;font-size:10px;line-height:1.6}
+.placed-furniture{margin-top:24px;padding-top:18px;border-top:1px solid #e3e4dd}
+.placed-furniture .section-heading{margin-bottom:12px}
+.placed-furniture-list{display:grid;gap:6px;max-height:320px;overflow-y:auto;list-style:none;padding:0;margin:0}
+.placed-furniture-card{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 8px;border:1px solid #e5e7e0;border-radius:7px;background:#fff}
+.placed-furniture-card:hover,.placed-furniture-card.selected{border-color:#65917a;background:#f6faf6}
+.placed-furniture-select{flex:1;display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding:0;border:0;background:transparent;color:#343b36;text-align:left;cursor:pointer}
+.placed-furniture-name{font-size:11px;min-width:0;overflow-wrap:anywhere}
+.placed-furniture-size{font:9px 'DM Mono',monospace;color:#858d86;white-space:nowrap}
+.placed-furniture-delete{width:28px;height:28px;flex-shrink:0;display:grid;place-items:center;padding:0;border:0;border-radius:5px;background:transparent;color:#8a6259;cursor:pointer}
+.placed-furniture-delete:hover{background:#fff0eb;color:#a33f31}
+.placed-furniture-empty{margin:0;padding:14px;background:#f0f2ec;border-radius:7px;color:#879087;font-size:11px}
 /* Floor-plan image import */
 .floor-import{margin:0 0 18px;padding:14px;border:1px solid #dce3d7;border-radius:9px;background:#fbfbf8;min-width:0}
 .floor-import summary{cursor:pointer;font-size:14px;font-weight:700;color:#345e4e}.floor-import p{font-size:11px;line-height:1.8;color:#68766d}
@@ -52,3 +64,9 @@ button:disabled{opacity:.5;cursor:not-allowed}.sharing-notice{display:flex;align
 .surface-controls .section-heading{grid-column:1/-1;margin-bottom:2px}
 .surface-controls label{display:flex;flex-direction:column;gap:6px;font-size:10px;color:#818b83}
 .surface-controls select{width:100%;min-width:0;border:1px solid #dce2db;border-radius:6px;background:#fff;color:#48564c;padding:9px 8px;font:11px 'Manrope','Noto Sans JP',sans-serif}
+.catalog-tabs{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px}
+.catalog-tab{border:1px solid #e2e4de;background:#fff;border-radius:20px;padding:5px 10px;font-size:9px;color:#6d7870;cursor:pointer;white-space:nowrap}
+.catalog-tab:hover:not(.active){border-color:#9cb6a5}
+.catalog-tab.active{background:#e7f0e8;border-color:#9cb6a5;color:#427258;font-weight:700}
+
+.saved-layouts{margin-bottom:14px}.saved-layout-actions{display:flex;flex-wrap:wrap;gap:8px}.saved-layouts>p{font-size:12px;color:#4e6c59}.saved-layout-dialog{width:min(760px,calc(100% - 32px));max-height:calc(100dvh - 40px);overflow:auto;border:1px solid #dce2db;border-radius:14px;padding:24px;color:#283e32;box-sizing:border-box}.saved-layout-dialog::backdrop{background:#15291f88}.saved-layout-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.saved-layout-heading h2{font-size:18px;margin:0}.saved-layout-dialog p{font-size:13px;line-height:1.7}.saved-layout-dialog [role=alert]{color:#a53636}.saved-layout-destination{color:#68766d}.saved-layout-name{display:grid;gap:8px;font-size:14px}.saved-layout-name input{width:100%;box-sizing:border-box;border:1px solid #bac9bf;border-radius:6px;padding:12px;font:inherit}.saved-layout-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}.saved-layout-card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px;padding:12px;border:1px solid #dce2db;border-radius:8px;cursor:pointer;overflow:hidden}.saved-layout-card:has(input:checked){border-color:#26795b;background:#f1f7f2}.saved-layout-card strong{overflow-wrap:anywhere}.saved-layout-card>span{grid-column:1/-1;font-size:11px;color:#68766d}.saved-layout-preview{grid-column:1/-1;height:170px;pointer-events:none}.saved-layout-preview .plan-furniture{cursor:default}@media(max-width:720px){.saved-layout-dialog{padding:16px}.saved-layout-heading{align-items:flex-start}.saved-layout-heading h2{font-size:16px}}

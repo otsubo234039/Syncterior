@@ -1,4 +1,4 @@
-import { openLayout } from './workspace.js';
+import { addCatalogItem, openLayout } from './workspace.js';
 import { test, expect, waitForScene, drawCalls } from './test.js';
 
 const count = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
@@ -14,7 +14,7 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   // Two software-rendered canvases and a full edit/plan/leave flow need a larger budget.
   test.setTimeout(120_000);
   await openLayout(page);
-  await page.getByRole('button', { name: /^デスク/ }).click();
+  await addCatalogItem(page, 'デスク');
   const url = await share(page);
   await page.getByRole('button', { name: '共有ダイアログを閉じる' }).click();
   await guest.goto(url);
@@ -48,7 +48,7 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   }).toEqual([2.1, 1.5, 1.570796]);
   if (sceneMode === 'full') await expect.poll(() => drawCalls(guest)).toBeGreaterThan(guestDraws);
   const previousDrawCalls = sceneMode === 'full' ? await drawCalls(page) : 0;
-  await guest.getByRole('button', { name: /^ダイニングチェア/ }).click();
+  await addCatalogItem(guest, 'ダイニングチェア');
   await expect(count(page)).toContainText('6');
   if (sceneMode === 'full') await expect.poll(() => drawCalls(page)).toBeGreaterThan(previousDrawCalls);
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();

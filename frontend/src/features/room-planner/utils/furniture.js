@@ -1,30 +1,34 @@
 import { plans } from '../data/plans.js';
 import { catalog } from '../data/catalog.js';
 export const uid = () => Math.random().toString(36).slice(2, 9);
+// カテゴリはサイドバーの絞り込み専用で、配置データには含めない。
+const withoutCategory = ({ category, ...item }) => item;
+// 壁掛けアイテムの取付高さ（中心のY座標）。未指定時は種別ごとの既定値。
+export const mountHeight = item => item.mountY ?? (item.type === 'frame' ? 1.55 : .75 + item.h / 2);
 export function initialFurniture(planKey) {
   const p = plans[planKey],
     x = p.w / 2,
     z = p.d / 2;
   return [{
-    ...catalog[0],
+    ...withoutCategory(catalog[0]),
     id: uid(),
     x: -.7,
     z: -.5,
     rot: 0
   }, {
-    ...catalog[2],
+    ...withoutCategory(catalog[2]),
     id: uid(),
     x: -.65,
     z: .55,
     rot: 0
   }, {
-    ...catalog[1],
+    ...withoutCategory(catalog[1]),
     id: uid(),
     x: x * .48,
     z: -z * .52,
     rot: 0
   }, {
-    ...catalog[5],
+    ...withoutCategory(catalog[5]),
     id: uid(),
     x: -.75,
     z: -z + 0.28,
