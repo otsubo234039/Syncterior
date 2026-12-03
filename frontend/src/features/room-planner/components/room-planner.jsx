@@ -17,7 +17,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
   const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
-  return <>
+  return <div className={`room-planner ${drawingMode ? 'drawing-mode' : 'layout-workspace'}`}>
     <nav className="workspace-modes" aria-label="作業モード">
       <button className="workspace-mode-button" aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={() => planner.setWorkspaceMode('drawing')}>図面モード</button>
       <button className="workspace-mode-button" aria-pressed={!drawingMode} onClick={() => planner.setWorkspaceMode('layout')}>3D・家具配置</button>
@@ -30,6 +30,11 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       wallConvertible={collaboration.status === 'local' && !planner.customPlan}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}
       items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
+      {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
+      {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
+        <p role="status">{planner.localSave.error || planner.localSave.message}</p>
+        <button className="sharing-text-button" onClick={planner.clearLocalSave}>保存した個人配置を消去</button>
+      </div>}
       {collaboration.status === 'local' && <>
         <FurnitureGenerator generation={planner.furnitureGeneration} canAdd={items.length < 200} importing={planner.furnitureImport.busy} />
         <FurnitureImporter state={planner.furnitureImport} readFile={planner.readFurnitureFile}
@@ -38,11 +43,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       </>}
     </PlannerSidebar>
     <section className="workspace">
-      {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
-      {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
-        <p role="status">{planner.localSave.error || planner.localSave.message}</p>
-        <button className="sharing-text-button" onClick={planner.clearLocalSave}>保存した個人配置を消去</button>
-      </div>}
+      <div className="scene-workspace">
       {!collaboration.loaded ? <div className="shared-room-placeholder" role="status">
         <h1>{collaboration.status === 'error' ? '共有された部屋を開けませんでした' : '共有された部屋を読み込んでいます…'}</h1>
         <button className="sharing-button" onClick={leaveRoom}>個人編集に戻る</button>
@@ -62,11 +63,14 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
           </div>}
           <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
         </div>
+      </>}
+      </div>
+      {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
         <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
-      </>}
+      </aside>}
     </section>
     </>}
-  </>;
+  </div>;
 }

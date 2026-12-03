@@ -46,14 +46,24 @@ test('3D素材の取得中に図面へ戻っても、古い完了通知で3Dを�
 test.describe('3D素材の取得失敗', () => {
   // このR3F版はcatch済みの描画エラーもreportErrorへ通知する。
   test.use({ expectedPageErrors: [/^Could not load lebombo_1k\.hdr: fetch for "https:\/\/raw\.githack\.com\/pmndrs\/drei-assets\/[^"\s]+" responded with 503: Service Unavailable$/] });
-  test('3D素材の取得に失敗したら読み込みを終えて平面図へ戻れる', async ({ page }) => {
-    await page.route(hdr, route => route.fulfill({ status: 503, body: 'Unavailable' }));
-    await openLayout(page);
-    await expect(page.getByRole('alert')).toHaveText('3Dを表示できませんでした。');
-    await expect(loading(page)).toHaveCount(0);
-    await page.getByRole('button', { name: '平面図で続ける', exact: true }).click();
-    await expect(page.getByLabel('部屋の平面図')).toBeVisible();
-    await addCatalogItem(page, 'デスク');
-    await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
-  });
+  for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 390]]) {
+    test(`${name}で環境HDRの取得に失敗しても3Dの描画と家具編集を続けられる`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 950 });
+      await page.route(hdr, route => route.fulfill({ status: 503, body: 'Unavailable' }));
+      await openLayout(page);
+      await waitForSceneToSettle(page);
+      await expect(loading(page)).toHaveCount(0);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(page.locator('.viewport-scene')).toHaveAttribute('aria-busy', 'false');
+      await expect(page.getByRole('button', { name: '寸法表示', exact: true })).toBeEnabled();
+      await addCatalogItem(page, 'デスク');
+      await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
+      await page.getByLabel('家具の色').fill('#123456');
+      await expect(page.getByLabel('家具の色')).toHaveValue('#123456');
+      await waitForSceneToSettle(page);
+      await page.getByRole('button', { name: '平面図', exact: true }).click();
+      await expect(page.getByLabel('部屋の平面図')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
+    });
+  }
 });
