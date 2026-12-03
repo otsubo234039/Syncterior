@@ -20,6 +20,7 @@ export const catalog = [{
   type: 'table',
   name: 'ローテーブル',
   category: 'リビング',
+  surface: true,
   w: 1.0,
   d: .55,
   h: .38,
@@ -28,6 +29,7 @@ export const catalog = [{
   type: 'desk',
   name: 'デスク',
   category: '寝室',
+  surface: true,
   w: 1.2,
   d: .6,
   h: .74,
@@ -104,10 +106,20 @@ export const catalog = [{
   type: 'plant',
   name: '観葉植物',
   category: 'インテリア',
+  tabletop: true,
   w: .42,
   d: .42,
   h: 1.1,
   color: '#5d7a4e'
+}, {
+  type: 'tablelamp',
+  name: '卓上ランプ',
+  category: 'インテリア',
+  tabletop: true,
+  w: .18,
+  d: .18,
+  h: .42,
+  color: '#d9b380'
 }, {
   type: 'washing',
   name: '洗濯機',

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Trash2, Tv, WashingMachine } from 'lucide-react';
+import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, LampDesk, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Trash2, Tv, WashingMachine } from 'lucide-react';
 import { catalog, categories } from '../data/catalog';
 import { surfacePresets, wallModes } from '../data/surfaces';
 const furnitureIcons = {
@@ -16,6 +16,7 @@ const furnitureIcons = {
   window: AppWindow,
   frame: Frame,
   plant: Flower2,
+  tablelamp: LampDesk,
   washing: WashingMachine,
   partition: BrickWall,
   doorwall: DoorOpen,

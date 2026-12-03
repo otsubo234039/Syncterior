@@ -32,7 +32,7 @@ export function applyRoomOperation(room, operation) {
           ? room : { ...room, customPlan, items: [...room.items, built.item] };
       }
       if (room.planKey === CUSTOM_PLAN_KEY && !isRoomLayout({ ...room, items: [...room.items, operation.item] })) return room;
-      if (room.items.some(item => furnitureRectanglesOverlap(item, operation.item))) return room;
+      if (room.items.some(item => furnitureRectanglesOverlap(item, operation.item, [...room.items, operation.item]))) return room;
       if (!isRoomLayout({ ...room, items: [...room.items, operation.item] })) return room;
       return room.items.some(item => item.id === operation.item.id)
         ? room : { ...room, items: [...room.items, operation.item] };
@@ -43,6 +43,10 @@ export function applyRoomOperation(room, operation) {
         return { ...room, customPlan: { ...room.customPlan,
           walls: room.customPlan.walls.filter(wall => wall.id !== removed.wallId) }, items };
       }
+      // 天板を消すと上の家具が床へ戻るため、残った配置が干渉しないか確認する。
+      if (removed?.surface === true && items.some((item, index) => items.slice(index + 1)
+        .some(other => (isWallBackedItem(item) && isWallBackedItem(other))
+          || furnitureRectanglesOverlap(item, other, items)))) return room;
       return { ...room, items };
     }
     case 'update':
@@ -70,15 +74,23 @@ export function applyRoomOperation(room, operation) {
             : { ...item, ...operation.patch }), wallId: item.wallId, wallBacked: item.wallBacked, type: item.type };
           const synced = wallItemUpdate(next, room.customPlan);
           if (!synced || room.items.some(other => other.id !== item.id && !isWallBackedItem(other)
-            && furnitureRectanglesOverlap(synced.item, other))) return item;
+            && furnitureRectanglesOverlap(synced.item, other, room.items))) return item;
           wallUpdates.set(synced.wall.id, synced.wall);
           return synced.item;
         }
         const slide = room.planKey === CUSTOM_PLAN_KEY && operation.type === 'update'
           && operation.slideAlongWalls === true && Object.keys(operation.patch).every(key => ['x', 'z'].includes(key));
         const bounded = constrainFurnitureToRoom(next, layoutPlan, slide ? item : undefined) ?? item;
-        return room.items.some(other => other.id !== item.id && furnitureRectanglesOverlap(bounded, other)) ? item : bounded;
+        const context = room.items.map(entry => entry.id === item.id ? bounded : entry);
+        return context.some(other => other.id !== item.id && furnitureRectanglesOverlap(bounded, other, context)) ? item : bounded;
       });
+      // 天板（surface）を動かすと天板の上の家具が床へ戻り、互いの干渉が変わりうる。
+      // その場合だけ全ペアを再検証し、干渉が生じる移動・回転は操作ごと拒否する。
+      if (room.items.some(entry => entry.id === operation.id && entry.surface === true)
+        && items.some((item, index) => items.slice(index + 1).some(other =>
+          (isWallBackedItem(item) && isWallBackedItem(other)) || furnitureRectanglesOverlap(item, other, items)))) {
+        return room;
+      }
       if (!wallUpdates.size) return { ...room, items };
       const customPlan = { ...room.customPlan,
         walls: room.customPlan.walls.map(wall => wallUpdates.get(wall.id) ?? wall) };
@@ -104,7 +116,7 @@ export function isRoomLayout(value) {
     && value.items.every(item => item
       && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(item.id)
       && (['sofa', 'bed', 'table', 'desk', 'chair', 'tv', 'fridge', 'lamp',
-        'rug', 'carpet', 'window', 'frame', 'plant', 'washing',
+        'rug', 'carpet', 'window', 'frame', 'plant', 'tablelamp', 'washing',
         'floor', 'hallfloor', 'outlet'].includes(item.type)
         ? !['assetId', 'modelUp', 'modelFront'].some(key => Object.hasOwn(item, key))
           && item.wallBacked !== true && item.wallId === undefined
@@ -124,7 +136,7 @@ export function isRoomLayout(value) {
   return value.items.every((item, index) =>
     value.items.slice(index + 1).every(other =>
       // 壁家具どうしはT字・コーナーで接してよい。交差は配置時の壁判定が防ぐ。
-      (isWallBackedItem(item) && isWallBackedItem(other)) || !furnitureRectanglesOverlap(item, other)));
+      (isWallBackedItem(item) && isWallBackedItem(other)) || !furnitureRectanglesOverlap(item, other, value.items)));
 }
 
 export function isRoomSnapshot(value) {

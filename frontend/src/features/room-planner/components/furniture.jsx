@@ -2,10 +2,12 @@ import React from 'react';
 import { useFurnitureDrag } from '../hooks/use-furniture-drag';
 import { ImportedFurnitureModel } from './imported-furniture-model';
 import { mountHeight } from '../utils/furniture';
+import { furnitureSupport } from '../utils/floor-plan-furniture';
 import { isWallBackedItem } from '../utils/wall-items';
 import { catalog } from '../data/catalog';
 export function Furniture({
   item,
+  items = [],
   selected,
   onSelect,
   onMove,
@@ -40,6 +42,9 @@ export function Furniture({
   const dimensions = baseSize ? { ...item, ...baseSize } : item;
   const mats = c => <meshStandardMaterial color={c} roughness={.78} />;
   const mountY = mountHeight(item);
+  // 天板の上に収まる卓上家具は、支持面の高さを底面として描く。はみ出すと床へ戻る。
+  const support = furnitureSupport(item, items.filter(entry => entry.surface === true));
+  const baseY = support ? support.h : 0;
   const parts = () => {
     if (shape === 'model') return <ImportedFurnitureModel item={item} />;
     if (shape === 'sofa') return <><mesh position={[0, .2, 0]}><boxGeometry args={[dimensions.w, .4, dimensions.d]} />{mats(color)}</mesh><mesh position={[0, .52, -dimensions.d * .35]}><boxGeometry args={[dimensions.w, .58, dimensions.d * .3]} />{mats(color)}</mesh>{[-.32, .32].map((x, i) => <mesh key={i} position={[x, .48, dimensions.d * .12]}><boxGeometry args={[.12, .5, dimensions.d * .78]} />{mats(color)}</mesh>)}</>;
@@ -53,6 +58,7 @@ export function Furniture({
     if (shape === 'window') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w * .8, item.h * .62, item.d + .02]} /><meshStandardMaterial color="#a9c6d4" roughness={.35} /></mesh><mesh position={[0, mountY, item.d / 2 + .015]}><boxGeometry args={[.04, item.h * .62, .02]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .015]}><boxGeometry args={[item.w * .8, .04, .02]} />{mats(color)}</mesh></>;
     if (shape === 'frame') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .005]}><boxGeometry args={[item.w * .72, item.h * .72, .012]} /><meshStandardMaterial color="#a9bcc7" roughness={.9} /></mesh></>;
     if (shape === 'plant') return <><mesh position={[0, .16, 0]}><cylinderGeometry args={[.17, .13, .32, 16]} /><meshStandardMaterial color="#a9714b" roughness={.9} /></mesh><mesh position={[0, .55, 0]}><cylinderGeometry args={[.02, .03, .45, 8]} />{mats('#7a5c3e')}</mesh><mesh position={[0, .92, 0]}><icosahedronGeometry args={[.3, 0]} />{mats(color)}</mesh><mesh position={[.13, .76, .06]}><icosahedronGeometry args={[.17, 0]} />{mats(color)}</mesh></>;
+    if (shape === 'tablelamp') return <><mesh position={[0, .025, 0]}><cylinderGeometry args={[.09, .11, .05, 16]} />{mats(color)}</mesh><mesh position={[0, .22, 0]}><cylinderGeometry args={[.015, .02, .32, 8]} />{mats('#77736a')}</mesh><mesh position={[0, .42, 0]}><coneGeometry args={[.1, .16, 16]} /><meshStandardMaterial color="#f2dfae" roughness={.9} emissive="#ffdf9e" emissiveIntensity={.35} /></mesh></>;
     if (shape === 'washing') return <><mesh position={[0, dimensions.h / 2, 0]}><boxGeometry args={[dimensions.w, dimensions.h, dimensions.d]} />{mats(color)}</mesh><mesh position={[0, dimensions.h * .58, dimensions.d / 2 + .006]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.2, .2, .02, 24]} /><meshStandardMaterial color="#c3ccd0" roughness={.4} /></mesh><mesh position={[0, dimensions.h - .04, 0]}><boxGeometry args={[dimensions.w * .9, .05, dimensions.d * .9]} />{mats('#d4dade')}</mesh></>;
     if (shape === 'floor' || shape === 'hallfloor') return <mesh position={[0, .011, 0]}><boxGeometry args={[dimensions.w, .022, dimensions.d]} />{mats(color)}</mesh>;
     if (shape === 'outlet') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .004]}><boxGeometry args={[item.w * .7, item.h * .55, .012]} /><meshStandardMaterial color="#9aa0a4" roughness={.6} /></mesh><mesh position={[-item.w * .18, mountY + item.h * .14, item.d / 2 + .012]}><boxGeometry args={[.018, .03, .008]} />{mats('#6f7478')}</mesh><mesh position={[item.w * .18, mountY + item.h * .14, item.d / 2 + .012]}><boxGeometry args={[.018, .03, .008]} />{mats('#6f7478')}</mesh></>;
@@ -60,7 +66,7 @@ export function Furniture({
   };
   // 壁掛けアイテムは取付高さが絶対値のためスケールせず実寸で描く。
   const shapeScale = baseSize && !item.wallMount ? [item.w / baseSize.w, item.h / baseSize.h, item.d / baseSize.d] : [1, 1, 1];
-  return <group position={[item.x, 0, item.z]} rotation={[0, item.rot, 0]} onClick={e => {
+  return <group position={[item.x, baseY, item.z]} rotation={[0, item.rot, 0]} onClick={e => {
     e.stopPropagation();
     onSelect(item.id);
   }} onPointerDown={event => {

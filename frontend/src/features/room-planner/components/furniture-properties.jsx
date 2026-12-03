@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCw } from 'lucide-react';
 import { mountHeight } from '../utils/furniture';
+import { furnitureSupport } from '../utils/floor-plan-furniture';
 
 function DimensionInput({ active, dimension, label, update, disabled }) {
   const [draft, setDraft] = React.useState(active[dimension].toFixed(2));
@@ -20,6 +21,7 @@ function DimensionInput({ active, dimension, label, update, disabled }) {
 
 export function FurnitureProperties({
   active,
+  items = [],
   plan,
   rotate,
   update,
@@ -29,6 +31,8 @@ export function FurnitureProperties({
   canResize = true
 }) {
   const dimensions = [['w', '幅 (W)'], ['d', '奥行 (D)'], ['h', '高さ (H)']];
+  const support = active?.tabletop === true
+    ? furnitureSupport(active, items.filter(entry => entry.surface === true)) : null;
   return <div className="properties">
       <div className="property-title"><div><h3>{active ? active.name : '家具を選択してください'}</h3></div>{active && <button className="rotate-btn" disabled={!editable} onClick={rotate}><RotateCw size={15} /> 90° 回転</button>}</div>
       {active ? <fieldset className="property-grid" disabled={!editable} aria-label="家具のプロパティ">
@@ -47,6 +51,7 @@ export function FurnitureProperties({
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}
       </fieldset> : <div className="empty-property">カタログから追加するか、画面内の家具を選択してください。</div>}
+      {active && support && <p className="property-note">設置面：{support.name}の天板（はみ出すと床に戻ります）</p>}
       {active && !canResize && <p className="property-note">家具のサイズ変更は個人編集で利用できます。共有中は変更できません。</p>}
     </div>;
 }

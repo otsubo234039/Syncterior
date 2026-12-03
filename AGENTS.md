@@ -47,7 +47,7 @@ frontend/
 - 機能内部では相対importを使用します。他の機能の内部ファイルを直接参照せず、共通化が必要な処理は機能に依存しないモジュールへ切り出します。
 - 共通の`components`から`app`や`features`を参照しないでください。
 - UI・3D描画、状態管理、データ定義、計算処理の責務を分けます。家具配置の状態と操作は`useRoomPlanner`に集約し、描画側へpropsで渡します。
-- 家具追加時は`data/catalog.js`、`planner-sidebar.jsx`のアイコン対応表、`furniture.jsx`の形状を確認します。間取りの定義は`data/plans.js`にあります。カタログは`categories`で分類し、サイドバーのタブで絞り込みます。`category`は表示専用で配置データへは含めず、`flat`（ラグ・床材）と`wallMount`（窓・額縁）は`floor-plan-furniture.js`の重なり判定で他家具との干渉を免除し、`local-room-storage.js`の`ITEM_FIELDS`で保存対象に含めます。`wallBacked`（仕切り壁・扉付き仕切り壁）は`customPlan.walls[]`の壁そのものとして配置する壁家具で、`items[]`側は`wallId`で壁を参照するハンドルです。姿勢の正本は常に壁側で、`wall-items.js`がitem↔壁の変換・配置検証・customPlan差し替え時の再同期を担当します。壁家具は図面モードの間取り（customPlan）でのみ配置でき、プリセット間取りでは追加を拒否します。
+- 家具追加時は`data/catalog.js`、`planner-sidebar.jsx`のアイコン対応表、`furniture.jsx`の形状を確認します。間取りの定義は`data/plans.js`にあります。カタログは`categories`で分類し、サイドバーのタブで絞り込みます。`category`は表示専用で配置データへは含めず、`flat`（ラグ・床材）と`wallMount`（窓・額縁）は`floor-plan-furniture.js`の重なり判定で他家具との干渉を免除し、`local-room-storage.js`の`ITEM_FIELDS`で保存対象に含めます。`surface`（テーブル・デスクの天板）と`tabletop`（観葉植物・卓上ランプ）は、家具のXZ外形が天板のw×dに収まるかで支持面を導出し、底面高さ＝天板の高さとしてXZ重なりとY範囲の重なりで干渉を判定します。支持面は保存フィールドを持たず位置から導出するため、天板からはみ出す・天板が動く・消えると自動的に床へ戻ります。`wallBacked`（仕切り壁・扉付き仕切り壁）は`customPlan.walls[]`の壁そのものとして配置する壁家具で、`items[]`側は`wallId`で壁を参照するハンドルです。姿勢の正本は常に壁側で、`wall-items.js`がitem↔壁の変換・配置検証・customPlan差し替え時の再同期を担当します。壁家具は図面モードの間取り（customPlan）でのみ配置でき、プリセット間取りでは追加を拒否します。
 - ファイル名・ディレクトリ名は既存に合わせてkebab-case、ReactコンポーネントはPascalCase、hookは`use`で始まるcamelCaseにします。
 - 現在のJSX変換設定に合わせ、JSXを使うファイルでは既存と同様に`React`をimportします。変換設定を変更する場合は影響を確認してください。
 - 未使用の層、空のディレクトリ、過剰な抽象化は追加しないでください。TypeScript化や状態管理ライブラリの導入は、必要な作業の範囲で判断します。

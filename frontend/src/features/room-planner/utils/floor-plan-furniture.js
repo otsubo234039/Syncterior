@@ -46,16 +46,77 @@ function overlaps(a,b) {
     return Math.min(...pa)<Math.max(...pb)-EPS && Math.min(...pb)<Math.max(...pa)-EPS;
   });
 }
-export function furnitureRectanglesOverlap(a, b) {
+const validRect = item => item && ['x','z','w','d','rot'].every(key => Number.isFinite(item[key]))
+  && item.w > 0 && item.d > 0;
+
+// 天板（surface）の上に載る家具（tabletop）の支持面を返す。外形全体が天板の
+// w×d に収まるものだけを対象にし、床・別の天板・壁掛けは支持面にしない。
+export function furnitureSupport(item, surfaces) {
+  if (item?.tabletop !== true || item.wallMount === true || item.wallBacked === true || !validRect(item)) return null;
+  const rect = corners(item.x, item.z, item.w, item.d, item.rot);
+  let support = null, area = Infinity;
+  for (const other of surfaces ?? []) {
+    if (!other || other === item || other.surface !== true || other.wallBacked === true
+      || other.flat === true || other.wallMount === true || !validRect(other)) continue;
+    const c = Math.cos(other.rot), s = Math.sin(other.rot);
+    const inside = rect.every(([x, z]) => {
+      const dx = x - other.x, dz = z - other.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      return Math.abs(lx) <= other.w / 2 + EPS && Math.abs(lz) <= other.d / 2 + EPS;
+    });
+    if (inside && other.w * other.d < area) { support = other; area = other.w * other.d; }
+  }
+  return support;
+}
+
+// 家具の底面の高さ。天板に収まる卓上家具は支持面の天板高さ、それ以外は床の0。
+const itemBase = (item, surfaces) => furnitureSupport(item, surfaces)?.h ?? 0;
+const heightOverlap = (a, b, surfaces) => {
+  const aBase = itemBase(a, surfaces), bBase = itemBase(b, surfaces);
+  const aH = Number.isFinite(a.h) && a.h > 0 ? a.h : 0;
+  const bH = Number.isFinite(b.h) && b.h > 0 ? b.h : 0;
+  return Math.min(aBase + aH, bBase + bH) - Math.max(aBase, bBase) > EPS;
+};
+
+export function furnitureRectanglesOverlap(a, b, items = null) {
   if (a.id && b.id && a.id === b.id) return false;
   // 床に寝かせるラグ・床材と壁掛けの窓・額縁は、他の家具の下や壁面に重なってよい。
   if (a.flat || b.flat || a.wallMount || b.wallMount) return false;
-  if (!['x','z','w','d','rot'].every(key => Number.isFinite(a[key]) && Number.isFinite(b[key]))
-    || a.w <= 0 || a.d <= 0 || b.w <= 0 || b.d <= 0) return false;
+  if (!validRect(a) || !validRect(b)) return false;
+  if (items && !heightOverlap(a, b, items.filter(entry => entry?.surface === true))) return false;
   return overlaps(
     corners(a.x,a.z,a.w,a.d,a.rot),
     corners(b.x,b.z,b.w,b.d,b.rot),
   );
+}
+
+// 追加位置の探索では支持面と各家具の高さを一度だけ計算して使い回す。
+export function furnitureCollisionIndex(items) {
+  const list = items ?? [];
+  const surfaces = list.filter(item => item?.surface === true);
+  const entries = [];
+  for (const item of list) {
+    if (!validRect(item)) continue;
+    entries.push({ item, rect: corners(item.x, item.z, item.w, item.d, item.rot),
+      base: itemBase(item, surfaces) });
+  }
+  return { surfaces, entries };
+}
+
+function entryOverlap(a, b) {
+  if (a.item.id && b.item.id && a.item.id === b.item.id) return false;
+  if (a.item.flat || b.item.flat || a.item.wallMount || b.item.wallMount) return false;
+  const aH = Number.isFinite(a.item.h) && a.item.h > 0 ? a.item.h : 0;
+  const bH = Number.isFinite(b.item.h) && b.item.h > 0 ? b.item.h : 0;
+  if (Math.min(a.base + aH, b.base + bH) - Math.max(a.base, b.base) <= EPS) return false;
+  return overlaps(a.rect, b.rect);
+}
+
+export function indexHasCollision(candidate, index) {
+  if (!validRect(candidate)) return false;
+  const entry = { item: candidate, rect: corners(candidate.x, candidate.z, candidate.w, candidate.d, candidate.rot),
+    base: itemBase(candidate, index.surfaces) };
+  return index.entries.some(other => entryOverlap(entry, other));
 }
 export function fitsFloorPlan(item,plan, pieces) {
   if (!['x','z','w','d','h','rot'].every(key=>Number.isFinite(item[key]))
@@ -72,14 +133,13 @@ export function fitsFloorPlan(item,plan, pieces) {
 // 追加時だけ空き位置を探す。移動・回転時に別の部屋へ飛ばす補正には使わない。
 export function findFurniturePosition(item,plan,occupied=[]) {
   const pieces=plan.walls.flatMap(wall=>wallPieces(wall,plan));
-  if (fitsFloorPlan(item,plan,pieces)
-    && !occupied.some(other=>furnitureRectanglesOverlap(item,other))) return item;
+  const index=furnitureCollisionIndex(occupied);
+  if (fitsFloorPlan(item,plan,pieces) && !indexHasCollision(item,index)) return item;
   const step=Math.max(.1,Math.max(plan.w,plan.d)/100);
   for (let z=-plan.d/2+item.d/2;z<=plan.d/2-item.d/2;z+=step) {
     for (let x=-plan.w/2+item.w/2;x<=plan.w/2-item.w/2;x+=step) {
       const candidate={...item,x,z};
-      if (fitsFloorPlan(candidate,plan,pieces)
-        && !occupied.some(other=>furnitureRectanglesOverlap(candidate,other))) return candidate;
+      if (fitsFloorPlan(candidate,plan,pieces) && !indexHasCollision(candidate,index)) return candidate;
     }
   }
   return null;

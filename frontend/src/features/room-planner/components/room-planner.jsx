@@ -61,7 +61,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
           </div>}
           <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
         </div>
-        <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update}
+        <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
       </>}

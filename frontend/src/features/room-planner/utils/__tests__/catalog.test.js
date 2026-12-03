@@ -34,6 +34,19 @@ test('ラグや壁掛け装飾は家具と重なってもよい', () => {
   assert.ok(isRoomLayout({ planKey: 'studio', items: [sofa, rug, hanging] }));
 });
 
+test('卓上家具は天板の上に置け、天板や床の家具とは高さが違うため干渉しない', () => {
+  const table = { id: 'table-1', type: 'table', name: 'テーブル', surface: true, w: 1, d: .55, h: .38, color: '#b88b62', x: 0, z: 0, rot: 0 };
+  const plant = { id: 'plant-1', type: 'plant', name: '観葉植物', tabletop: true, w: .42, d: .42, h: 1.1, color: '#5d7a4e', x: .2, z: 0, rot: 0 };
+  const items = [table, plant];
+  assert.equal(furnitureRectanglesOverlap(table, plant, items), false);
+  assert.ok(isRoomLayout({ planKey: 'studio', items }));
+  const plant2 = { ...plant, id: 'plant-2', x: -.2 };
+  assert.equal(furnitureRectanglesOverlap(plant, plant2, items), true);
+  assert.equal(isRoomLayout({ planKey: 'studio', items: [table, plant, plant2] }), false);
+  const edge = { ...plant, id: 'plant-3', x: .6 };
+  assert.equal(furnitureRectanglesOverlap(table, edge, [...items, edge]), true);
+});
+
 test('通常の家具同士は従来どおり重なりを拒否する', () => {
   const sofa = { id: 'sofa-1', type: 'sofa', name: 'ソファ', w: 1.6, d: .82, h: .78, color: '#7f9b76', x: 0, z: 0, rot: 0 };
   const table = { id: 'table-1', type: 'table', name: 'テーブル', w: 1, d: .55, h: .38, color: '#b88b62', x: .5, z: 0, rot: 0 };

@@ -343,7 +343,8 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       : { ...before, ...operation.patch };
     const bounded = constrainFurnitureToRoom(next, room.customPlan ?? plans[room.planKey],
       operation.slideAlongWalls ? before : undefined);
-    const overlapping = bounded && room.items.some(other => furnitureRectanglesOverlap(bounded, other));
+    const context = bounded ? room.items.map(entry => entry.id === before.id ? bounded : entry) : room.items;
+    const overlapping = bounded && context.some(other => furnitureRectanglesOverlap(bounded, other, context));
     const accepted = dispatchRoomOperation(operation);
     const action = operation.type === 'rotate' ? '回転' : '移動';
     setPlacementError(!accepted ? '' : overlapping

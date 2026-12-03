@@ -8,7 +8,7 @@ import { MODEL_FIELDS, localRoomVersion } from './imported-furniture.js';
 
 export const LOCAL_ROOM_KEY = 'syncterior.personal-room';
 const MAX_LENGTH = 1_000_000;
-const ITEM_FIELDS = ['id', 'type', 'name', 'w', 'd', 'h', 'color', 'x', 'z', 'rot', 'flat', 'wallMount', 'mountY', 'wallBacked', 'wallId'];
+const ITEM_FIELDS = ['id', 'type', 'name', 'w', 'd', 'h', 'color', 'x', 'z', 'rot', 'flat', 'wallMount', 'mountY', 'wallBacked', 'wallId', 'surface', 'tabletop'];
 
 function validLayout(room) {
   return isRoomLayout(room) && Object.keys(room).every(key =>
