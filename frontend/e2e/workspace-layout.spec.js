@@ -51,3 +51,34 @@ test('ヘッダーにアカウント操作、モード切替の右側に共有�
   await banner.getByRole('link', { name: 'ログイン', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
+
+for (const mode of ['未対応', '拒否']) {
+  test(`全画面APIが${mode}でも画面内で拡大し、終了ボタンとEscで戻れる`, async ({ page }) => {
+    await page.addInitScript(mode => {
+      Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true,
+        value: mode === '未対応' ? undefined : () => Promise.reject(new Error('denied')) });
+    }, mode);
+    await openLayout(page);
+    const preview = page.getByRole('region', { name: '部屋の3Dプレビュー' });
+    const before = await preview.boundingBox();
+    await page.getByRole('button', { name: '全画面表示', exact: true }).click();
+    await expect.poll(() => preview.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+    await page.getByRole('button', { name: '全画面を終了', exact: true }).click();
+    await expect.poll(() => preview.boundingBox()).toEqual(before);
+    await page.getByRole('button', { name: '全画面表示', exact: true }).click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => preview.boundingBox()).toEqual(before);
+    await expect(page.getByRole('button', { name: '全画面表示', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  });
+}
+
+test('ブラウザの全画面表示から終了して配置画面へ戻れる', async ({ page }) => {
+  await openLayout(page);
+  const preview = page.getByRole('region', { name: '部屋の3Dプレビュー' });
+  const before = await preview.boundingBox();
+  await page.getByRole('button', { name: '全画面表示', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.classList.contains('canvas-wrap'))).toBe(true);
+  await page.getByRole('button', { name: '全画面を終了', exact: true }).click();
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
+  await expect.poll(() => preview.boundingBox()).toEqual(before);
+});
