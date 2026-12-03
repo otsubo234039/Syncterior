@@ -86,3 +86,31 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 
 /* 作業中もブランドとアカウント操作を画面上部に保つ。 */
 .app > header{position:sticky;top:0;z-index:30;flex-shrink:0}
+
+/* 3D配置は画面内に収め、カタログと保存操作を左側でスクロールする。 */
+.app:has(.layout-workspace){height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.app:has(.layout-workspace)>main{flex:1;min-height:0;display:block;overflow:hidden}
+.app:has(.layout-workspace)>footer{height:28px;flex-shrink:0}
+.room-planner{display:contents}
+.layout-workspace{height:100%;display:grid;grid-template-columns:280px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);overflow:hidden}
+.layout-workspace>.workspace-modes{grid-column:1/-1;padding:10px 18px}
+.layout-workspace>.sidebar{position:static;align-self:stretch;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;padding:18px}
+.layout-workspace>.workspace{min-height:0;overflow:auto;padding:16px;display:flex;flex-direction:column}
+.layout-workspace .workspace-top{flex-shrink:0;margin-bottom:10px}
+.layout-workspace .workspace-top p{margin-top:4px}
+.layout-workspace .view-controls{flex-shrink:0}
+.layout-workspace .canvas-wrap{flex:1;min-height:140px;height:auto}
+.layout-workspace .workspace-bottom{flex-shrink:0;padding:8px 0}
+.layout-workspace .properties{flex-shrink:0;padding-top:10px}
+.sidebar .saved-layouts{margin-bottom:16px}
+.sidebar .local-save-bar{display:block;margin-bottom:18px}
+.sidebar .local-save-bar button{white-space:normal;text-align:left}
+@media(max-width:720px){
+  .layout-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(100px,22%) minmax(0,1fr)}
+  .layout-workspace>.sidebar{padding:12px 16px}
+  .layout-workspace>.workspace{padding:10px 12px}
+  .layout-workspace .workspace-top h1{font-size:16px}
+  .layout-workspace .workspace-top p,.layout-workspace .workspace-bottom{display:none}
+  .layout-workspace .canvas-status{top:58px;max-width:calc(100% - 24px)}
+  .layout-workspace .canvas-tools{top:10px;right:10px;gap:4px}
+}
