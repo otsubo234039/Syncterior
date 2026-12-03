@@ -181,7 +181,7 @@ test('色変更可能な各カタログ家具で連続した色変更を一操�
   const undo = page.getByRole('button', { name: '元に戻す', exact: true });
   const redo = page.getByRole('button', { name: 'やり直す', exact: true });
 
-  for (const item of catalog.filter(item => !item.wallBacked)) {
+  for (const [index, item] of catalog.filter(item => !item.wallBacked).entries()) {
     await addCatalogItem(page, item.name);
     await expect(page.getByRole('heading', { name: item.name, exact: true })).toBeVisible();
     await page.getByLabel('家具の色').fill('#123456');
@@ -190,12 +190,12 @@ test('色変更可能な各カタログ家具で連続した色変更を一操�
     let room = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
     expect(room.room.items.find(furniture => furniture.type === item.type).color, `${item.name}の色が元に戻る`).toBe(item.color);
 
-    await page.getByRole('button', { name: `${item.name}を選択`, exact: true }).click();
+    await page.getByRole('button', { name: `${item.name}を選択 (${index + 1})`, exact: true }).click();
     await expect(page.getByLabel('家具の色')).toHaveValue(item.color);
     await redo.click();
     room = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
     expect(room.room.items.find(furniture => furniture.type === item.type).color, `${item.name}の色がやり直される`).toBe('#654321');
-    await page.getByRole('button', { name: `${item.name}を選択`, exact: true }).click();
+    await page.getByRole('button', { name: `${item.name}を選択 (${index + 1})`, exact: true }).click();
     await expect(page.getByLabel('家具の色')).toHaveValue('#654321');
   }
 });
