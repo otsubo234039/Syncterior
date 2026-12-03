@@ -128,8 +128,7 @@ for (const [name, file] of [['白黒図面', 'monochrome'], ['着色図面', 'co
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(page.locator('.sharing-notice')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /^ワンルーム/ }).click();
-    await expect(page.locator('.width-tag')).toHaveText('5.4 m');
+    await expect(page.locator('.sidebar').getByRole('heading', { name: '間取りを選ぶ' })).toHaveCount(0);
   });
 }
 

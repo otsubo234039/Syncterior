@@ -41,8 +41,8 @@ test('削除対象の説明を表示せず、図面編集・3D表示・共有の
   await expect(page.getByRole('heading', { name: '部屋を共有' })).toBeVisible();
   await absent();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^ワンルーム/ }).click();
+  await expect(page.getByRole('heading', { name: '間取りを選ぶ' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '家具を選択してください' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
   await absent();
 });

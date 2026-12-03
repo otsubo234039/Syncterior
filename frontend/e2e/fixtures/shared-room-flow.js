@@ -1,3 +1,4 @@
+import { initialFurniture } from '../../src/features/room-planner/utils/furniture.js';
 import { addCatalogItem, openLayout } from './workspace.js';
 import { test, expect, waitForScene, drawCalls } from './test.js';
 
@@ -54,7 +55,14 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   await guest.getByRole('button', { name: '選択を削除', exact: true }).click();
   await expect(count(page)).toContainText('5');
-  await page.getByRole('button', { name: /^1LDK/ }).click();
+  // プリセット選択UIの撤去後も、既存APIから届く間取り変更を受信できる。
+  const roomPath = `/api/rooms/${new URL(url).searchParams.get('room')}`;
+  const snapshot = await (await page.request.get(roomPath)).json();
+  const changed = await page.request.post(`${roomPath}/operations`, { data: {
+    id: crypto.randomUUID(), planVersion: snapshot.planVersion,
+    operation: { type: 'change-plan', planKey: '1ldk', items: initialFurniture('1ldk') },
+  } });
+  expect(changed.ok()).toBe(true);
   await expect(guest.getByRole('heading', { name: '1LDK' })).toBeVisible();
   await expect(count(guest)).toContainText('4');
   await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();

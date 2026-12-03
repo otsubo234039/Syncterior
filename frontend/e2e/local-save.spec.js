@@ -1,4 +1,4 @@
-import { addCatalogItem, openLayout, reloadLayout } from './fixtures/workspace.js';
+import { addCatalogItem, openLayout, reloadLayout, seedPersonalPreset } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 const KEY = 'syncterior.personal-room';
@@ -7,8 +7,8 @@ const saving = page => page.getByRole('region', { name: '個人配置の保存' 
 const saved = page => page.evaluate(key => localStorage.getItem(key), KEY);
 
 test('個人編集を再読み込みと別タブで復元し、保存だけを消去して次の編集から再保存できる', async ({ page, context }) => {
+  await seedPersonalPreset(page, '1ldk');
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^1LDK/ }).click();
   await addCatalogItem(page, 'デスク');
   await page.getByLabel('前後位置 (Z)').fill('1.5');
   await page.getByLabel('左右位置 (X)').fill('0.7');
@@ -86,8 +86,8 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
 });
 
 test('共有リンクは個人配置を送信せず、共有の確定・未確定操作と退出でも個人保存を上書きしない', async ({ page, request }) => {
+  await seedPersonalPreset(page, 'family');
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^ファミリー/ }).click();
   await addCatalogItem(page, 'デスク');
   const personal = await saved(page);
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });

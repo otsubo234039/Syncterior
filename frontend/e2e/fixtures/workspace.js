@@ -1,3 +1,4 @@
+import { initialFurniture } from '../../src/features/room-planner/utils/furniture.js';
 import { expect } from './test.js';
 import { catalog } from '../../src/features/room-planner/data/catalog.js';
 
@@ -46,4 +47,13 @@ export async function startWithEmptyRoom(page) {
       }));
     }
   });
+}
+
+// 廃止したプリセット選択UIを使わず、旧保存データの復元を準備する。
+export async function seedPersonalPreset(page, planKey) {
+  const document = { version: 1, room: { planKey, items: initialFurniture(planKey) } };
+  await page.goto('/planner');
+  await page.evaluate(document => {
+    localStorage.setItem('syncterior.personal-room', JSON.stringify(document));
+  }, document);
 }

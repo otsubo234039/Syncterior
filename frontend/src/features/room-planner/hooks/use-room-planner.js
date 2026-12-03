@@ -289,13 +289,6 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     return () => window.removeEventListener('beforeunload', warn);
   }, [drawingDirty, drawing.modified, collaboration.status]);
 
-  const changePlan = key => {
-    setPlacementError('');
-    const historyBefore = captureEditorState();
-    const previous = sceneDrawingId.current; sceneDrawingId.current = undefined;
-    if (dispatchRoomOperation({ type: 'change-plan', planKey: key, items: initialFurniture(key) }, historyBefore)) setSelected(null);
-    else sceneDrawingId.current = previous;
-  };
   const addItem = catalogItem => {
     if (items.length >= 200) return;
     const { category, ...fields } = catalogItem;
@@ -443,7 +436,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
     beginColorChange, finishColorHistory,
-    changePlan, addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
+    addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),

@@ -63,9 +63,8 @@ for (const [name, file] of [['白黒図面', 'monochrome'], ['着色図面', 'co
     expect(calibrated.room.customPlan.wallThickness).toBeCloseTo(JSON.parse(saved).room.customPlan.wallThickness * 1.2, 6);
     await expect(page.getByLabel('模型の表示倍率')).toHaveCount(0);
     await testInfo.attach(`${file}-calibrated-3d`, { body: await canvas.screenshot(), contentType: 'image/png' });
-    await page.getByRole('button', { name: /^ワンルーム/ }).click();
     await waitForSceneToSettle(page);
-    await expect(page.locator('.width-tag')).toHaveText('5.4 m');
+    await expect(page.locator('.sidebar').getByRole('heading', { name: '間取りを選ぶ' })).toHaveCount(0);
   });
 }
 
