@@ -54,13 +54,12 @@ test('サイドバーを独立してスクロールできる', async ({ page }, 
   if (testInfo.project.name === 'mobile') {
     await expect(sidebar).toHaveCSS('position', 'static');
     await expect(sidebar).toHaveCSS('max-height', 'none');
-    await expect(sidebar).toHaveCSS('overflow-y', 'visible');
-    return;
+    await expect(sidebar).toHaveCSS('overflow-y', 'auto');
   }
 
   await expect.poll(() => sidebar.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
   const bounds = await sidebar.boundingBox();
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 200);
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + Math.min(bounds.height / 2, 200));
   await page.mouse.wheel(0, 500);
   await expect.poll(() => sidebar.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);

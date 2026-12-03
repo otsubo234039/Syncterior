@@ -2,8 +2,9 @@ import { test, expect } from './fixtures/test.js';
 import { openLayout } from './fixtures/workspace.js';
 
 test('スクロールしてもヘッダーのブランドとアカウント操作を表示する', async ({ page }) => {
-  await openLayout(page);
+  await page.goto('/planner');
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
   await expect.poll(() => page.getByRole('banner').evaluate(node => node.getBoundingClientRect().top)).toBe(0);
   await expect(page.getByRole('banner').getByRole('link', { name: 'ランディングページへ移動' })).toBeInViewport();
   await expect(page.getByRole('banner').getByRole('link', { name: 'ログイン', exact: true })).toBeInViewport();
@@ -81,4 +82,19 @@ test('ブラウザの全画面表示から終了して配置画面へ戻れる',
   await page.getByRole('button', { name: '全画面を終了', exact: true }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement === null)).toBe(true);
   await expect.poll(() => preview.boundingBox()).toEqual(before);
+});
+
+
+test('全画面要求の応答前に図面へ戻っても遅延した拒否を適用しない', async ({ page }) => {
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = () => new Promise((_, reject) => { window.rejectFullscreen = reject; });
+  });
+  await openLayout(page);
+  await page.getByRole('button', { name: '全画面表示', exact: true }).click();
+  await page.getByRole('button', { name: '図面モード', exact: true }).click();
+  await page.evaluate(() => window.rejectFullscreen(new Error('delayed rejection')));
+  await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
+  await expect(page.locator('.canvas-expanded')).toHaveCount(0);
+  await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
+  await expect(page.getByRole('button', { name: '全画面表示', exact: true })).toHaveAttribute('aria-pressed', 'false');
 });
