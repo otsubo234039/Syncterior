@@ -109,7 +109,6 @@ test('図面の形状を含む配置を復元し、図面の再反映でも家�
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await saveAs(page, '図面の配置');
-  await page.getByRole('button', { name: /^ワンルーム/ }).click();
   await page.getByRole('button', { name: '保存した配置を読み込む', exact: true }).click();
   await expect(page.getByRole('img', { name: '図面の配置の2Dプレビュー' }).locator('polygon')).toHaveCount(1);
   await page.getByRole('radio', { name: /図面の配置/ }).check();
