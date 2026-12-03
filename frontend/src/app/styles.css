@@ -83,3 +83,6 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 
 .canvas-wrap:fullscreen{width:100%;height:100%;background:#f1f0eb}
 .canvas-wrap:fullscreen>.viewport-scene,.canvas-wrap:fullscreen>.plan-view{height:100%}
+
+/* 作業中もブランドとアカウント操作を画面上部に保つ。 */
+.app > header{position:sticky;top:0;z-index:30;flex-shrink:0}
