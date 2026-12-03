@@ -41,3 +41,13 @@ test('家具の編集欄を右側またはモバイルの下側に表示して�
   await expect(page.getByRole('region', { name: '部屋の平面プレビュー' })).toBeInViewport({ ratio: 1 });
 });
 
+test('ヘッダーにアカウント操作、モード切替の右側に共有操作を表示する', async ({ page }) => {
+  await openLayout(page);
+  const banner = page.getByRole('banner');
+  await expect(banner.getByRole('link', { name: 'ログイン', exact: true })).toBeInViewport();
+  await expect(banner.getByRole('button', { name: 'ログアウト', exact: true })).toHaveCount(0);
+  const modes = page.getByRole('navigation', { name: '作業モード' });
+  await expect(modes.getByRole('button', { name: '部屋を共有', exact: true })).toBeInViewport();
+  await banner.getByRole('link', { name: 'ログイン', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});

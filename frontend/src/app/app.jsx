@@ -1,9 +1,10 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppLayout } from '../components/layout/app-layout';
 import { RoomPlanner } from '../features/room-planner';
 import { LandingPage } from './landing';
 import { PasswordHelpPage, RegistrationPage } from './account-pages';
 import { LoginPage } from './login-page';
+import { authErrorMessage, useAuth } from './auth';
 
 const PLANNER_PATH = '/planner';
 const LOGIN_PATH = '/login';
@@ -11,6 +12,21 @@ const REGISTER_PATH = '/register';
 const PASSWORD_HELP_PATH = '/forgot-password';
 
 export function App() {
+  const auth = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSignOutError('');
+    setSigningOut(true);
+    try {
+      await auth.signOut();
+    } catch (error) {
+      setSignOutError(authErrorMessage(error));
+      setSigningOut(false);
+    }
+  }
+
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const isPlanner = path === PLANNER_PATH;
   const isLogin = path === LOGIN_PATH;
@@ -28,7 +44,8 @@ export function App() {
             : 'シンクテリア | みんなで同時に部屋づくり';
   }, [isPlanner, isLogin, isRegister, isPasswordHelp]);
   if (isPlanner) {
-    return <AppLayout><RoomPlanner /></AppLayout>;
+    return <AppLayout accountReady={auth.ready} user={auth.user} signingOut={signingOut}
+      signOutError={signOutError} onSignOut={handleSignOut}><RoomPlanner /></AppLayout>;
   }
   if (isLogin) {
     return <LoginPage />;
