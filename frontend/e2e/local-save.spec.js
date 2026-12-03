@@ -8,7 +8,6 @@ const saved = page => page.evaluate(key => localStorage.getItem(key), KEY);
 
 test('個人編集を再読み込みと別タブで復元し、保存だけを消去して次の編集から再保存できる', async ({ page, context }) => {
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^1LDK/ }).click();
   await addCatalogItem(page, 'デスク');
   await page.getByLabel('前後位置 (Z)').fill('1.5');
   await page.getByLabel('左右位置 (X)').fill('0.7');
@@ -22,7 +21,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   const desk = data.room.items.find(item => item.type === 'desk');
   expect(desk).toMatchObject({ x: .7, z: 1.5, color: '#123456', rot: Math.PI / 2 });
   await reloadLayout(page);
-  await expect(page.getByRole('heading', { name: '1LDK' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
   await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('復元しました');
   await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
@@ -30,7 +29,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   const tab = await context.newPage();
   try {
     await openLayout(tab);
-    await expect(tab.getByRole('heading', { name: '1LDK' })).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
     await expect(count(tab)).toContainText('5');
   } finally { await tab.close(); }
   await page.getByRole('button', { name: '保存した個人配置を消去', exact: true }).click();
@@ -87,7 +86,6 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
 
 test('共有リンクは個人配置を送信せず、共有の確定・未確定操作と退出でも個人保存を上書きしない', async ({ page, request }) => {
   await openLayout(page, '/planner');
-  await page.getByRole('button', { name: /^ファミリー/ }).click();
   await addCatalogItem(page, 'デスク');
   const personal = await saved(page);
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });
@@ -115,7 +113,7 @@ test('共有リンクは個人配置を送信せず、共有の確定・未確�
   await expect(count(page)).toContainText('1');
   expect(await saved(page)).toBe(personal);
   await reloadLayout(page);
-  await expect(page.getByRole('heading', { name: 'ファミリー' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
   await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('復元しました');
 });
