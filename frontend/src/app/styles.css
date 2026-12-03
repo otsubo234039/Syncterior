@@ -142,3 +142,5 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 .canvas-wrap:fullscreen{border:0;border-radius:0}
 .layout-workspace .canvas-status{max-width:calc(100% - 280px)}
 @media(max-width:1100px){.layout-workspace .canvas-status{top:58px;max-width:calc(100% - 24px)}}
+
+.floor-edit-drawing.floor-edit-panning,.floor-edit-drawing.floor-edit-panning [role=button]{cursor:grab}.floor-edit-drawing.floor-edit-panning:active{cursor:grabbing}
