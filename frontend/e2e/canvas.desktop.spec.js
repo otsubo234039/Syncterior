@@ -95,7 +95,8 @@ test('実3Dのドラッグで他の家具との重なりを防ぎ、空いた場
     await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room'))
       .room.items.find(item => item.type === 'desk').x)).toBeLessThanOrEqual(.36 + 1e-8);
     await page.mouse.move(...screen(0, 1), { steps: 12 });
-    await expect(page.getByLabel('左右位置 (X)')).toHaveValue('0.0');
+    // 投影座標の丸めで微小な負数になっても、数値として同じ位置なら許容する。
+    await expect.poll(async () => Number(await page.getByLabel('左右位置 (X)').inputValue())).toBeCloseTo(0, 1);
     await expect(page.getByLabel('前後位置 (Z)')).toHaveValue('1.0');
     await expect(page.getByRole('alert')).toHaveCount(0);
   } finally {
