@@ -35,13 +35,34 @@ export function PlannerCanvas({
   const [fullscreen, setFullscreen] = useState(false);
   const wrapRef = useRef(null);
   useEffect(() => {
-    const onChange = () => setFullscreen(Boolean(document.fullscreenElement));
+    const onChange = () => setFullscreen(document.fullscreenElement === wrapRef.current);
+    const onKeyDown = event => {
+      if (event.key === 'Escape' && !document.fullscreenElement) setFullscreen(false);
+    };
     document.addEventListener('fullscreenchange', onChange);
-    return () => document.removeEventListener('fullscreenchange', onChange);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen();
-    else wrapRef.current?.requestFullscreen?.();
+  const toggleFullscreen = async () => {
+    const element = wrapRef.current;
+    if (!element) return;
+    if (fullscreen) {
+      if (document.fullscreenElement === element) {
+        try { await document.exitFullscreen(); } catch { return; }
+      }
+      if (wrapRef.current === element) setFullscreen(false);
+      return;
+    }
+    try {
+      if (!element.requestFullscreen) throw new Error('fullscreen unavailable');
+      await element.requestFullscreen();
+    } catch {
+      // Fullscreen APIを利用できない端末ではアプリ内で画面いっぱいに広げる。
+      if (wrapRef.current === element) setFullscreen(true);
+    }
   };
   const [pan, setPan] = useState({ direction: null, revision: 0, holding: false });
   const panCamera = useCallback((direction, holding) => setPan(previous => ({ direction, holding, revision: previous.revision + 1 })), []);
@@ -56,7 +77,7 @@ export function PlannerCanvas({
     <button aria-pressed={view === 'plan'} onClick={() => setView('plan')}>平面図</button>
     <button aria-pressed={view === '3d'} onClick={() => setView('3d')}>3D</button>
     <button aria-pressed={view === 'walk'} onClick={() => setView('walk')}>一人称</button>
-  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className="canvas-wrap" ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} showGrid={showGrid} /> : <ViewportErrorBoundary onContinue={() => setView('plan')}><Suspense fallback={<ViewportLoading />}>
+  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className={`canvas-wrap${fullscreen ? ' canvas-expanded' : ''}`} ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} showGrid={showGrid} /> : <ViewportErrorBoundary onContinue={() => setView('plan')}><Suspense fallback={<ViewportLoading />}>
       <PlannerViewport onReadyChange={setPreviewReady} pan={pan} planKey={planKey} plan={plan} items={items} selected={selected} setSelected={setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={editable} walking={view === 'walk' && Boolean(start)} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} />
     </Suspense></ViewportErrorBoundary>}
     <div className="canvas-status">

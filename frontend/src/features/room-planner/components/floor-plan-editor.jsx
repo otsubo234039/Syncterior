@@ -4,6 +4,7 @@ import { planGridStep } from '../utils/plan-grid';
 import { editFloorPlan } from '../utils/floor-plan-edit';
 import { wallLength } from '../utils/floor-plan';
 import { uid } from '../utils/furniture';
+import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/drawing-view';
 
 export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
@@ -13,6 +14,32 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
   const [pending, setPending] = useState(null), [error, setError] = useState('');
   const [opacity, setOpacity] = useState(.6), [showImage, setShowImage] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
+  const [view, setView] = useState(initialDrawingView);
+  const viewRef = useRef(view); viewRef.current = view;
+  const pan = useRef(null);
+  const finishPan = () => {
+    const active = pan.current; pan.current = null;
+    if (active?.node.hasPointerCapture(active.pointerId)) active.node.releasePointerCapture(active.pointerId);
+  };
+  const zoom = (value, anchor) => {
+    if (drag.current || pan.current) return;
+    setView(previous => zoomDrawingView(previous, value, anchor));
+  };
+  useEffect(() => {
+    const svg = drawing.current;
+    const wheel = event => {
+      if (event.ctrlKey || !event.deltaY) return;
+      event.preventDefault();
+      const matrix = svg.getScreenCTM();
+      if (!matrix) return;
+      const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
+      const box = svg.viewBox.baseVal;
+      zoom(viewRef.current.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2),
+        [Math.max(0, Math.min(1, (point.x - box.x) / box.width)), Math.max(0, Math.min(1, (point.y - box.y) / box.height))]);
+    };
+    svg.addEventListener('wheel', wheel, { passive: false });
+    return () => svg.removeEventListener('wheel', wheel);
+  }, []);
   const [history, setHistory] = useState([]), [future, setFuture] = useState([]);
   const replaceDraft = next => { current.current = next; setDraft(next); onChange?.(next); };
   const finishDrag = (cancel = false) => {
@@ -25,11 +52,11 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     if (active.node.hasPointerCapture(active.pointerId)) active.node.releasePointerCapture(active.pointerId);
   };
   useEffect(() => {
-    const blur = () => finishDrag(true);
-    const visibility = () => { if (document.hidden) finishDrag(true); };
+    const blur = () => { finishDrag(true); finishPan(); };
+    const visibility = () => { if (document.hidden) blur(); };
     window.addEventListener('blur', blur);
     document.addEventListener('visibilitychange', visibility);
-    return () => { finishDrag(true); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', visibility); };
+    return () => { finishDrag(true); finishPan(); window.removeEventListener('blur', blur); document.removeEventListener('visibilitychange', visibility); };
   }, []);
   const location = (event, clamp = true) => {
     const matrix = drawing.current?.getScreenCTM();
@@ -106,7 +133,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     }}>
     {/* 微小な円のnon-scaling-strokeは中心以外のヒット判定が欠けるため、丸い線端で直径32pxの操作領域を作る。 */}
     <path d="M0 0h.001" fill="none" stroke="transparent" strokeWidth="32" strokeLinecap="round" vectorEffect="non-scaling-stroke" pointerEvents="stroke" />
-    <circle r={Math.max(draft.w, draft.d) * .008} fill="#fff" stroke="#b85320" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    <circle r={Math.max(draft.w, draft.d) * .008 / view.zoom} fill="#fff" stroke="#b85320" strokeWidth="2" vectorEffect="non-scaling-stroke" />
   </g>;
   const commitMetadata = () => {
     if (!metadata.current.checkValidity()) metadata.current.closest('details').open = true;
@@ -114,10 +141,10 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     const data = new FormData(metadata.current);
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
-  const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加']];
+  const modes = [['pan', '表示位置を動かす'], ['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加']];
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
-    if (event.key === 'Escape' && (drag.current || pending)) {
-      event.preventDefault(); finishDrag(true); setPending(null);
+    if (event.key === 'Escape' && (drag.current || pan.current || pending)) {
+      event.preventDefault(); finishDrag(true); finishPan(); setPending(null);
     }
   }}>
     <details className="drawing-metadata-panel"><summary>図面情報：{draft.name} / 壁の高さ {draft.h} m</summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onSubmit={event => {
@@ -130,7 +157,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     </form></details>
     <p>グリッドを見ながら「壁を追加」で2点を指定し、「線を消す」で不要な壁の線を押します。ここでの変更はまだ保存されません。</p>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
-      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); setMode(value); setPending(null); setSelected(null); setError(''); }}>{label}</button>)}
+      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); setMode(value); setPending(null); setSelected(null); setError(''); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
         finishDrag(true); const before = current.current; setFuture(values => [...values, before]);
         const previous = history[history.length - 1]; replaceDraft(previous);
@@ -146,10 +173,43 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       : null}
     <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
       <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
-    <p role="status">{mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁の線をドラッグすると線全体が動きます。白い点で頂点を動かせます。壁や白い点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
+    <p role="status">{mode === 'pan' ? '図面をドラッグして表示位置を動かせます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁の線をドラッグすると線全体が動きます。白い点で頂点を動かせます。壁や白い点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
     {error && <p role="alert" className="floor-error">{error}</p>}
-    <svg ref={drawing} className="floor-edit-drawing" role="group" aria-label="下絵と間取りの編集図" viewBox={`${-draft.w * .02} ${-draft.d * .02} ${draft.w * 1.04} ${draft.d * 1.04}`}
+    <div className="floor-edit-toolbar" role="group" aria-label="図面の表示倍率">
+      <button type="button" aria-label="図面を縮小" disabled={view.zoom <= 1} onClick={() => zoom(view.zoom / 1.2)}>−</button>
+      <output aria-label="図面の表示倍率">{Math.round(view.zoom * 100)}%</output>
+      <button type="button" aria-label="図面を拡大" disabled={view.zoom >= 4} onClick={() => zoom(view.zoom * 1.2)}>＋</button>
+      <button type="button" onClick={() => { finishDrag(true); finishPan(); setView(initialDrawingView); }}>図面全体を表示</button>
+      <span>ホイールで拡大・縮小。「表示位置を動かす」でドラッグできます。</span>
+    </div>
+    <svg ref={drawing} className={`floor-edit-drawing${mode === 'pan' ? ' floor-edit-panning' : ''}`} role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
+      onKeyDownCapture={event => {
+        if (mode !== 'pan' || event.key === 'Escape') return;
+        const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+        if (delta) {
+          event.preventDefault();
+          setView(previous => moveDrawingView(previous, previous.x + delta[0] * .1 / previous.zoom, previous.y + delta[1] * .1 / previous.zoom));
+        }
+        event.stopPropagation();
+      }} viewBox={`${-draft.w * .02 + view.x * draft.w * 1.04} ${-draft.d * .02 + view.y * draft.d * 1.04} ${draft.w * 1.04 / view.zoom} ${draft.d * 1.04 / view.zoom}`}
+      onPointerDownCapture={event => {
+        if (mode !== 'pan') return;
+        event.stopPropagation();
+        if (event.button !== 0 || pan.current) return;
+        const matrix = drawing.current.getScreenCTM();
+        if (!matrix) return;
+        pan.current = { node: event.currentTarget, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+          scale: matrix.a, before: view };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
       onPointerDown={event => { if (!drag.current) pickCanvas(event); }} onPointerMove={event => {
+        const moving = pan.current;
+        if (moving?.pointerId === event.pointerId) {
+          setView(moveDrawingView(moving.before,
+            moving.before.x - (event.clientX - moving.x) / moving.scale / (draft.w * 1.04),
+            moving.before.y - (event.clientY - moving.y) / moving.scale / (draft.d * 1.04)));
+          return;
+        }
         const active = drag.current;
         if (!active || active.pointerId !== event.pointerId) return;
         if (active.action.type === 'move-wall') {
@@ -160,7 +220,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
           return;
         }
         const p = location(event); if (p) change({ ...active.action, point: p }, true);
-      }} onPointerUp={event => { if (drag.current?.pointerId === event.pointerId) finishDrag(); }} onPointerCancel={() => finishDrag(true)} onLostPointerCapture={() => { if (drag.current) finishDrag(true); }}>
+      }} onPointerUp={event => { if (pan.current?.pointerId === event.pointerId) finishPan(); if (drag.current?.pointerId === event.pointerId) finishDrag(); }} onPointerCancel={() => { finishDrag(true); finishPan(); }} onLostPointerCapture={() => { if (drag.current) finishDrag(true); finishPan(); }}>
       {image && showImage && <image href={image.preview} width={draft.w} height={draft.d} preserveAspectRatio="none" opacity={opacity} pointerEvents="none" />}
       {showGrid && <PlanGrid plan={draft} />}
       {draft.floors.map((f, i) => <polygon key={f.id} role="button" aria-label={`床${i + 1}を選択`} tabIndex={0} points={f.points.map(p => p.join(',')).join(' ')} fill="#4f9985" fillOpacity=".08" stroke={selected?.floorId === f.id ? '#b85320' : '#488e78'} strokeWidth="2" vectorEffect="non-scaling-stroke"
@@ -190,7 +250,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       {mode === 'select' && wall && !opening && ['start', 'end'].map(side => handle(`壁の${side === 'start' ? '始点' : '終点'}`, wall[side], { type: 'move-wall-point', wallId: wall.id, side }))}
       {mode === 'select' && floor && floor.points.map((p, i) => handle(`床の頂点${i + 1}`, p, { type: 'move-floor-point', floorId: floor.id, index: i }))}
       {mode === 'select' && opening && ['start', 'end'].map(side => handle(`開口の${side === 'start' ? '始点' : '終点'}`, at(wall, opening.offset + (side === 'end' ? opening.width : 0)), { type: 'move-opening-point', wallId: wall.id, openingId: opening.id, side }))}
-      {pending && <circle cx={pending.point[0]} cy={pending.point[1]} r={draft.w * .012} fill="#b85320" pointerEvents="none" />}
+      {pending && <circle cx={pending.point[0]} cy={pending.point[1]} r={draft.w * .012 / view.zoom} fill="#b85320" pointerEvents="none" />}
     </svg>
     <div className="floor-edit-toolbar">
       {wall && <button type="button" onClick={() => { if (change(opening ? { type: 'remove-opening', wallId: wall.id, openingId: opening.id } : { type: 'remove-wall', wallId: wall.id })) setSelected(null); }}>{opening ? '選択した開口を削除' : '選択した壁を削除'}</button>}
