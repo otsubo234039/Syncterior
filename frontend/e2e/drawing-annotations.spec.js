@@ -155,3 +155,30 @@ test('自己交差した部屋や空白の室名を記録せず、画像から�
   expect(await saved(page)).toEqual(before);
   await expect(editDrawing(page).getByText('居間', { exact: true })).toBeVisible();
 });
+
+test('拡大中も実寸距離を測って記録でき、倍率・表示位置の変更で注釈や保存を変更しない', async ({ page }) => {
+  await page.goto('/planner'); await room(page);
+  await page.getByRole('button', { name: '図面を保存', exact: true }).click();
+  const before = await saved(page);
+  await page.getByRole('button', { name: '図面を拡大', exact: true }).click();
+  await page.getByRole('button', { name: '図面を拡大', exact: true }).click();
+  await expect.poll(() => editDrawing(page).getByText('リビング', { exact: true }).evaluate(node => {
+    const parent = node.closest('text'); return Number(parent.getAttribute('font-size')) * parent.getScreenCTM().a;
+  })).toBeCloseTo(12, 0);
+  await page.getByRole('button', { name: '距離を測る', exact: true }).click();
+  await pickEditPoint(page, [2,2]); await pickEditPoint(page, [4,4]);
+  await expect(page.getByRole('status').filter({ hasText: '計測距離：2.83 m' })).toBeVisible();
+  expect(await saved(page)).toEqual(before);
+  await page.getByRole('button', { name: '寸法線として記録', exact: true }).click();
+  await page.getByRole('button', { name: '図面全体を表示', exact: true }).click();
+  await expect(editDrawing(page).getByText('2.83 m', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '図面を保存', exact: true }).click();
+  const recorded = await saved(page), line = JSON.parse(recorded.drawing).plan.annotations.dimensions[0];
+  for (const [key, point] of [['start',[2,2]], ['end',[4,4]]]) {
+    line[key].forEach((n, axis) => expect(n).toBeCloseTo(point[axis], 1));
+  }
+  await page.getByRole('button', { name: '図面を拡大', exact: true }).click();
+  await page.getByRole('button', { name: '表示位置を動かす', exact: true }).click();
+  await editDrawing(page).focus(); await page.keyboard.press('ArrowRight');
+  expect(await saved(page)).toEqual(recorded);
+});
