@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { CameraPanButtons } from './camera-pan-buttons';
 import { PlanGrid } from './plan-grid';
 import { planGridStep } from '../utils/plan-grid';
 import { editFloorPlan } from '../utils/floor-plan-edit';
@@ -17,6 +18,27 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
   const [view, setView] = useState(initialDrawingView);
   const viewRef = useRef(view); viewRef.current = view;
   const pan = useRef(null);
+  const [panDirection, setPanDirection] = useState(null);
+  const stopPanButtons = useCallback(() => setPanDirection(null), []);
+  const moveView = useCallback((direction, amount = .06) => {
+    if (drag.current || pan.current) return;
+    const delta = { forward: [0, -1], back: [0, 1], left: [-1, 0], right: [1, 0] }[direction];
+    setView(previous => moveDrawingView(previous, previous.x + delta[0] * amount / previous.zoom, previous.y + delta[1] * amount / previous.zoom));
+  }, []);
+  const startPanButtons = useCallback((direction, holding) => {
+    moveView(direction); setPanDirection(holding ? direction : null);
+  }, [moveView]);
+  useEffect(() => {
+    if (!panDirection) return;
+    let frame, start, last;
+    const tick = time => {
+      start ??= time; last ??= time;
+      if (time - start > 300) moveView(panDirection, Math.min(time - last, 50) * .0004);
+      last = time; frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [panDirection, moveView]);
   const finishPan = () => {
     const active = pan.current; pan.current = null;
     if (active?.node.hasPointerCapture(active.pointerId)) active.node.releasePointerCapture(active.pointerId);
@@ -141,12 +163,13 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     const data = new FormData(metadata.current);
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
-  const modes = [['pan', '表示位置を動かす'], ['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加']];
+  const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加']];
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
     if (event.key === 'Escape' && (drag.current || pan.current || pending)) {
       event.preventDefault(); finishDrag(true); finishPan(); setPending(null);
     }
   }}>
+    <aside className="drawing-tools" aria-label="作図ツール">
     <details className="drawing-metadata-panel"><summary>図面情報：{draft.name} / 壁の高さ {draft.h} m</summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onSubmit={event => {
       event.preventDefault(); commitMetadata();
     }}>
@@ -155,7 +178,6 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       <button className="sharing-button" type="submit">図面情報を更新</button>
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>
-    <p>グリッドを見ながら「壁を追加」で2点を指定し、「線を消す」で不要な壁の線を押します。ここでの変更はまだ保存されません。</p>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
       {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); setMode(value); setPending(null); setSelected(null); setError(''); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
@@ -173,29 +195,29 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       : null}
     <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
       <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
-    <p role="status">{mode === 'pan' ? '図面をドラッグして表示位置を動かせます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁の線をドラッグすると線全体が動きます。白い点で頂点を動かせます。壁や白い点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
+    <p role="status">{mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
     {error && <p role="alert" className="floor-error">{error}</p>}
-    <div className="floor-edit-toolbar" role="group" aria-label="図面の表示倍率">
+    </aside>
+    <div className="drawing-stage">
+    <div className="floor-edit-toolbar drawing-view-controls" role="group" aria-label="図面の表示倍率">
       <button type="button" aria-label="図面を縮小" disabled={view.zoom <= 1} onClick={() => zoom(view.zoom / 1.2)}>−</button>
       <output aria-label="図面の表示倍率">{Math.round(view.zoom * 100)}%</output>
       <button type="button" aria-label="図面を拡大" disabled={view.zoom >= 4} onClick={() => zoom(view.zoom * 1.2)}>＋</button>
       <button type="button" onClick={() => { finishDrag(true); finishPan(); setView(initialDrawingView); }}>図面全体を表示</button>
-      <span>ホイールで拡大・縮小。「表示位置を動かす」でドラッグできます。</span>
     </div>
-    <svg ref={drawing} className={`floor-edit-drawing${mode === 'pan' ? ' floor-edit-panning' : ''}`} role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
-      onKeyDownCapture={event => {
-        if (mode !== 'pan' || event.key === 'Escape') return;
+    <svg ref={drawing} className="floor-edit-drawing" role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget || drag.current || pan.current) return;
         const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
         if (delta) {
           event.preventDefault();
           setView(previous => moveDrawingView(previous, previous.x + delta[0] * .1 / previous.zoom, previous.y + delta[1] * .1 / previous.zoom));
         }
-        event.stopPropagation();
       }} viewBox={`${-draft.w * .02 + view.x * draft.w * 1.04} ${-draft.d * .02 + view.y * draft.d * 1.04} ${draft.w * 1.04 / view.zoom} ${draft.d * 1.04 / view.zoom}`}
       onPointerDownCapture={event => {
-        if (mode !== 'pan') return;
-        event.stopPropagation();
-        if (event.button !== 0 || pan.current) return;
+        if (event.button !== 1 || event.isPrimary === false || drag.current || pan.current) return;
+        event.preventDefault(); event.stopPropagation();
+        event.currentTarget.focus();
         const matrix = drawing.current.getScreenCTM();
         if (!matrix) return;
         pan.current = { node: event.currentTarget, pointerId: event.pointerId, x: event.clientX, y: event.clientY,
@@ -252,7 +274,10 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       {mode === 'select' && opening && ['start', 'end'].map(side => handle(`開口の${side === 'start' ? '始点' : '終点'}`, at(wall, opening.offset + (side === 'end' ? opening.width : 0)), { type: 'move-opening-point', wallId: wall.id, openingId: opening.id, side }))}
       {pending && <circle cx={pending.point[0]} cy={pending.point[1]} r={draft.w * .012 / view.zoom} fill="#b85320" pointerEvents="none" />}
     </svg>
-    <div className="floor-edit-toolbar">
+    <CameraPanButtons onPan={startPanButtons} onStop={stopPanButtons} drawing />
+    <span className="drawing-navigation-hint">ホイール押し込み：移動 · スクロール：ズーム</span>
+    </div>
+    <div className="floor-edit-toolbar drawing-selection-actions">
       {wall && <button type="button" onClick={() => { if (change(opening ? { type: 'remove-opening', wallId: wall.id, openingId: opening.id } : { type: 'remove-wall', wallId: wall.id })) setSelected(null); }}>{opening ? '選択した開口を削除' : '選択した壁を削除'}</button>}
       {floor && <>
         <button type="button" onClick={() => {
@@ -265,8 +290,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       </>}
     </div>
     <div className="floor-edit-actions">
-      <button type="button" className="sharing-button primary" onClick={() => { finishDrag(); if (commitMetadata()) onApply(current.current); }}>図面を保存</button>
-      <button type="button" className="sharing-button" onClick={() => { finishDrag(); if (commitMetadata()) onPreview(current.current); }}>図面から3Dを表示</button>
+      <button type="button" className="sharing-button" onClick={() => { finishDrag(); if (commitMetadata()) onApply(current.current); }}>図面を保存</button>
+      <button type="button" className="sharing-button primary" onClick={() => { finishDrag(); if (commitMetadata()) onPreview(current.current); }}>図面から3Dを表示</button>
     </div>
   </section>;
 }

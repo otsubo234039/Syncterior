@@ -6,11 +6,19 @@ import { decodeDrawingDocument, encodeDrawing, newDrawing } from '../utils/drawi
 export function DrawingWorkspace({ planner }) {
   const { drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, replaceDrawing, saveDrawing, generateFromDrawing } = planner;
   const [error, setError] = useState('');
-  const fileRequest = useRef(0), tools = useRef(null);
+  const fileRequest = useRef(0), tools = useRef(null), sourceButton = useRef(null);
+  const closeTools = () => { tools.current.open = false; (sourceButton.current ?? tools.current.querySelector('summary')).focus(); };
+  const openSource = (event, selector) => {
+    sourceButton.current = event.currentTarget;
+    tools.current.open = true;
+    const panel = tools.current.querySelector(selector);
+    for (const detail of tools.current.querySelectorAll('.drawing-new, .floor-import')) detail.open = detail === panel;
+    if (panel) { panel.open = true; panel.querySelector('input')?.focus(); }
+  };
   useEffect(() => () => { fileRequest.current++; }, []);
   const replace = (plan, image = null, options) => {
     fileRequest.current++;
-    setError(''); tools.current.open = false; return replaceDrawing(plan, image, options);
+    setError(''); closeTools(); return replaceDrawing(plan, image, options);
   };
   const exportFile = () => {
     try {
@@ -20,12 +28,18 @@ export function DrawingWorkspace({ planner }) {
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (cause) { setError(cause.message); }
   };
-  return <section className="drawing-workspace" aria-label="図面モード">
+  return <section className="drawing-workspace" aria-label="図面モード" onKeyDown={event => { if (event.key === 'Escape' && tools.current.open) { event.preventDefault(); closeTools(); } }}>
     <div className="workspace-top"><div>
       <h1>図面モード</h1></div>
       <span className="drawing-state" role="status">{drawingDirty ? '未保存' : '保存済み'}</span>
+      <div className="drawing-source-actions" role="group" aria-label="図面の作成と取り込み">
+        <button type="button" className="sharing-button" onClick={event => openSource(event, '.drawing-new')}>新しい図面を作成</button>
+        <button type="button" className="sharing-button" onClick={event => openSource(event, '.floor-import')}>画像から取り込む</button>
+      </div>
     </div>
-    <details className="drawing-source-tools" ref={tools}><summary>新規・読込・画像取込</summary>
+    <details className="drawing-source-tools" ref={tools}><summary onClick={event => { sourceButton.current = event.currentTarget; }}>図面ファイル・保存図面</summary>
+    <div className="drawing-source-panel">
+    <button type="button" className="sharing-button drawing-source-close" onClick={closeTools}>閉じる</button>
     <div className="drawing-file-actions">
       <button className="sharing-button" disabled={!savedDrawing} onClick={() => replace(savedDrawing, null, { drawingId: savedDrawingId })}>保存した図面を開く</button>
       <label className="drawing-file-label">図面ファイルを開く<input type="file" accept="application/json,.json" onChange={async event => {
@@ -56,16 +70,12 @@ export function DrawingWorkspace({ planner }) {
     <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} convertToDrawing={replace}
       onImageRequest={() => ++fileRequest.current}
       onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(); }} />
-    </details>
+    </div></details>
     <div className="drawing-notice" aria-live="polite">
       {error || drawingNotice.error ? <p role="alert" className="floor-error">{error || drawingNotice.error}</p> : drawingNotice.message && <p role="status">{drawingNotice.message}</p>}
     </div>
-    <p className="drawing-footnote" role="status">{planner.preserveDrawingItems
-      ? '同じ図面の修正として3Dへ反映します。現在の家具を維持します。'
-      : '新しい図面から家具なしの3Dを作成します。現在の間取り・家具配置は3D表示時に置き換わります。'}</p>
     {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image}
       onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}
-    <p className="drawing-footnote">図面の保存はこのブラウザ内です。図面ファイルで別のブラウザにも持ち出せます。下絵・編集履歴は保存しません。同じ図面の修正では家具の位置・寸法を維持し、収まらない変更は拒否します。新規作成・別の画像や図面ファイルの取り込みでは家具なしの3Dを作成します。</p>
   </section>;
 }
