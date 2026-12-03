@@ -22,3 +22,22 @@ test('左サイドバーをスクロールしても3D画面とページの位置
   await expect(preview).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: '保存した個人配置を消去' })).toBeAttached();
 });
+
+test('家具の編集欄を右側またはモバイルの下側に表示してサイズを変更する', async ({ page }, testInfo) => {
+  await openLayout(page);
+  await page.getByRole('button', { name: '平面図', exact: true }).click();
+  await page.locator('.plan-furniture').first().click();
+  const inspector = page.getByRole('complementary', { name: '家具の編集' });
+  await expect(inspector.getByRole('group', { name: '家具のプロパティ' })).toBeVisible();
+  const preview = await page.getByRole('region', { name: '部屋の平面プレビュー' }).boundingBox();
+  const panel = await inspector.boundingBox();
+  if (testInfo.project.name === 'mobile') expect(panel.y).toBeGreaterThanOrEqual(preview.y + preview.height);
+  else expect(panel.x).toBeGreaterThanOrEqual(preview.x + preview.width);
+  const width = inspector.getByRole('spinbutton', { name: '家具の幅 (W)', exact: true });
+  await width.fill('0.30');
+  await width.blur();
+  await expect(width).toHaveValue('0.30');
+  await expect(inspector.getByRole('button', { name: '90° 回転' })).toBeVisible();
+  await expect(page.getByRole('region', { name: '部屋の平面プレビュー' })).toBeInViewport({ ratio: 1 });
+});
+

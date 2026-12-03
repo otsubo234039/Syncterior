@@ -43,6 +43,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       </>}
     </PlannerSidebar>
     <section className="workspace">
+      <div className="scene-workspace">
       {!collaboration.loaded ? <div className="shared-room-placeholder" role="status">
         <h1>{collaboration.status === 'error' ? '共有された部屋を開けませんでした' : '共有された部屋を読み込んでいます…'}</h1>
         <button className="sharing-button" onClick={leaveRoom}>個人編集に戻る</button>
@@ -62,10 +63,13 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
           </div>}
           <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
         </div>
+      </>}
+      </div>
+      {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
         <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
-      </>}
+      </aside>}
     </section>
     </>}
   </div>;
