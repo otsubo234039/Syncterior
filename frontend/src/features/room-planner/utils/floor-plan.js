@@ -42,7 +42,7 @@ export function isSimplePolygon(points) {
 }
 
 export function isFloorPlan(plan) {
-  if (!fields(plan, ['version', 'name', 'w', 'd', 'h', 'wallThickness', 'floors', 'walls']) || plan.version !== 1 || typeof plan.name !== 'string' || !plan.name.trim() || plan.name.length > 80
+  if (!fields(plan, ['version', 'name', 'w', 'd', 'h', 'wallThickness', 'floors', 'walls', 'annotations']) || plan.version !== 1 || typeof plan.name !== 'string' || !plan.name.trim() || plan.name.length > 80
     || !finite(plan.w, 1, 100) || !finite(plan.d, 1, 100) || !finite(plan.h, .5, 10)
     || !finite(plan.wallThickness, .05, 1)
     || !Array.isArray(plan.floors) || plan.floors.length < 1 || plan.floors.length > 20
@@ -52,6 +52,16 @@ export function isFloorPlan(plan) {
   const unique = id => validId(id) && !ids.has(id) && Boolean(ids.add(id));
   if (!plan.floors.every(floor => fields(floor, ['id', 'kind', 'points']) && unique(floor.id) && ['room', 'balcony'].includes(floor.kind)
     && isSimplePolygon(floor.points) && floor.points.every(point))) return false;
+  if (plan.annotations !== undefined) {
+    const a = plan.annotations;
+    if (!fields(a, ['rooms', 'dimensions']) || !Array.isArray(a.rooms) || a.rooms.length > 100
+      || !Array.isArray(a.dimensions) || a.dimensions.length > 200
+      || !a.rooms.every(room => fields(room, ['id', 'name', 'points']) && unique(room.id)
+        && typeof room.name === 'string' && room.name.trim().length > 0 && room.name.length <= 80
+        && isSimplePolygon(room.points) && room.points.every(point))
+      || !a.dimensions.every(line => fields(line, ['id', 'start', 'end']) && unique(line.id)
+        && point(line.start) && point(line.end) && wallLength(line) >= .02)) return false;
+  }
   // 座標の加減算で生じる誤差だけを許容し、最小長の壁も平行移動できるようにする。
   const coordinateEpsilon = Number.EPSILON * Math.max(plan.w, plan.d);
   return plan.walls.every(wall => {
@@ -103,6 +113,7 @@ export function wallPieces(wall, plan) {
 export function resizeFloorPlan(plan, w, d) {
   const scalePoint = ([x, z]) => [x * w / plan.w, z * d / plan.d];
   const next = { ...plan, w, d,
+    ...scaleAnnotations(plan, scalePoint),
     floors: plan.floors.map(floor => ({ ...floor, points: floor.points.map(scalePoint) })),
     walls: plan.walls.map(wall => {
       const start = scalePoint(wall.start), end = scalePoint(wall.end);
@@ -111,6 +122,14 @@ export function resizeFloorPlan(plan, w, d) {
     }),
   };
   return isFloorPlan(next) ? next : null;
+}
+
+// 注釈も実寸の座標で保持し、寸法変更に追随する。距離・面積は座標から再計算する。
+export function scaleAnnotations(plan, scalePoint) {
+  return plan.annotations === undefined ? {} : { annotations: {
+    rooms: plan.annotations.rooms.map(room => ({ ...room, points: room.points.map(scalePoint) })),
+    dimensions: plan.annotations.dimensions.map(line => ({ ...line, start: scalePoint(line.start), end: scalePoint(line.end) })),
+  } };
 }
 
 export function floorPlanBounds(plan) {

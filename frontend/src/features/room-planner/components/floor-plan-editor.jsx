@@ -5,6 +5,8 @@ import { editFloorPlan } from '../utils/floor-plan-edit';
 import { wallLength } from '../utils/floor-plan';
 import { uid } from '../utils/furniture';
 import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/drawing-view';
+import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
+import { DrawingAnnotations } from './drawing-annotations';
 
 export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
@@ -40,12 +42,29 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     svg.addEventListener('wheel', wheel, { passive: false });
     return () => svg.removeEventListener('wheel', wheel);
   }, []);
+  const [annotationVisibility, setAnnotationVisibility] = useState({ names: true, areas: true, dimensions: true });
+  const [sketch, setSketch] = useState([]), [roomName, setRoomName] = useState('');
+  const sketchRef = useRef(sketch); sketchRef.current = sketch;
+  const [annotationFont, setAnnotationFont] = useState(.2);
+  useEffect(() => {
+    const node = drawing.current;
+    if (!node) return;
+    const updateFont = () => {
+      const matrix = node.getScreenCTM();
+      if (matrix?.a > 0) setAnnotationFont(12 / matrix.a);
+    };
+    updateFont();
+    const observer = new ResizeObserver(updateFont);
+    observer.observe(node); return () => observer.disconnect();
+  }, [draft.w, draft.d, view.zoom]);
   const [history, setHistory] = useState([]), [future, setFuture] = useState([]);
   const replaceDraft = next => { current.current = next; setDraft(next); onChange?.(next); };
   const finishDrag = (cancel = false) => {
     const active = drag.current; drag.current = null;
     if (!active) return;
-    if (cancel) { replaceDraft(active.before); setError(''); }
+    if (active.action.type === 'move-sketch-point') {
+      if (cancel) setSketch(active.sketchBefore);
+    } else if (cancel) { replaceDraft(active.before); setError(''); }
     else if (current.current !== active.before) {
       setHistory(values => [...values.slice(-99), active.before]); setFuture([]);
     }
@@ -66,8 +85,17 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     return clamp ? [Math.max(0, Math.min(draft.w, point.x)), Math.max(0, Math.min(draft.d, point.y))] : [point.x, point.y];
   };
   const change = (action, continuous = false, source = current.current) => {
+    if (action.type === 'move-sketch-point') {
+      if (!isDrawingPoint(current.current, action.point)) { setError('点は図面の範囲内に置いてください。'); return false; }
+      setSketch(points => points.map((p, index) => index === action.index ? action.point : p)); setError(''); return true;
+    }
     const before = current.current, next = editFloorPlan(source, action);
-    if (!next) { setError('交差・重なり・壁や開口の寸法を確認してください。'); return false; }
+    if (!next) {
+      setError(['add-room-annotation', 'add-dimension', 'rename-room', 'move-annotation-point'].includes(action.type)
+        ? '室名・範囲の交差・点の間隔を確認してください。部屋は100室、寸法線は200本まで記録できます。'
+        : '交差・重なり・壁や開口の寸法を確認してください。');
+      return false;
+    }
     setError('');
     if (next !== before) {
       if (!continuous) { setHistory(values => [...values.slice(-99), before]); setFuture([]); }
@@ -78,6 +106,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
   const wall = draft.walls.find(w => w.id === selected?.wallId);
   const opening = wall?.openings.find(o => o.id === selected?.openingId);
   const floor = draft.floors.find(f => f.id === selected?.floorId);
+  const annotation = draft.annotations?.[selected?.kind]?.find(entry => entry.id === selected.annotationId);
+  const measured = drawingDistance(draft, sketch);
   const at = (w, offset) => {
     const length = wallLength(w);
     return w.start.map((value, axis) => value + (w.end[axis] - value) * offset / length);
@@ -90,7 +120,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
   const pickWall = (event, w) => {
     if (event.button !== 0 || drag.current) return;
     event.stopPropagation();
-    if (mode === 'wall') { pickCanvas(event); return; }
+    if (['wall', 'measure', 'room'].includes(mode)) { pickCanvas(event); return; }
     if (mode === 'door' || mode === 'window') {
       const p = location(event);
       if (!p) return;
@@ -114,6 +144,11 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     if (mode === 'wall') {
       if (!pending) setPending({ point: p });
       else if (change({ type: 'add-wall', id: uid(), start: pending.point, end: p })) setPending(null);
+    } else if (mode === 'measure') {
+      setSketch(points => points.length >= 2 ? [p] : [...points, p]); setError('');
+    } else if (mode === 'room') {
+      if (sketch.length >= 64) { setError('部屋の範囲は64点以内で指定してください。'); return; }
+      setSketch(points => [...points, p]); setError('');
     } else if (mode === 'select') setSelected(null);
   }
   const handle = (label, p, action) => <g key={label} role="button" aria-label={label} tabIndex={0} className="floor-edit-handle" transform={`translate(${p[0]} ${p[1]})`}
@@ -122,7 +157,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       if (event.button !== 0 || drag.current) return;
       event.stopPropagation();
       if (action.floorId) setSelected(value => ({ ...value, floorPoint: action.index }));
-      drag.current = { node: event.currentTarget, pointerId: event.pointerId, before: current.current, action };
+      drag.current = { node: event.currentTarget, pointerId: event.pointerId, before: current.current, action, sketchBefore: sketchRef.current };
       event.currentTarget.setPointerCapture(event.pointerId);
     }}
     onKeyDown={event => {
@@ -141,10 +176,12 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     const data = new FormData(metadata.current);
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
-  const modes = [['pan', '表示位置を動かす'], ['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加']];
+  const modes = [['pan', '表示位置を動かす'], ['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋の範囲を指定']];
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
-    if (event.key === 'Escape' && (drag.current || pan.current || pending)) {
-      event.preventDefault(); finishDrag(true); finishPan(); setPending(null);
+    if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length)) {
+      event.preventDefault();
+      if (drag.current) finishDrag(true);
+      else { finishPan(); setPending(null); setSketch([]); setError(''); }
     }
   }}>
     <details className="drawing-metadata-panel"><summary>図面情報：{draft.name} / 壁の高さ {draft.h} m</summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onSubmit={event => {
@@ -157,15 +194,15 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     </form></details>
     <p>グリッドを見ながら「壁を追加」で2点を指定し、「線を消す」で不要な壁の線を押します。ここでの変更はまだ保存されません。</p>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
-      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); setMode(value); setPending(null); setSelected(null); setError(''); }}>{label}</button>)}
+      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); setMode(value); setPending(null); setSketch([]); setSelected(null); setRoomName(''); setError(''); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
         finishDrag(true); const before = current.current; setFuture(values => [...values, before]);
         const previous = history[history.length - 1]; replaceDraft(previous);
-        setHistory(values => values.slice(0, -1)); setSelected(null); setPending(null); setError('');
+        setHistory(values => values.slice(0, -1)); setSelected(null); setPending(null); setSketch([]); setError('');
       }}>元に戻す</button>
       <button type="button" disabled={!future.length} onClick={() => {
         const before = current.current; setHistory(values => [...values, before]); const next = future[future.length - 1];
-        replaceDraft(next); setFuture(values => values.slice(0, -1)); setSelected(null); setPending(null); setError('');
+        replaceDraft(next); setFuture(values => values.slice(0, -1)); setSelected(null); setPending(null); setSketch([]); setError('');
       }}>やり直す</button>
     </div>
     {image ? <div className="floor-underlay-controls"><label><input type="checkbox" checked={showImage} onChange={event => setShowImage(event.target.checked)} />下絵を表示</label>
@@ -173,7 +210,43 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       : null}
     <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
       <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
-    <p role="status">{mode === 'pan' ? '図面をドラッグして表示位置を動かせます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁の線をドラッグすると線全体が動きます。白い点で頂点を動かせます。壁や白い点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
+    <div className="floor-underlay-controls" role="group" aria-label="図面の注釈表示">
+      {[['names', '室名を表示'], ['areas', '部屋の面積を表示'], ['dimensions', '寸法線を表示']].map(([key, label]) => <label key={key}>
+        <input type="checkbox" checked={annotationVisibility[key]} onChange={event => {
+          finishDrag(true); setAnnotationVisibility(value => ({ ...value, [key]: event.target.checked })); setSelected(null);
+        }} />{label}</label>)}
+    </div>
+    {mode === 'measure' && <div className="drawing-annotation-tools">
+      <output aria-live="polite">{measured === null ? sketch.length === 2 ? '2点は0.02 m以上離してください。' : '図面上の2点を指定してください。' : `計測距離：${measured.toFixed(2)} m`}</output>
+      <button type="button" className="sharing-button" disabled={measured === null} onClick={() => {
+        finishDrag(); const id = uid();
+        if (change({ type: 'add-dimension', id, start: sketch[0], end: sketch[1] })) {
+          setSketch([]); setMode('select'); setSelected({ kind: 'dimensions', annotationId: id });
+          setAnnotationVisibility(value => ({ ...value, dimensions: true }));
+        }
+      }}>寸法線として記録</button>
+      <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); setSketch([]); setError(''); }}>計測を取り消す</button>
+    </div>}
+    {mode === 'room' && <form className="drawing-annotation-tools" onSubmit={event => {
+      event.preventDefault(); finishDrag(); const id = uid();
+      if (change({ type: 'add-room-annotation', id, name: roomName.trim(), points: sketch })) {
+        setSketch([]); setMode('select'); setSelected({ kind: 'rooms', annotationId: id });
+        setAnnotationVisibility(value => ({ ...value, names: true, areas: true }));
+      }
+    }}>
+      <label>室名<input value={roomName} onChange={event => setRoomName(event.target.value)} maxLength={80} required /></label>
+      <span>{sketch.length}点を指定（3〜64点）</span>
+      <button type="submit" className="sharing-button" disabled={!roomName.trim() || !isRoomOutline(draft, sketch)}>部屋を記録</button>
+      <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => setSketch(points => points.slice(0, -1))}>最後の点を取り消す</button>
+      <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); setSketch([]); }}>範囲指定を取り消す</button>
+      {sketch.length >= 3 && !isRoomOutline(draft, sketch) && <span role="status">辺の交差や点の間隔を確認してください。</span>}
+    </form>}
+    {mode === 'select' && annotation && selected.kind === 'rooms' && <form className="drawing-annotation-tools" key={annotation.id + annotation.name}
+      onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('roomName')).trim(); change({ type: 'rename-room', ...selected, name }); }}>
+      <label>選択した部屋の室名<input name="roomName" defaultValue={annotation.name} maxLength={80} required /></label>
+      <button type="submit" className="sharing-button">室名を更新</button>
+    </form>}
+    <p role="status">{mode === 'pan' ? '図面をドラッグして表示位置を動かせます。' : mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'room' ? '部屋の輪郭を順に指定し、室名を入力して記録します。面積は指定した範囲の概算です。仮の床全体を実際の部屋とは扱いません。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁の線をドラッグすると線全体が動きます。白い点で頂点を動かせます。壁や白い点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
     {error && <p role="alert" className="floor-error">{error}</p>}
     <div className="floor-edit-toolbar" role="group" aria-label="図面の表示倍率">
       <button type="button" aria-label="図面を縮小" disabled={view.zoom <= 1} onClick={() => zoom(view.zoom / 1.2)}>−</button>
@@ -226,6 +299,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       {draft.floors.map((f, i) => <polygon key={f.id} role="button" aria-label={`床${i + 1}を選択`} tabIndex={0} points={f.points.map(p => p.join(',')).join(' ')} fill="#4f9985" fillOpacity=".08" stroke={selected?.floorId === f.id ? '#b85320' : '#488e78'} strokeWidth="2" vectorEffect="non-scaling-stroke"
         onPointerDown={event => { if (mode !== 'select' || event.button !== 0 || drag.current) return; event.stopPropagation(); setSelected({ floorId: f.id }); }}
         onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected({ floorId: f.id }); } }} />)}
+      <DrawingAnnotations plan={draft} visible={annotationVisibility} selected={selected} fontSize={annotationFont} layer="rooms"
+        interactive={mode === 'select'} onSelect={value => { if (!drag.current) setSelected(value); }} />
       {draft.walls.map((w, i) => <g key={w.id}>
         <line x1={w.start[0]} y1={w.start[1]} x2={w.end[0]} y2={w.end[1]} stroke={selected?.wallId === w.id ? '#b85320' : '#317bda'} strokeWidth={draft.wallThickness * (w.thicknessRatio ?? 1)} opacity=".7" pointerEvents="none" />
         <rect role="button" aria-label={`壁${i + 1}を選択`} tabIndex={0} className={mode === 'select' ? 'floor-edit-wall' : undefined} width={wallLength(w)} height={draft.wallThickness * (w.thicknessRatio ?? 1)} y={-draft.wallThickness * (w.thicknessRatio ?? 1) / 2}
@@ -250,9 +325,20 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       {mode === 'select' && wall && !opening && ['start', 'end'].map(side => handle(`壁の${side === 'start' ? '始点' : '終点'}`, wall[side], { type: 'move-wall-point', wallId: wall.id, side }))}
       {mode === 'select' && floor && floor.points.map((p, i) => handle(`床の頂点${i + 1}`, p, { type: 'move-floor-point', floorId: floor.id, index: i }))}
       {mode === 'select' && opening && ['start', 'end'].map(side => handle(`開口の${side === 'start' ? '始点' : '終点'}`, at(wall, opening.offset + (side === 'end' ? opening.width : 0)), { type: 'move-opening-point', wallId: wall.id, openingId: opening.id, side }))}
+      <DrawingAnnotations plan={draft} visible={annotationVisibility} selected={selected} fontSize={annotationFont} layer="dimensions"
+        interactive={mode === 'select'} onSelect={value => { if (!drag.current) setSelected(value); }} />
+      {mode === 'select' && annotation && (selected.kind === 'rooms' ? annotation.points.map((p, index) =>
+        handle(`部屋の頂点${index + 1}`, p, { type: 'move-annotation-point', ...selected, index })) : ['start', 'end'].map(side =>
+        handle(`寸法線の${side === 'start' ? '始点' : '終点'}`, annotation[side], { type: 'move-annotation-point', ...selected, side })))}
+      {['measure', 'room'].includes(mode) && <g>
+        <polyline points={sketch.map(p => p.join(',')).join(' ')} fill="none" stroke="#b85320" strokeWidth="2" vectorEffect="non-scaling-stroke" pointerEvents="none" />
+        {mode === 'room' && sketch.length >= 3 && <line x1={sketch[sketch.length - 1][0]} y1={sketch[sketch.length - 1][1]} x2={sketch[0][0]} y2={sketch[0][1]} stroke="#b85320" strokeDasharray="5 3" vectorEffect="non-scaling-stroke" pointerEvents="none" />}
+        {sketch.map((p, index) => handle(`${mode === 'measure' ? '計測点' : '部屋指定点'}${index + 1}`, p, { type: 'move-sketch-point', index }))}
+      </g>}
       {pending && <circle cx={pending.point[0]} cy={pending.point[1]} r={draft.w * .012 / view.zoom} fill="#b85320" pointerEvents="none" />}
     </svg>
     <div className="floor-edit-toolbar">
+      {annotation && <button type="button" onClick={() => { if (change({ type: 'remove-annotation', ...selected })) setSelected(null); }}>{selected.kind === 'rooms' ? '選択した部屋を削除' : '選択した寸法線を削除'}</button>}
       {wall && <button type="button" onClick={() => { if (change(opening ? { type: 'remove-opening', wallId: wall.id, openingId: opening.id } : { type: 'remove-wall', wallId: wall.id })) setSelected(null); }}>{opening ? '選択した開口を削除' : '選択した壁を削除'}</button>}
       {floor && <>
         <button type="button" onClick={() => {
