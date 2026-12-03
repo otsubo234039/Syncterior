@@ -2,7 +2,7 @@ import { plans } from '../data/plans.js';
 import { constrainFurnitureToRoom } from './furniture-bounds.js';
 import { CUSTOM_PLAN_KEY, isFloorPlan } from './floor-plan.js';
 import { hasImportedFurniture, isModelReference, modelDimensionsValid } from './imported-furniture.js';
-import { furnitureRectanglesOverlap } from './floor-plan-furniture.js';
+import { furnitureRectanglesOverlap, hasFurnitureFlag, snapFurnitureToSurface, surfaceItems } from './floor-plan-furniture.js';
 import { buildWallItem, isWallBackedItem, syncWallItems, wallItemConsistent, wallItemUpdate } from './wall-items.js';
 import { findWallMountPosition, rotateWallMountPose } from './wall-mount.js';
 
@@ -81,8 +81,12 @@ export function applyRoomOperation(room, operation) {
         const slide = room.planKey === CUSTOM_PLAN_KEY && operation.type === 'update'
           && operation.slideAlongWalls === true && Object.keys(operation.patch).every(key => ['x', 'z'].includes(key));
         const bounded = constrainFurnitureToRoom(next, layoutPlan, slide ? item : undefined) ?? item;
-        const context = room.items.map(entry => entry.id === item.id ? bounded : entry);
-        return context.some(other => other.id !== item.id && furnitureRectanglesOverlap(bounded, other, context)) ? item : bounded;
+        // 卓上家具は天板の上へスナップする。部分的に重なる位置で床扱いの衝突を
+        // 起こさず、外形全体が収まる最寄りの天板上の位置へ補正する。
+        const snapped = bounded !== item && hasFurnitureFlag(item, 'tabletop')
+          ? snapFurnitureToSurface(bounded, surfaceItems(room.items)) ?? bounded : bounded;
+        const context = room.items.map(entry => entry.id === item.id ? snapped : entry);
+        return context.some(other => other.id !== item.id && furnitureRectanglesOverlap(snapped, other, context)) ? item : snapped;
       });
       // 天板（surface）を動かすと天板の上の家具が床へ戻り、互いの干渉が変わりうる。
       // その場合だけ全ペアを再検証し、干渉が生じる移動・回転は操作ごと拒否する。
@@ -117,6 +121,9 @@ export function isRoomLayout(value) {
       && typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(item.id)
       && (['sofa', 'bed', 'table', 'desk', 'chair', 'tv', 'fridge', 'lamp',
         'rug', 'carpet', 'window', 'frame', 'plant', 'tablelamp', 'washing',
+        'tvstand',
+        'aircon', 'vacuum', 'fan', 'humidifier', 'microwave', 'speaker',
+        'books', 'clock', 'monitor', 'laptop', 'desktop', 'keyboard',
         'floor', 'hallfloor', 'outlet'].includes(item.type)
         ? !['assetId', 'modelUp', 'modelFront'].some(key => Object.hasOwn(item, key))
           && item.wallBacked !== true && item.wallId === undefined

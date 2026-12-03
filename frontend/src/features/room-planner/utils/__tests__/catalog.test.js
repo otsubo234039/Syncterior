@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { catalog, categories } from '../../data/catalog.js';
 import { isRoomLayout } from '../room-state.js';
-import { furnitureRectanglesOverlap } from '../floor-plan-furniture.js';
+import { furnitureRectanglesOverlap, snapFurnitureToSurface } from '../floor-plan-furniture.js';
 
 test('カタログの全アイテムがカテゴリ・寸法・色を持ち、家具レイアウトとして受理される', () => {
   assert.ok(catalog.length > 0);
@@ -45,6 +45,17 @@ test('卓上家具は天板の上に置け、天板や床の家具とは高さ�
   assert.equal(isRoomLayout({ planKey: 'studio', items: [table, plant, plant2] }), false);
   const edge = { ...plant, id: 'plant-3', x: .6 };
   assert.equal(furnitureRectanglesOverlap(table, edge, [...items, edge]), true);
+});
+
+test('卓上家具は天板の端に重なる位置からでも外形が収まる位置へスナップする', () => {
+  const table = { id: 'table-1', type: 'table', name: 'テーブル', surface: true, w: 1, d: .55, h: .38, color: '#b88b62', x: 0, z: 0, rot: 0 };
+  const lamp = { id: 'lamp-1', type: 'tablelamp', name: '卓上ランプ', tabletop: true, w: .18, d: .18, h: .42, color: '#d9b380', x: .52, z: 0, rot: 0 };
+  const snapped = snapFurnitureToSurface(lamp, [table]);
+  assert.ok(snapped);
+  assert.ok(Math.abs(snapped.x) <= .41 + 1e-9 && Math.abs(snapped.z) <= .185 + 1e-9);
+  assert.equal(furnitureRectanglesOverlap(table, snapped, [table, snapped]), false);
+  const far = { ...lamp, x: 2 };
+  assert.equal(snapFurnitureToSurface(far, [table]), null);
 });
 
 test('通常の家具同士は従来どおり重なりを拒否する', () => {

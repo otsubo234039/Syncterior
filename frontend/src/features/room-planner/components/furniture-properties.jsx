@@ -1,7 +1,7 @@
 import React from 'react';
 import { RotateCw } from 'lucide-react';
 import { mountHeight } from '../utils/furniture';
-import { furnitureSupport } from '../utils/floor-plan-furniture';
+import { furnitureSupport, hasFurnitureFlag, surfaceItems } from '../utils/floor-plan-furniture';
 
 function DimensionInput({ active, dimension, label, update, disabled }) {
   const [draft, setDraft] = React.useState(active[dimension].toFixed(2));
@@ -31,8 +31,8 @@ export function FurnitureProperties({
   canResize = true
 }) {
   const dimensions = [['w', '幅 (W)'], ['d', '奥行 (D)'], ['h', '高さ (H)']];
-  const support = active?.tabletop === true
-    ? furnitureSupport(active, items.filter(entry => entry.surface === true)) : null;
+  const support = hasFurnitureFlag(active, 'tabletop')
+    ? furnitureSupport(active, surfaceItems(items)) : null;
   return <div className="properties">
       <div className="property-title"><div><h3>{active ? active.name : '家具を選択してください'}</h3></div>{active && <button className="rotate-btn" disabled={!editable} onClick={rotate}><RotateCw size={15} /> 90° 回転</button>}</div>
       {active ? <fieldset className="property-grid" disabled={!editable} aria-label="家具のプロパティ">
