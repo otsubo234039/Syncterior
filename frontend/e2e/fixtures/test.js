@@ -77,14 +77,13 @@ function collectErrors(page) {
   return errors;
 }
 
-function keepDesktopPlannerForNarrowTests(page, projectName, baseURL) {
-  if (projectName !== 'mobile') return;
+function keepDesktopPlannerForTests(page, baseURL) {
   const navigate = page.goto.bind(page);
   page.goto = (url, options) => {
     if (typeof url === 'string') {
       const target = new URL(url, baseURL);
       if (target.pathname === '/planner' && !target.searchParams.has('layout')) {
-        // Keep desktop-component tests focused while the mobile project uses a narrow viewport.
+        // 3dプロジェクトでも狭い幅を使う。既存画面のテストは画面幅による自動切替から独立させる。
         target.searchParams.set('layout', 'desktop');
         return navigate(target.href, options);
       }
@@ -96,22 +95,22 @@ function keepDesktopPlannerForNarrowTests(page, projectName, baseURL) {
 export const test = base.extend({
   sceneMode: ['full', { option: true }],
   expectedPageErrors: [[], { option: true }],
-  page: async ({ page, context, sceneMode, expectedPageErrors, baseURL }, use, testInfo) => {
+  page: async ({ page, context, sceneMode, expectedPageErrors, baseURL }, use) => {
     await installExternalAssets(context);
     const verifyScene = await prepareScene(context, sceneMode);
-    keepDesktopPlannerForNarrowTests(page, testInfo.project.name, baseURL);
+    keepDesktopPlannerForTests(page, baseURL);
     const errors = collectErrors(page);
     await use(page);
     await verifyScene(page);
     // 失敗を注入するケースだけ、想定した内容と件数を厳密に検証する。
     expect(errors, 'ブラウザのエラーが想定した内容と件数だけである').toEqual(expectedPageErrors.map(pattern => expect.stringMatching(pattern)));
   },
-  guestPage: [async ({ browser, viewport, isMobile, baseURL, sceneMode }, use, testInfo) => {
+  guestPage: [async ({ browser, viewport, isMobile, baseURL, sceneMode }, use) => {
     const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile, baseURL });
     try {
       await installExternalAssets(context);
       const page = await context.newPage();
-      keepDesktopPlannerForNarrowTests(page, testInfo.project.name, baseURL);
+      keepDesktopPlannerForTests(page, baseURL);
       const verifyScene = await prepareScene(context, sceneMode);
       const errors = collectErrors(page);
       await use(page);
