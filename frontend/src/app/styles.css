@@ -228,3 +228,10 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 .drawing-view-controls .camera-pan-buttons{position:static;display:flex;gap:3px;flex-shrink:0}
 .drawing-view-controls .camera-pan-buttons button{width:36px;height:36px;min-height:0;padding:6px}
 @media(max-width:720px){.drawing-view-controls .camera-pan-buttons button{width:32px;height:32px}}
+
+.room-name-3d { display: block; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 4px 9px; border: 1px solid #c2d7cf; border-radius: 6px; background: #fffffff0; color: #245c4b; font-size: 12px; pointer-events: none; }
+.placed-furniture-room { display: block; color: #397661; overflow-wrap: anywhere; }
+
+.placed-furniture-label { min-width: 0; }
+.property-room-name { margin: 6px 0 0; font-size: 11px; color: #397661; overflow-wrap: anywhere; }
+.property-title > div { min-width: 0; }

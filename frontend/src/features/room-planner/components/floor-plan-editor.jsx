@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useDrawingRoomCandidates } from '../hooks/use-drawing-room-candidates';
 import { CameraPanButtons } from './camera-pan-buttons';
 import { PlanGrid } from './plan-grid';
 import { planGridStep } from '../utils/plan-grid';
@@ -12,6 +13,7 @@ import { DrawingAnnotations } from './drawing-annotations';
 export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
+  const roomCandidates = useDrawingRoomCandidates(draft);
   const current = useRef(draft); current.current = draft;
   const [mode, setMode] = useState('select'), [selected, setSelected] = useState(null);
   const [pending, setPending] = useState(null), [error, setError] = useState('');
@@ -80,7 +82,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
     observer.observe(node); return () => observer.disconnect();
   }, [draft.w, draft.d, view.zoom]);
   const [history, setHistory] = useState([]), [future, setFuture] = useState([]);
-  const replaceDraft = next => { current.current = next; setDraft(next); onChange?.(next); };
+  const replaceDraft = next => { roomCandidates.cancel(); current.current = next; setDraft(next); onChange?.(next); };
   const finishDrag = (cancel = false) => {
     const active = drag.current; drag.current = null;
     if (!active) return;
@@ -201,8 +203,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
   const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋の範囲を指定']];
   const activeNotice = error ? { error: true, message: error } : workspaceNotice;
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
-    if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length)) {
-      event.preventDefault();
+    if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length || roomCandidates.busy || roomCandidates.candidates.length)) {
+      event.preventDefault(); roomCandidates.cancel();
       if (drag.current) finishDrag(true);
       else { finishPan(); setPending(null); setSketch([]); setError(''); }
     }
@@ -217,7 +219,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
-      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); setMode(value); setPending(null); setSketch([]); setSelected(null); setRoomName(''); setError(''); }}>{label}</button>)}
+      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); setMode(value); setPending(null); setSketch([]); setSelected(null); setRoomName(''); setError(''); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
         finishDrag(true); const before = current.current; setFuture(values => [...values, before]);
         const previous = history[history.length - 1]; replaceDraft(previous);
@@ -239,6 +241,17 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
           finishDrag(true); setAnnotationVisibility(value => ({ ...value, [key]: event.target.checked })); setSelected(null);
         }} />{label}</label>)}
     </div>
+    <div className="drawing-annotation-tools" role="group" aria-label="壁から部屋候補を検出">
+      <button type="button" className="sharing-button" onClick={() => { finishDrag(true); finishPan(); roomCandidates.detect(); }}>壁から部屋候補を検出</button>
+      {(roomCandidates.busy || roomCandidates.candidates.length > 0) && <button type="button" className="sharing-button" onClick={roomCandidates.cancel}>部屋候補を閉じる</button>}
+      {roomCandidates.message && <p role="status">{roomCandidates.message}</p>}
+      {roomCandidates.candidates.length > 0 && <>
+        <span>壁の欠けを補った概算です。候補を選んでも記録までは図面を変更しません。</span>
+        {roomCandidates.candidates.map((candidate,index) => <button type="button" className="sharing-button" key={candidate.id} onClick={() => {
+          finishDrag(true); setMode('room'); setPending(null); setSelected(null); setError(''); setSketch(candidate.points.map(p => [...p]));
+        }}>部屋候補{index+1}を使う（{candidate.area.toFixed(2)} m²）</button>)}
+      </>}
+    </div>
     {mode === 'measure' && <div className="drawing-annotation-tools">
       <output aria-live="polite">{measured === null ? sketch.length === 2 ? '2点は0.02 m以上離してください。' : '図面上の2点を指定してください。' : `計測距離：${measured.toFixed(2)} m`}</output>
       <button type="button" className="sharing-button" disabled={measured === null} onClick={() => {
@@ -253,7 +266,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
     {mode === 'room' && <form className="drawing-annotation-tools" onSubmit={event => {
       event.preventDefault(); finishDrag(); const id = uid();
       if (change({ type: 'add-room-annotation', id, name: roomName.trim(), points: sketch })) {
-        setSketch([]); setMode('select'); setSelected({ kind: 'rooms', annotationId: id });
+        roomCandidates.cancel(); setSketch([]); setMode('select'); setSelected({ kind: 'rooms', annotationId: id });
         setAnnotationVisibility(value => ({ ...value, names: true, areas: true }));
       }
     }}>
@@ -261,7 +274,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
       <span>{sketch.length}点を指定（3〜64点）</span>
       <button type="submit" className="sharing-button" disabled={!roomName.trim() || !isRoomOutline(draft, sketch)}>部屋を記録</button>
       <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => setSketch(points => points.slice(0, -1))}>最後の点を取り消す</button>
-      <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); setSketch([]); }}>範囲指定を取り消す</button>
+      <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); roomCandidates.cancel(); setSketch([]); }}>範囲指定を取り消す</button>
       {sketch.length >= 3 && !isRoomOutline(draft, sketch) && <span role="status">辺の交差や点の間隔を確認してください。</span>}
     </form>}
     {mode === 'select' && annotation && selected.kind === 'rooms' && <form className="drawing-annotation-tools" key={annotation.id + annotation.name}
@@ -327,6 +340,10 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
         onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected({ floorId: f.id }); } }} />)}
       <DrawingAnnotations plan={draft} visible={annotationVisibility} selected={selected} fontSize={annotationFont} layer="rooms"
         interactive={mode === 'select'} onSelect={value => { if (!drag.current) setSelected(value); }} />
+      {roomCandidates.candidates.map((candidate,index) => <g key={candidate.id} pointerEvents="none">
+        <polygon points={candidate.points.map(p=>p.join(',')).join(' ')} fill="#e8b35c" fillOpacity=".12" stroke="#996424" strokeDasharray="5 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+        <text x={candidate.label[0]} y={candidate.label[1]} fontSize={annotationFont} textAnchor="middle" fill="#70430e">候補{index+1}</text>
+      </g>)}
       {draft.walls.map((w, i) => <g key={w.id}>
         <line x1={w.start[0]} y1={w.start[1]} x2={w.end[0]} y2={w.end[1]} stroke={selected?.wallId === w.id ? '#b85320' : '#317bda'} strokeWidth={draft.wallThickness * (w.thicknessRatio ?? 1)} opacity=".7" pointerEvents="none" />
         <rect role="button" aria-label={`壁${i + 1}を選択`} tabIndex={0} className={mode === 'select' ? 'floor-edit-wall' : undefined} width={wallLength(w)} height={draft.wallThickness * (w.thicknessRatio ?? 1)} y={-draft.wallThickness * (w.thicknessRatio ?? 1) / 2}

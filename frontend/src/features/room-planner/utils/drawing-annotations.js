@@ -1,3 +1,4 @@
+import { polygonContained } from './floor-plan-furniture.js';
 import { isSimplePolygon } from './floor-plan.js';
 
 export function isDrawingPoint(plan, point) {
@@ -30,4 +31,15 @@ export function roomLabelPoint(points) {
     if (intersections[i + 1] - intersections[i] > best[1] - best[0]) best = intersections.slice(i, i + 2);
   }
   return [(best[0] + best[1]) / 2, y];
+}
+
+// 所属は保存せず回転後の外形から導出する。複数範囲に収まる場合は全て表示する。
+export function furnitureRoomNames(item, plan) {
+  if (!item || !plan?.annotations?.rooms || !['x','z','w','d','rot'].every(key => Number.isFinite(item[key])) || item.w <= 0 || item.d <= 0) return [];
+  const c = Math.cos(item.rot), s = Math.sin(item.rot);
+  const points = [[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z]) => [
+    item.x + x * item.w / 2 * c + z * item.d / 2 * s + plan.w / 2,
+    item.z - x * item.w / 2 * s + z * item.d / 2 * c + plan.d / 2,
+  ]);
+  return [...new Set(plan.annotations.rooms.filter(room => polygonContained(points, room.points)).map(room => room.name))];
 }
