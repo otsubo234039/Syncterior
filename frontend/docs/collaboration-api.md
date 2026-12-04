@@ -18,7 +18,7 @@ VITE_ROOM_API_URL=/api
 
 ## 共有するデータ
 
-家具の配置と間取りを共有します。選択中の家具、カメラ位置、寸法表示のON/OFFは各参加者のローカル状態です。
+家具の配置・間取り・部屋メモを共有します。選択中の家具、カメラ位置、寸法表示のON/OFFは各参加者のローカル状態です。メモは任意の`memo`文字列（最大2000文字）で、旧snapshotでは未指定を空文字として扱います。更新後の共有APIは、すべてのsnapshotとstateイベントで`memo`を返してください。
 
 部屋のスナップショット例:
 
@@ -28,6 +28,7 @@ VITE_ROOM_API_URL=/api
   "revision": 12,
   "planVersion": 0,
   "planKey": "studio",
+  "memo": "家具の搬入経路を確認する",
   "items": [
     {
       "id": "sofa-1",
@@ -50,6 +51,7 @@ VITE_ROOM_API_URL=/api
 - `revision`: 部屋の変更順を表す0以上の整数。受理した操作ごとに増加し、クライアントは古いrevisionを無視します。
 - `planVersion`: 間取りの置き換えごとに増加する0以上の整数。旧間取りに対する未送信操作を新しい間取りへ適用しないために使います。
 - `planKey`: `studio` / `1ldk` / `family`。
+- `memo`: 部屋に紐づく共同編集メモ。最大2000文字。未指定の旧データは空文字として移行します。
 - `items`: 家具の配列。最大200点。IDは部屋内で一意にします。寸法と座標はメートル、回転はラジアンです。
 - `appliedOperationIds`: 確定済みの操作ID。楽観的に表示した変更を二重に適用しないため、未確認の操作が含まれるように応答・配信してください。現行クライアントでは確定済みIDの全件を返す仕様を想定します。件数増加時にはサーバー側とクライアント側を合わせて確認方式を見直してください。
 
@@ -64,11 +66,11 @@ VITE_ROOM_API_URL=/api
 | POST | `/rooms` | 現在の配置から共有部屋を作成 |
 | GET | `/rooms/:id` | 最新の部屋を取得 |
 | POST | `/rooms/:id/operations` | 一つの操作を適用 |
-| GET | `/rooms/:id/events` | SSEで配置と参加人数を受信 |
+| GET | `/rooms/:id/events` | SSEで配置・メモ・参加人数を受信 |
 
 ### 部屋を作成する
 
-`POST /rooms`に`{ "planKey": "studio", "items": [...] }`を送ります。成功時は201または200でスナップショットを返してください。
+`POST /rooms`に`{ "planKey": "studio", "items": [...], "memo": "" }`を送ります。成功時は201または200でスナップショットを返してください。
 
 成功後、フロントエンドはURLの`room`クエリに部屋IDを設定します。例: `https://example.com/?room=0123456789abcdefghijklmnopqrstuv`。リンクのコピーはユーザー操作で行い、失敗した場合はリンク欄を選択して手動でコピーできるようにします。
 
@@ -90,6 +92,7 @@ VITE_ROOM_API_URL=/api
 
 | type | その他のフィールド | 動作 |
 | --- | --- | --- |
+| `set-memo` | `memo` | 最大2000文字の部屋メモを置き換える |
 | `add` | `item` | 家具を追加 |
 | `update` | `id`, `patch` | 指定家具の`x`・`z`・`color`の指定項目だけ変更 |
 | `rotate` | `id` | 現在の向きから90度回転 |
@@ -99,6 +102,7 @@ VITE_ROOM_API_URL=/api
 - サーバー側で操作を直列化し、最新の状態に適用してください。部屋全体の上書き方式では別々の家具への変更が消えてしまいます。
 - 同じ家具の同じプロパティを同時に操作した場合は、サーバーが後から受理した値を採用する想定です。家具の占有ロックやカーソル表示は今回の対象外です。
 - `rotate`は差分操作です。同時回転を固定角度の上書きで取り消さないでください。
+- `set-memo`は操作ID・revisionの対象とし、受理した本文をsnapshotへ保存して全参加者へ配信してください。同時編集では後から受理した本文を採用します。2000文字を超える内容や文字列以外は400で拒否します。
 - 同じ操作IDの再送は冪等に扱い、二重に適用しないでください。回線切断で応答を受け取れない場合に再送します。
 - 遅れて届いた移動・回転・削除の対象家具が既にない場合、家具を再生成せずに操作を確定してください。
 - 成功時は200で最新のスナップショットを返し、その操作IDを`appliedOperationIds`に含めてください。全参加者へstateイベントも配信してください。
@@ -106,11 +110,11 @@ VITE_ROOM_API_URL=/api
 
 ### リアルタイム配信
 
-`GET /rooms/:id/events`は`Content-Type: text/event-stream`で接続を維持します。接続直後と再接続時は、最新のスナップショットを必ず送ってください。
+`GET /rooms/:id/events`は`Content-Type: text/event-stream`で接続を維持します。接続直後と再接続時は、配置とメモを含む最新のスナップショットを必ず送ってください。
 
 ```text
 event: state
-data: {"id":"...","revision":12,"planVersion":0,"planKey":"studio","items":[],"appliedOperationIds":[]}
+data: {"id":"...","revision":12,"planVersion":0,"planKey":"studio","memo":"","items":[],"appliedOperationIds":[]}
 
 event: presence
 data: {"participants":2}

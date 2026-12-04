@@ -9,7 +9,7 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { DrawingAnnotations } from './drawing-annotations';
 
-export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
+export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -199,6 +199,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
   const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋の範囲を指定']];
+  const activeNotice = error ? { error: true, message: error } : workspaceNotice;
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
     if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length)) {
       event.preventDefault();
@@ -268,8 +269,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       <label>選択した部屋の室名<input name="roomName" defaultValue={annotation.name} maxLength={80} required /></label>
       <button type="submit" className="sharing-button">室名を更新</button>
     </form>}
-    <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'room' ? '部屋の輪郭を順に指定し、室名を入力して記録します。面積は指定した範囲の概算です。仮の床全体を実際の部屋とは扱いません。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁の線をドラッグすると線全体が動きます。白い点で頂点を動かせます。壁や白い点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
-    {error && <p role="alert" className="floor-error">{error}</p>}
+    <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'room' ? '部屋の輪郭を順に指定し、室名を入力して記録します。面積は指定した範囲の概算です。仮の床全体を実際の部屋とは扱いません。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
+    {error && !inlineNotice && <p role="alert" className="floor-error">{error}</p>}
     </aside>
     <div className="drawing-stage">
     <div className="floor-edit-toolbar drawing-view-controls" role="group" aria-label="図面の表示倍率">
@@ -279,6 +280,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       <button type="button" onClick={() => { finishDrag(true); finishPan(); setView(initialDrawingView); }}>図面全体を表示</button>
       <CameraPanButtons onPan={startPanButtons} onStop={stopPanButtons} drawing />
     </div>
+    {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
+      className={activeNotice.error ? 'floor-edit-notice floor-error' : 'floor-edit-notice'}>{activeNotice.message}</p>}
     <svg ref={drawing} className="floor-edit-drawing" role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || drag.current || pan.current) return;

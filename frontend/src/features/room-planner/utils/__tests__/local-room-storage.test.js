@@ -58,6 +58,19 @@ test('間取り・位置・回転・色・家具IDをバージョン付きで保
   assert.equal(layout.items[0].color, '#123456');
 });
 
+test('部屋メモを個人配置と一緒に保存・復元し、上限超過時は保存を拒否する', () => {
+  const { local, data } = setup();
+  const layout = { ...room(), memo: 'コンセントの位置を確認する' };
+  assert.equal(local.save(layout).error, '');
+  assert.equal(local.load().room.memo, layout.memo);
+  const maximum = { ...layout, memo: 'x'.repeat(2000) };
+  assert.equal(local.save(maximum).error, '');
+  assert.equal(local.load().room.memo.length, 2000);
+  const before = data.get(LOCAL_ROOM_KEY);
+  assert.ok(local.save({ ...layout, memo: 'x'.repeat(2001) }).error);
+  assert.equal(data.get(LOCAL_ROOM_KEY), before);
+});
+
 test('床・壁のテクスチャ設定を個人保存へ含め、不正な設定は拒否する', () => {
   const { local, data } = setup();
   const layout = room();

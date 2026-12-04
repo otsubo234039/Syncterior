@@ -20,7 +20,8 @@ import { MAX_MODEL_BYTES } from '../utils/furniture-glb';
 import { saveFurnitureAsset } from '../utils/furniture-asset-storage';
 import { useFurnitureGeneration } from './use-furniture-generation';
 
-export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null } = {}) {
+export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null,
+  initialWorkspaceMode = 'drawing' } = {}) {
   const [local] = useState(() => {
     const storage = createLocalRoomStorage();
     const roomId = sharedRoomId(window.location.href);
@@ -37,7 +38,8 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     ?? (local.restored.room?.customPlan ? legacyDrawingId(local.restored.room.customPlan) : undefined));
   const [session] = useState(() => createRoomSession({
     api: roomApi,
-    initialRoom: local.restored.room ?? { planKey: 'studio', items: initialFurniture('studio') },
+    initialRoom: { ...(local.restored.room ?? { planKey: 'studio', items: initialFurniture('studio') }),
+      memo: local.restored.room?.memo ?? '' },
     roomId: local.roomId,
     onLocalChange: room => setLocalSave({ ...local.storage.save(room, sceneDrawingId.current, surfacesRef.current), message: '個人配置をこのブラウザに保存しました。' }),
     onRoomChange: id => window.history.replaceState(null, '', roomLink(window.location.href, id)),
@@ -49,7 +51,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   const colorHistoryGroup = useRef(null);
   const previousCollaborationStatus = useRef(collaboration.status);
   const [placementError, setPlacementError] = useState('');
-  const [workspaceMode, setWorkspaceMode] = useState(local.roomId ? 'layout' : 'drawing');
+  const [workspaceMode, setWorkspaceMode] = useState(local.roomId ? 'layout' : initialWorkspaceMode);
   const [drawingStore] = useState(() => createDrawingStorage());
   const [drawingInitial] = useState(() => drawingStore.load());
   const [savedDrawing, setSavedDrawing] = useState(drawingInitial.plan);
@@ -171,7 +173,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       sceneDrawingId.current = nextDrawingId;
       surfacesRef.current = nextSurfaces;
       setSurfaces(nextSurfaces);
-      session.dispatch({ type: 'change-plan', ...restored.room });
+      session.dispatch({ type: 'change-plan', ...restored.room, memo: restored.room.memo ?? '' });
       if (restored.room.customPlan) {
         setDrawing(previous => ({ plan: restored.room.customPlan, drawingId: nextDrawingId,
           image: null, generation: previous.generation + 1, modified: true }));
@@ -447,6 +449,8 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
+    memo: collaboration.room.memo ?? '',
+    setMemo: value => dispatchRoomOperation({ type: 'set-memo', memo: value }),
     collaboration, shareRoom: session.share, reconnect: session.reconnect, leaveRoom,
     localSave, clearLocalSave, savedLayouts,
     customPlan, importFloorPlan, placementError,

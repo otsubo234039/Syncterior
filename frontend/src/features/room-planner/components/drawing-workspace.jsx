@@ -3,7 +3,7 @@ import { FloorPlanEditor } from './floor-plan-editor';
 import { FloorPlanImporter } from './floor-plan-importer';
 import { decodeDrawingDocument, encodeDrawing, newDrawing } from '../utils/drawing-document';
 
-export function DrawingWorkspace({ planner }) {
+export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
   const { drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, replaceDrawing, saveDrawing, generateFromDrawing } = planner;
   const [error, setError] = useState('');
   const fileRequest = useRef(0), tools = useRef(null), sourceButton = useRef(null);
@@ -28,6 +28,9 @@ export function DrawingWorkspace({ planner }) {
       setTimeout(() => URL.revokeObjectURL(url), 0);
     } catch (cause) { setError(cause.message); }
   };
+  const notice = error || drawingNotice.error
+    ? { error: true, message: error || drawingNotice.error }
+    : drawingNotice.message ? { error: false, message: drawingNotice.message } : null;
   return <section className="drawing-workspace" aria-label="図面モード" onKeyDown={event => { if (event.key === 'Escape' && tools.current.open) { event.preventDefault(); closeTools(); } }}>
     <div className="workspace-top"><div>
       <h1>図面モード</h1></div>
@@ -71,10 +74,11 @@ export function DrawingWorkspace({ planner }) {
       onImageRequest={() => ++fileRequest.current}
       onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(); }} />
     </div></details>
-    <div className="drawing-notice" aria-live="polite">
-      {error || drawingNotice.error ? <p role="alert" className="floor-error">{error || drawingNotice.error}</p> : drawingNotice.message && <p role="status">{drawingNotice.message}</p>}
-    </div>
+    {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">
+      {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
+    </div>}
     {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image}
+      inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
       onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}
   </section>;
