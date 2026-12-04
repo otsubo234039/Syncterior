@@ -2,6 +2,7 @@
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { plans } from '../../src/features/room-planner/data/plans.js';
+import { isRoomMemo } from '../../src/features/room-planner/utils/room-state.js';
 
 const rooms = new Map();
 const subscribers = new Map();
@@ -58,8 +59,10 @@ createServer(async (request, response) => {
       body = JSON.parse(text);
     }
     if (!id && request.method === 'POST') {
+      const memo = body.memo ?? '';
+      if (!isRoomMemo(memo)) return json(response, 400, { error: 'メモは2000文字以内で入力してください。' });
       const snapshot = { id: randomBytes(24).toString('base64url'), revision: 0, planVersion: 0,
-        appliedOperationIds: [], planKey: body.planKey, items: body.items };
+        appliedOperationIds: [], planKey: body.planKey, items: body.items, memo };
       rooms.set(snapshot.id, snapshot);
       return json(response, 201, snapshot);
     }
@@ -90,6 +93,12 @@ createServer(async (request, response) => {
         case 'rotate': room.items = room.items.map(item => item.id === operation.id
           ? acceptPlacement(constrain({ ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }, room.planKey, item), item, room.items) : item); break;
         case 'change-plan': room.planKey = operation.planKey; room.items = operation.items; room.planVersion++; break;
+        case 'set-memo':
+          if (typeof operation.memo !== 'string' || operation.memo.length > 2000) {
+            return json(response, 400, { error: 'メモは2000文字以内で入力してください。' });
+          }
+          room.memo = operation.memo;
+          break;
         default: return json(response, 400, { error: '不正な操作です。' });
       }
       room.revision++;

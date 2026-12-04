@@ -4,6 +4,8 @@ import { verifySharedRoom } from './fixtures/shared-room-flow.js';
 
 const count = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
 async function share(page) {
+  const mobileMenu = page.locator('.mobile-menu-toggle');
+  if (await mobileMenu.count() && await mobileMenu.getAttribute('aria-expanded') !== 'true') await mobileMenu.click();
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
@@ -56,6 +58,28 @@ test('クリップボードへのアクセスが拒否された場合に手動�
 });
 
 test('2つのブラウザから同じ部屋に参加し、家具・間取り・参加人数が同期される', verifySharedRoom);
+
+test('PC版では部屋メモを表示せず、スマホ版では共有中も編集できる', async ({ page, guestPage }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openLayout(page, '/mobile?layout=mobile');
+  await page.locator('.mobile-menu-toggle').click();
+  await page.getByRole('button', { name: 'メモ', exact: true }).click();
+  const mobileMemo = page.getByRole('textbox', { name: '部屋のメモ' });
+  await mobileMemo.fill('家具の搬入経路を確認');
+  const sharedUrl = await share(page);
+  await page.getByRole('button', { name: '共有ダイアログを閉じる' }).click();
+  await page.locator('.mobile-menu-toggle').click();
+  await page.locator('.mobile-menu-toggle').click();
+  await page.getByRole('button', { name: 'メモ', exact: true }).click();
+  const desktopUrl = new URL(sharedUrl);
+  desktopUrl.pathname = '/planner';
+  await guestPage.goto(desktopUrl.toString());
+  await expect(guestPage.locator('.room-memo')).toHaveCount(0);
+  await expect(guestPage.getByRole('textbox', { name: '部屋のメモ' })).toHaveCount(0);
+  await expect(mobileMemo).toHaveValue('家具の搬入経路を確認');
+  await mobileMemo.fill('家具の搬入経路を確認してから注文');
+  await expect(mobileMemo).toHaveValue('家具の搬入経路を確認してから注文');
+});
 
 test('送信失敗時は編集を停止し、再接続後に未確定の操作を再送する', async ({ page }) => {
   await openLayout(page, '/planner');

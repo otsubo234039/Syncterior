@@ -49,7 +49,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run test:e2e:install
-      # UIと実WebGLで、3Dの読み込み・完了・中断・失敗、十字ボタン・ホイール押し込みの視点移動と停止、家具操作・保存・共有、名前付き配置の保存・2Dプレビュー・復元に加え既存4画像と追加2画像の取り込み・一辺の実測補正・枠表示、既存4画像の部分注釈での欠落と誤検出を検証する。
+      # UIと実WebGLで、3Dの読み込み・完了・中断・失敗、視点移動と停止、スマホのハンバーガーメニュー、平面図での家具追加・移動と3D閲覧専用、一人称方向ボタン、メモの個人保存・テストAPI内の共同編集同期、家具操作・保存・共有、名前付き配置の保存・2Dプレビュー・復元に加え、間取り画像の取り込み・補正・枠表示・部分評価を検証する。共同編集メモの実サーバー連携は未実装。
       - run: npm run test:e2e
       - run: npm run test:floor-plan
       - name: Upload browser report and failure traces

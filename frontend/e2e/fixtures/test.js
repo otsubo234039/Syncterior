@@ -77,23 +77,41 @@ function collectErrors(page) {
   return errors;
 }
 
+function keepDesktopPlannerForNarrowTests(page, projectName, baseURL) {
+  if (projectName !== 'mobile') return;
+  const navigate = page.goto.bind(page);
+  page.goto = (url, options) => {
+    if (typeof url === 'string') {
+      const target = new URL(url, baseURL);
+      if (target.pathname === '/planner' && !target.searchParams.has('layout')) {
+        // Keep desktop-component tests focused while the mobile project uses a narrow viewport.
+        target.searchParams.set('layout', 'desktop');
+        return navigate(`${target.pathname}${target.search}${target.hash}`, options);
+      }
+    }
+    return navigate(url, options);
+  };
+}
+
 export const test = base.extend({
   sceneMode: ['full', { option: true }],
   expectedPageErrors: [[], { option: true }],
-  page: async ({ page, context, sceneMode, expectedPageErrors }, use) => {
+  page: async ({ page, context, sceneMode, expectedPageErrors, baseURL }, use, testInfo) => {
     await installExternalAssets(context);
     const verifyScene = await prepareScene(context, sceneMode);
+    keepDesktopPlannerForNarrowTests(page, testInfo.project.name, baseURL);
     const errors = collectErrors(page);
     await use(page);
     await verifyScene(page);
     // 失敗を注入するケースだけ、想定した内容と件数を厳密に検証する。
     expect(errors, 'ブラウザのエラーが想定した内容と件数だけである').toEqual(expectedPageErrors.map(pattern => expect.stringMatching(pattern)));
   },
-  guestPage: [async ({ browser, viewport, isMobile, baseURL, sceneMode }, use) => {
+  guestPage: [async ({ browser, viewport, isMobile, baseURL, sceneMode }, use, testInfo) => {
     const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile, baseURL });
     try {
       await installExternalAssets(context);
       const page = await context.newPage();
+      keepDesktopPlannerForNarrowTests(page, testInfo.project.name, baseURL);
       const verifyScene = await prepareScene(context, sceneMode);
       const errors = collectErrors(page);
       await use(page);

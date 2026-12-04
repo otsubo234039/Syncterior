@@ -1,35 +1,145 @@
 import React, { useEffect, useRef } from 'react';
 import { PlanGrid } from './plan-grid';
+import { panPlanView, zoomPlanView } from '../utils/plan-view-zoom';
 
 // SVGのY軸をワールドのZ軸に合わせる。Three.jsのY回転は図面では逆向き。
-export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, showGrid = true, preview = false }) {
+export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, showGrid = true, preview = false, zoom = 1, zoomFocus = [0.5, 0.5], onZoomAnchorChange, onViewChange }) {
   const svg = useRef(null);
   const drag = useRef(null);
+  const pointers = useRef(new Map());
+  const gesture = useRef(null);
+  const viewState = { zoom, focusX: zoomFocus[0], focusY: zoomFocus[1] };
   const stop = () => {
     const active = drag.current;
     drag.current = null;
     if (active) onMoveEnd?.();
     if (active?.element.hasPointerCapture(active.pointerId)) active.element.releasePointerCapture(active.pointerId);
   };
+  const clearGestures = () => {
+    const element = svg.current;
+    if (element) {
+      for (const pointerId of pointers.current.keys()) {
+        if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+      }
+    }
+    pointers.current.clear();
+    gesture.current = null;
+  };
   useEffect(() => {
-    window.addEventListener('blur', stop);
-    return () => { window.removeEventListener('blur', stop); stop(); };
+    const cancel = () => { stop(); clearGestures(); };
+    window.addEventListener('blur', cancel);
+    return () => { window.removeEventListener('blur', cancel); cancel(); };
   }, []);
-  useEffect(() => { stop(); }, [planKey, plan.w, plan.d, editable]);
+  useEffect(() => { stop(); clearGestures(); }, [planKey, plan.w, plan.d, editable]);
   useEffect(() => { if (drag.current && !items.some(item => item.id === drag.current.id)) stop(); }, [items]);
   const point = event => {
     const matrix = svg.current?.getScreenCTM();
     return matrix ? new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) : null;
   };
+  const anchorAt = (x, y) => {
+    const matrix = svg.current?.getScreenCTM();
+    const box = svg.current?.viewBox.baseVal;
+    if (!matrix || !box?.width || !box.height) return null;
+    const p = new DOMPoint(x, y).matrixTransform(matrix.inverse());
+    return [(p.x - box.x) / box.width, (p.y - box.y) / box.height];
+  };
+  const handlePointerDownCapture = event => {
+    const anchor = anchorAt(event.clientX, event.clientY);
+    if (anchor) onZoomAnchorChange?.(anchor);
+    if (event.pointerType !== 'touch' || !onViewChange || !anchor) return;
+
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const element = event.currentTarget;
+    if (pointers.current.size === 1) {
+      if (!event.target.closest?.('.plan-furniture')) {
+        gesture.current = { type: 'pan', pointerId: event.pointerId, x: event.clientX, y: event.clientY, view: viewState };
+        element.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
+    if (pointers.current.size !== 2) return;
+
+    const entries = Array.from(pointers.current.entries());
+    const [first, second] = entries.map(([, position]) => position);
+    const distance = Math.hypot(second.x - first.x, second.y - first.y);
+    const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+    const pinchAnchor = anchorAt(midpoint.x, midpoint.y);
+    if (!distance || !pinchAnchor) return;
+    gesture.current = {
+      type: 'pinch',
+      pointerIds: entries.map(([pointerId]) => pointerId),
+      startDistance: distance,
+      midpoint,
+      anchor: pinchAnchor,
+      view: viewState,
+    };
+    onZoomAnchorChange?.(pinchAnchor);
+    element.setPointerCapture(event.pointerId);
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  const handlePointerMove = event => {
+    if (event.pointerType === 'touch' && pointers.current.has(event.pointerId)) {
+      pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const active = gesture.current;
+      const matrix = svg.current?.getScreenCTM();
+      const box = svg.current?.viewBox.baseVal;
+      if (active?.type === 'pan' && active.pointerId === event.pointerId && matrix && box?.width && box.height) {
+        const renderedWidth = Math.abs(matrix.a * box.width);
+        const renderedHeight = Math.abs(matrix.d * box.height);
+        const next = panPlanView(active.view,
+          (event.clientX - active.x) / (renderedWidth * active.view.zoom),
+          (event.clientY - active.y) / (renderedHeight * active.view.zoom));
+        onViewChange(next);
+        event.preventDefault();
+        return;
+      }
+      if (active?.type === 'pinch' && matrix && box?.width && box.height) {
+        const first = pointers.current.get(active.pointerIds[0]);
+        const second = pointers.current.get(active.pointerIds[1]);
+        if (!first || !second) return;
+        const distance = Math.hypot(second.x - first.x, second.y - first.y);
+        const midpoint = { x: (first.x + second.x) / 2, y: (first.y + second.y) / 2 };
+        const zoomed = zoomPlanView(active.view, active.view.zoom * distance / active.startDistance, active.anchor);
+        const renderedWidth = Math.abs(matrix.a * box.width);
+        const renderedHeight = Math.abs(matrix.d * box.height);
+        const next = panPlanView(zoomed,
+          (midpoint.x - active.midpoint.x) / (renderedWidth * zoomed.zoom),
+          (midpoint.y - active.midpoint.y) / (renderedHeight * zoomed.zoom));
+        onViewChange(next);
+        event.preventDefault();
+        return;
+      }
+    }
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId || !editable) return;
+    const p = point(event);
+    if (p) moveItem(active.id, p.x + active.dx, p.y + active.dz);
+  };
+  const finishPointer = event => {
+    if (event.pointerType === 'touch' && pointers.current.has(event.pointerId)) {
+      pointers.current.delete(event.pointerId);
+      const active = gesture.current;
+      const remaining = Array.from(pointers.current.entries());
+      if (active?.type === 'pinch' && remaining.length === 1) {
+        const [pointerId, position] = remaining[0];
+        gesture.current = { type: 'pan', pointerId, x: position.x, y: position.y, view: viewState };
+      } else {
+        gesture.current = null;
+      }
+    }
+    stop();
+  };
   const margin = Math.max(plan.w, plan.d) * .12;
-  return <svg ref={svg} className="plan-view" aria-label="部屋の平面図" viewBox={`${-plan.w / 2 - margin} ${-plan.d / 2 - margin} ${plan.w + margin * 2} ${plan.d + margin * 2}`}
-    onPointerDown={() => !preview && setSelected(null)} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}
-    onPointerMove={event => {
-      const active = drag.current;
-      if (!active || active.pointerId !== event.pointerId || !editable) return;
-      const p = point(event);
-      if (p) moveItem(active.id, p.x + active.dx, p.y + active.dz);
-    }}>
+  const viewWidth = (plan.w + margin * 2) / zoom, viewHeight = (plan.d + margin * 2) / zoom;
+  const viewX = -plan.w / 2 - margin + (zoomFocus[0] - 0.5 / zoom) * (plan.w + margin * 2);
+  const viewY = -plan.d / 2 - margin + (zoomFocus[1] - 0.5 / zoom) * (plan.d + margin * 2);
+  const viewBox = `${viewX} ${viewY} ${viewWidth} ${viewHeight}`;
+  return <svg ref={svg} className="plan-view" aria-label="部屋の平面図" viewBox={viewBox}
+    onPointerDownCapture={handlePointerDownCapture}
+    onPointerDown={() => !preview && setSelected(null)}
+    onPointerUp={finishPointer} onPointerCancel={finishPointer} onLostPointerCapture={finishPointer}
+    onPointerMove={handlePointerMove}>
     {showGrid && <PlanGrid plan={plan} x={-plan.w / 2} y={-plan.d / 2} />}
     {planKey === 'custom' ? <>
       {plan.floors.map(floor => <polygon key={floor.id} points={floor.points.map(([x, z]) => `${x - plan.w / 2},${z - plan.d / 2}`).join(' ')} fill={floor.kind === 'balcony' ? '#f1efe7' : '#fff'} fillOpacity=".2" stroke="#bbc2bc" strokeWidth=".02" />)}

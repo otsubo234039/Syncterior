@@ -7,7 +7,7 @@ import { wallLength } from '../utils/floor-plan';
 import { uid } from '../utils/furniture';
 import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/drawing-view';
 
-export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
+export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -164,6 +164,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
   const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加']];
+  const activeNotice = error ? { error: true, message: error } : workspaceNotice;
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
     if (event.key === 'Escape' && (drag.current || pan.current || pending)) {
       event.preventDefault(); finishDrag(true); finishPan(); setPending(null);
@@ -196,7 +197,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
     <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
       <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
     <p role="status">{mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>
-    {error && <p role="alert" className="floor-error">{error}</p>}
+    {error && !inlineNotice && <p role="alert" className="floor-error">{error}</p>}
     </aside>
     <div className="drawing-stage">
     <div className="floor-edit-toolbar drawing-view-controls" role="group" aria-label="図面の表示倍率">
@@ -205,6 +206,8 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview }) {
       <button type="button" aria-label="図面を拡大" disabled={view.zoom >= 4} onClick={() => zoom(view.zoom * 1.2)}>＋</button>
       <button type="button" onClick={() => { finishDrag(true); finishPan(); setView(initialDrawingView); }}>図面全体を表示</button>
     </div>
+    {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
+      className={activeNotice.error ? 'floor-edit-notice floor-error' : 'floor-edit-notice'}>{activeNotice.message}</p>}
     <svg ref={drawing} className="floor-edit-drawing" role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || drag.current || pan.current) return;
