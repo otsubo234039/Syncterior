@@ -27,7 +27,10 @@ async function screenPoint(page, point) {
 async function startDrag(page, from = [4,1], to = [4.5,2]) {
   await editDrawing(page).scrollIntoViewIfNeeded();
   const a = await screenPoint(page, from), b = await screenPoint(page, to);
+  const before = await editDrawing(page).boundingBox();
   await page.mouse.move(a.x, a.y); await page.mouse.down();
+  // 選択操作の表示で図面の位置・倍率が変わると、ドラッグの実寸座標がずれる。
+  await expect.poll(() => editDrawing(page).boundingBox()).toEqual(before);
   await page.mouse.move(b.x, b.y, { steps: 5 });
 }
 

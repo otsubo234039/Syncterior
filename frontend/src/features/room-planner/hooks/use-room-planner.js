@@ -29,7 +29,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   });
   const [localSave, setLocalSave] = useState(() => ({
     error: local.restored.error,
-    message: 'このブラウザに自動保存',
+    message: local.restored.room ? '保存した個人配置を復元しました。' : 'このブラウザに自動保存',
   }));
   const [surfaces, setSurfaces] = useState(() => local.restored.surfaces ?? defaultSurfaces);
   const surfacesRef = useRef(surfaces);

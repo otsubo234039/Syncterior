@@ -143,6 +143,13 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 .layout-workspace .canvas-status{max-width:calc(100% - 280px)}
 @media(max-width:1100px){.layout-workspace .canvas-status{top:58px;max-width:calc(100% - 24px)}}
 
+/* 実寸の注釈。文字サイズはSVGの表示倍率に合わせて12px相当を保つ。 */
+.drawing-annotation-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:12px;border:1px solid #dce3d7;border-radius:8px;background:#fff;font-size:12px}
+.drawing-annotation-tools label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.drawing-annotation-tools input{max-width:100%;min-width:0;padding:8px;border:1px solid #cddccc;border-radius:5px;font:inherit}
+.drawing-annotation-label{fill:#345e4e;stroke:#fff;paint-order:stroke;stroke-linejoin:round}
+.floor-edit-drawing .drawing-annotations [role=button]:focus-visible{outline:none;filter:drop-shadow(0 0 2px #b85320)}
+@media(max-width:720px){.drawing-annotation-tools label{width:100%}.drawing-annotation-tools input{flex:1;width:140px}}
 
 /* 図面は画面内に固定し、設定・取り込みだけを領域内でスクロールする。 */
 .app:has(.drawing-mode){height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
@@ -198,8 +205,8 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
   .drawing-tools .floor-underlay-controls{display:inline-flex;margin:4px 8px 4px 0;flex-direction:row}
   .drawing-tools .floor-underlay-controls span{display:none}
   .drawing-stage{grid-column:1;grid-row:2}
-  .drawing-selection-actions{grid-column:1;grid-row:3;padding:0 8px;border:0}
-  .drawing-selection-actions:empty{display:none}
+  .drawing-selection-actions{grid-column:1;grid-row:3;height:36px;overflow:auto;flex-wrap:nowrap;padding:0 8px;border:0}
+  .drawing-selection-actions:empty{display:flex}
   .drawing-editor .floor-edit-actions{grid-column:1;grid-row:4;justify-content:flex-start;padding:8px 6px;gap:6px}
   .drawing-editor .floor-edit-actions button{padding:8px;font-size:10px}
   .drawing-navigation-hint{display:none}
@@ -216,3 +223,8 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
   .drawing-selection-actions{grid-column:1;grid-row:2}
   .drawing-editor .floor-edit-actions{grid-column:2;grid-row:2;justify-content:flex-end}
 }
+
+/* 図面の操作点を移動ボタンで覆わないよう、倍率操作と同じ列に配置する。 */
+.drawing-view-controls .camera-pan-buttons{position:static;display:flex;gap:3px;flex-shrink:0}
+.drawing-view-controls .camera-pan-buttons button{width:36px;height:36px;min-height:0;padding:6px}
+@media(max-width:720px){.drawing-view-controls .camera-pan-buttons button{width:32px;height:32px}}
