@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Trash2, Tv, WashingMachine } from 'lucide-react';
+import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
 import { surfacePresets, wallModes } from '../data/surfaces';
 const furnitureIcons = {
@@ -24,6 +25,7 @@ const furnitureIcons = {
   outlet: Plug
 };
 export function PlannerSidebar({
+  plan,
   addItem,
   items,
   selected,
@@ -54,17 +56,20 @@ export function PlannerSidebar({
     {children}
     <section className="placed-furniture" role="region" aria-labelledby="placed-furniture-title">
       <div className="section-heading"><span className="step">03</span><div><h2 id="placed-furniture-title">配置中の家具</h2></div></div>
-      {items.length ? <ul className="placed-furniture-list">{items.map((item, index) => <li key={item.id}>
+      {items.length ? <ul className="placed-furniture-list">{items.map((item, index) => {
+        const roomNames = furnitureRoomNames(item, plan);
+        return <li key={item.id}>
         <div className={`placed-furniture-card${selected === item.id ? ' selected' : ''}`}>
           <button type="button" className="placed-furniture-select" aria-pressed={selected === item.id}
             aria-label={`${item.name}を選択 (${index + 1})`} onClick={() => setSelected(item.id)}>
-            <span className="placed-furniture-name">{item.name}</span>
+            <span className="placed-furniture-label"><span className="placed-furniture-name">{item.name}</span>
+            {roomNames.length > 0 && <small className="placed-furniture-room">{roomNames.join('・')}</small>}</span>
             <small className="placed-furniture-size">{item.w.toFixed(2)} × {item.d.toFixed(2)} × {item.h.toFixed(2)} m</small>
           </button>
           <button type="button" className="placed-furniture-delete" aria-label={`${item.name}を削除 (${index + 1})`}
             onClick={() => removeItem(item.id)}><Trash2 size={16} /></button>
         </div>
-      </li>)}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
+      </li>; })}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
     </section>
    </aside>;
 }
