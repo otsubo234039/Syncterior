@@ -38,13 +38,12 @@ test('＋−ボタンとホイールで倍率を変え、表示位置を動か�
   await expect.poll(async () => (await box(page)).width).toBeCloseTo(before.width, 5);
   for (let i = 0; i < 10; i++) await button(page, '図面を拡大').evaluate(node => node.click());
   await expect(button(page, '図面を拡大')).toBeDisabled();
-  await button(page, '表示位置を動かす').click();
   await editDrawing(page).scrollIntoViewIfNeeded();
   const bounds = await editDrawing(page).boundingBox();
   const x = bounds.x + bounds.width / 2, y = bounds.y + bounds.height / 2;
   const panBefore = await box(page);
-  await page.mouse.move(x, y); await page.mouse.down();
-  await page.mouse.move(x - 30, y - 30, { steps: 4 }); await page.mouse.up();
+  await page.mouse.move(x, y); await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(x - 30, y - 30, { steps: 4 }); await page.mouse.up({ button: 'middle' });
   await expect.poll(async () => (await box(page)).x).toBeGreaterThan(panBefore.x);
   await expect(button(page, '元に戻す')).toBeDisabled();
   await page.screenshot({ path: test.info().outputPath('drawing-zoom.png'), fullPage: true });
@@ -76,17 +75,16 @@ for (const reason of ['Esc', 'pointercancel', 'blur']) {
   test(`表示位置のドラッグを${reason}で終了すると、ポインターを動かしても追従せず再操作できる`, async ({ page }) => {
     await open(page);
     await button(page, '図面を拡大').click();
-    await button(page, '表示位置を動かす').click();
     await editDrawing(page).scrollIntoViewIfNeeded();
     const rect = await editDrawing(page).boundingBox();
     const x = rect.x + rect.width / 2, y = rect.y + rect.height / 2;
-    await page.mouse.move(x, y); await page.mouse.down();
+    await page.mouse.move(x, y); await page.mouse.down({ button: 'middle' });
     await page.mouse.move(x - 10, y - 10, { steps: 3 });
     if (reason === 'Esc') await page.keyboard.press('Escape');
     if (reason === 'pointercancel') await editDrawing(page).dispatchEvent('pointercancel');
     if (reason === 'blur') await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     const stopped = await box(page);
-    await page.mouse.move(x + 20, y + 20); await page.mouse.up();
+    await page.mouse.move(x + 20, y + 20); await page.mouse.up({ button: 'middle' });
     expect(await box(page)).toEqual(stopped);
     await editDrawing(page).focus(); await page.keyboard.press('ArrowLeft');
     expect((await box(page)).x).toBeLessThan(stopped.x);

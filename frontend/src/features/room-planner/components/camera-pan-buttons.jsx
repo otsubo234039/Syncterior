@@ -6,7 +6,7 @@ const directions = [
   ['right', '右', ArrowRight], ['back', '後ろ', ArrowDown],
 ];
 
-export function CameraPanButtons({ onPan, onStop }) {
+export function CameraPanButtons({ onPan, onStop, drawing = false }) {
   const pointer = useRef(null);
   const release = useCallback(event => {
     const active = pointer.current;
@@ -21,13 +21,13 @@ export function CameraPanButtons({ onPan, onStop }) {
       release(); window.removeEventListener('blur', release); document.removeEventListener('visibilitychange', release);
     };
   }, [release]);
-  return <div className="camera-pan-buttons" role="group" aria-label="視点の平行移動">
+  return <div className="camera-pan-buttons" role="group" aria-label={drawing ? '図面の表示移動' : '視点の平行移動'}>
     {directions.map(([direction, label, Icon]) => <button key={direction} type="button" className={`tool pan-${direction}`}
-      aria-label={`視点を${label}へ移動`} title={`視点を${label}へ移動`} onPointerDown={event => {
+      aria-label={drawing ? `図面の表示を${{ forward: '上', back: '下', left: '左', right: '右' }[direction]}へ移動` : `視点を${label}へ移動`} title={drawing ? `図面の表示を${{ forward: '上', back: '下', left: '左', right: '右' }[direction]}へ移動` : `視点を${label}へ移動`} onPointerDown={event => {
         if (event.button !== 0 || event.isPrimary === false || pointer.current) return;
         pointer.current = { id: event.pointerId, button: event.currentTarget };
         event.currentTarget.setPointerCapture(event.pointerId); onPan(direction, true);
-      }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={() => release()}
+      }} onKeyDown={event => { if (event.key === 'Escape') release(); }} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release} onBlur={() => release()}
       onClick={event => { if (event.detail === 0) onPan(direction, false); }}>
       <Icon size={18} aria-hidden="true" />
     </button>)}

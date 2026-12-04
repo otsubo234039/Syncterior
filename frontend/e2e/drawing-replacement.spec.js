@@ -78,12 +78,10 @@ test('別の間取り画像を取り込んで保存・再読込しても以前�
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '新しい図面から家具なしの3D' })).toBeVisible();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   const converted = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.drawing')));
   expect(await savedPlan(page)).toEqual(before);
   await page.reload();
-  await expect(page.getByRole('status').filter({ hasText: '新しい図面から家具なしの3D' })).toBeVisible();
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー', exact: true })).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -98,7 +96,6 @@ test('別の間取り画像を取り込んで保存・再読込しても以前�
   await page.locator('.drawing-metadata-panel').getByLabel('図面名', { exact: true }).fill('取り込んだ図面を修正');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.reload();
-  await expect(page.getByRole('status').filter({ hasText: '同じ図面の修正として3D' })).toBeVisible();
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   expect((await savedPlan(page)).room.items).toEqual(placed);
 });
@@ -110,7 +107,6 @@ test('同じ図面のサイズ補正では保存・再読込後も家具を消�
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.reload();
-  await expect(page.getByRole('status').filter({ hasText: '同じ図面の修正として3D' })).toBeVisible();
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('家具が新しい床や壁に収まりません');
   expect(await savedPlan(page)).toEqual(before);

@@ -178,7 +178,6 @@ test('拡大中も実寸距離を測って記録でき、倍率・表示位置�
     line[key].forEach((n, axis) => expect(n).toBeCloseTo(point[axis], 1));
   }
   await page.getByRole('button', { name: '図面を拡大', exact: true }).click();
-  await page.getByRole('button', { name: '表示位置を動かす', exact: true }).click();
   await editDrawing(page).focus(); await page.keyboard.press('ArrowRight');
   expect(await saved(page)).toEqual(recorded);
 });
