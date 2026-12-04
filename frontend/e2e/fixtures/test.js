@@ -86,7 +86,7 @@ function keepDesktopPlannerForNarrowTests(page, projectName, baseURL) {
       if (target.pathname === '/planner' && !target.searchParams.has('layout')) {
         // Keep desktop-component tests focused while the mobile project uses a narrow viewport.
         target.searchParams.set('layout', 'desktop');
-        return navigate(`${target.pathname}${target.search}${target.hash}`, options);
+        return navigate(target.href, options);
       }
     }
     return navigate(url, options);

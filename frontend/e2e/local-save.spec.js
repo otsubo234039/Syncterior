@@ -17,7 +17,8 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   const raw = await saved(page);
   const data = JSON.parse(raw);
   expect(data.version).toBe(1);
-  expect(Object.keys(data.room).sort()).toEqual(['items', 'planKey']);
+  expect(Object.keys(data.room).sort()).toEqual(['items', 'memo', 'planKey']);
+  expect(data.room.memo).toBe('');
   const desk = data.room.items.find(item => item.type === 'desk');
   expect(desk).toMatchObject({ x: .7, z: 1.5, color: '#123456', rot: Math.PI / 2 });
   await reloadLayout(page);
@@ -28,7 +29,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   expect(await saved(page)).toBe(raw);
   const tab = await context.newPage();
   try {
-    await openLayout(tab);
+    await openLayout(tab, '/planner?layout=desktop');
     await expect(tab.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
     await expect(count(tab)).toContainText('5');
   } finally { await tab.close(); }

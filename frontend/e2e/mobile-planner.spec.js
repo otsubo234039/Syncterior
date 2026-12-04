@@ -67,6 +67,7 @@ test('狭い画面でもスマホ版の主要UIとメニューが横にはみ出
     scrollWidth: element.scrollWidth,
   }));
   expect(tabSizes.scrollWidth).toBeGreaterThan(tabSizes.clientWidth);
+  await catalogTabs.scrollIntoViewIfNeeded();
   const tabsBounds = await catalogTabs.boundingBox();
   const dragStartX = tabsBounds.x + tabsBounds.width - 30;
   const dragY = tabsBounds.y + tabsBounds.height / 2;
@@ -78,11 +79,12 @@ test('狭い画面でもスマホ版の主要UIとメニューが横にはみ出
     await session.send('Input.dispatchTouchEvent', {
       type: 'touchMove', touchPoints: [{ x: dragStartX - 220, y: dragY }],
     });
+    await expect.poll(() => catalogTabs.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
     await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   } finally {
     await session.detach();
   }
-  expect(await catalogTabs.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
+  await expect.poll(() => catalogTabs.evaluate(element => element.scrollLeft)).toBeGreaterThan(0);
   const lastTabRight = await catalogTabs.locator('.catalog-tab').last().evaluate(element =>
     element.getBoundingClientRect().right);
   const tabsRight = await catalogTabs.evaluate(element => element.getBoundingClientRect().right);
@@ -276,6 +278,7 @@ test('スマホ版は3D閲覧専用で、メモを保存し、一人称の方向
   await expect(furniture).toBeVisible();
   const x = page.getByLabel('左右位置 (X)');
   const beforeX = await x.inputValue();
+  await furniture.scrollIntoViewIfNeeded();
   const bounds = await furniture.boundingBox();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
   await page.mouse.down();
