@@ -1,4 +1,4 @@
-import { isFloorPlan, isSimplePolygon, polygonArea } from './floor-plan.js';
+import { isFloorPlan, isSimplePolygon, polygonArea, scaleAnnotations } from './floor-plan.js';
 
 function validMeasurement(plan, points) {
   return plan && Number.isFinite(plan.w) && Number.isFinite(plan.d) && plan.w > 0 && plan.d > 0
@@ -73,6 +73,7 @@ function scaleFloorPlan(plan, factor) {
   const point = p => p.map(n => n * factor);
   if (Math.abs(factor - 1) < 1e-12) return plan;
   const next = { ...plan, w: plan.w * factor, d: plan.d * factor, wallThickness: plan.wallThickness * factor,
+    ...scaleAnnotations(plan, point),
     floors: plan.floors.map(f => ({ ...f, points: f.points.map(point) })),
     walls: plan.walls.map(w => ({ ...w, start: point(w.start), end: point(w.end), openings: w.openings.map(o => ({ ...o, offset: o.offset * factor, width: o.width * factor })) })),
   };

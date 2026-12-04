@@ -14,6 +14,8 @@ const fits = async page => {
   }
   const rect = await editDrawing(page).boundingBox();
   expect(rect.height).toBeGreaterThan(100);
+  const navigation = await page.getByRole('group', { name: '図面の表示移動', exact: true }).boundingBox();
+  expect(navigation.y + navigation.height).toBeLessThanOrEqual(rect.y);
 };
 
 test('図面と保存操作が画面内に収まり、新規作成と画像取り込みへ直接進める', async ({ page }) => {

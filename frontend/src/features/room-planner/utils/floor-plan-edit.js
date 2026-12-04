@@ -15,7 +15,38 @@ export function editFloorPlan(plan, action) {
   const floor = plan.floors.find(value => value.id === action.floorId);
   const replaceWall = value => ({ ...plan, walls: plan.walls.map(w => w === wall ? value : w) });
   const replaceFloor = value => ({ ...plan, floors: plan.floors.map(f => f === floor ? value : f) });
+  const annotations = plan.annotations ?? { rooms: [], dimensions: [] };
+  const annotationKind = ['rooms', 'dimensions'].includes(action.kind) ? action.kind : null;
+  const annotation = annotationKind && annotations[annotationKind].find(value => value.id === action.annotationId);
+  const replaceAnnotation = value => ({ ...plan, annotations: { ...annotations,
+    [annotationKind]: annotations[annotationKind].map(entry => entry === annotation ? value : entry) } });
   switch (action.type) {
+    case 'add-room-annotation':
+      next = { ...plan, annotations: { ...annotations, rooms: [...annotations.rooms,
+        { id: action.id, name: action.name, points: action.points }] } };
+      break;
+    case 'add-dimension':
+      next = { ...plan, annotations: { ...annotations, dimensions: [...annotations.dimensions,
+        { id: action.id, start: action.start, end: action.end }] } };
+      break;
+    case 'rename-room':
+      if (!annotation || annotationKind !== 'rooms') return null;
+      next = replaceAnnotation({ ...annotation, name: action.name });
+      break;
+    case 'move-annotation-point':
+      if (!annotation) return null;
+      if (annotationKind === 'rooms') {
+        if (!Number.isInteger(action.index) || action.index < 0 || action.index >= annotation.points.length) return null;
+        next = replaceAnnotation({ ...annotation, points: annotation.points.map((p, index) => index === action.index ? action.point : p) });
+      } else {
+        if (!['start', 'end'].includes(action.side)) return null;
+        next = replaceAnnotation({ ...annotation, [action.side]: action.point });
+      }
+      break;
+    case 'remove-annotation':
+      if (!annotation) return null;
+      next = { ...plan, annotations: { ...annotations, [annotationKind]: annotations[annotationKind].filter(entry => entry !== annotation) } };
+      break;
     case 'update-metadata':
       next = { ...plan, name: action.name, h: action.height };
       break;
