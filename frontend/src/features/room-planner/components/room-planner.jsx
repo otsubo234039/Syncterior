@@ -8,6 +8,7 @@ import { DrawingWorkspace } from './drawing-workspace';
 import { RoomSharing } from './room-sharing';
 import { FurnitureImporter } from './furniture-importer';
 import { FurnitureGenerator } from './furniture-generator';
+import { RoomMemo } from './room-memo';
 import { hasImportedFurniture } from '../utils/imported-furniture';
 
 export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = null }) {
@@ -68,6 +69,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
         <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
+        <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />
       </aside>}
     </section>
     </>}
