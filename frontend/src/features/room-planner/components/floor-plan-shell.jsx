@@ -1,17 +1,28 @@
-import React, { useMemo } from 'react';
-import { Shape, DoubleSide } from 'three';
+import React, { useEffect, useMemo } from 'react';
+import { Shape, ShapeGeometry, DoubleSide } from 'three';
 import { Edges } from '@react-three/drei';
 import { wallLength, wallPieces } from '../utils/floor-plan';
+import { floorPlanTextureRepeat, normalizeFloorPlanUv } from '../utils/floor-plan-texture';
 import { SurfaceMaterial } from './surface-material';
 
 function Floor({ floor, plan, surfaces }) {
-  const shape = useMemo(() => {
+  const geometry = useMemo(() => {
     const value = new Shape();
     floor.points.forEach(([x, z], i) => value[i ? 'lineTo' : 'moveTo'](x - plan.w / 2, plan.d / 2 - z));
-    value.closePath(); return value;
+    value.closePath();
+    const next = new ShapeGeometry(value);
+    const uv = next.attributes.uv;
+    const position = next.attributes.position;
+    for (let i = 0; i < position.count; i++) {
+      const [u, v] = normalizeFloorPlanUv(position.getX(i), position.getY(i), plan);
+      uv.setXY(i, u, v);
+    }
+    uv.needsUpdate = true;
+    return next;
   }, [floor, plan.w, plan.d]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -.015, 0]} receiveShadow>
-    <shapeGeometry args={[shape]} /><SurfaceMaterial kind="floor" preset={floor.kind === 'balcony' ? 'stone' : surfaces.floor} repeat={[plan.w / 1.5, plan.d / 1.5]} side={DoubleSide} />
+    <primitive object={geometry} attach="geometry" /><SurfaceMaterial kind="floor" preset={floor.kind === 'balcony' ? 'stone' : surfaces.floor} repeat={floorPlanTextureRepeat(plan)} side={DoubleSide} />
   </mesh>;
 }
 
