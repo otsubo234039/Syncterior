@@ -1,0 +1,110 @@
+import { test, expect } from './fixtures/test.js';
+import { editablePlan, editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
+
+const corners=[[.5,.5],[7.5,.5],[7.5,5.5],[.5,5.5]];
+const plan={...editablePlan,walls:[...corners.map((start,i)=>({id:`outer-${i}`,start,end:corners[(i+1)%4],openings:[]})),{id:'partition',start:[4,.5],end:[4,5.5],openings:[]}]};
+const undo=page=>page.getByRole('region',{name:'図面の編集',exact:true}).getByRole('button',{name:'元に戻す',exact:true});
+const redo=page=>page.getByRole('region',{name:'図面の編集',exact:true}).getByRole('button',{name:'やり直す',exact:true});
+const point=page=>page.getByRole('button',{name:'部屋指定点2',exact:true});
+
+test('図上のクリック・タップとキーボードで部屋を選び、選択欄と強調を同期してUndo・Redoできる',async({page},info)=>{
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),plan);
+  await page.goto('/planner');await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
+  const first=page.getByRole('button',{name:'部屋候補1を選択',exact:true}), second=page.getByRole('button',{name:'部屋候補2を選択',exact:true});
+  const select=page.getByRole('combobox',{name:'部屋候補',exact:true});
+  await expect(first).toBeVisible();
+  if(info.project.name==='mobile')await first.tap();else await first.click();
+  await expect(first).toHaveAttribute('aria-pressed','true');await expect(select).toHaveValue('candidate-0');
+  await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(4);
+  await second.focus();await second.press('Space');
+  await expect(second).toHaveAttribute('aria-pressed','true');await expect(select).toHaveValue('candidate-1');
+  await expect(second).toHaveCSS('outline-style','none');
+  await undo(page).click();await expect(first).toHaveAttribute('aria-pressed','true');await expect(select).toHaveValue('candidate-0');
+  await redo(page).click();await expect(second).toHaveAttribute('aria-pressed','true');
+  await select.selectOption('candidate-0');await expect(first).toHaveAttribute('aria-pressed','true');
+  await info.attach('図上から選択した部屋の登録',{body:await page.getByRole('region',{name:'図面モード',exact:true}).screenshot(),contentType:'image/png'});
+  await page.getByRole('button',{name:'輪郭を描き直す',exact:true}).click();
+  await expect(first).toHaveAttribute('aria-disabled','true');
+  for(const p of [[1,1],[2,1],[2,2]])await pickEditPoint(page,p);
+  await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(3);
+  await page.getByRole('button',{name:'候補から選ぶ',exact:true}).click();await first.press('Enter');
+  await expect(select).toHaveValue('candidate-0');await expect(first).toHaveAttribute('aria-disabled','false');
+  await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(4);
+});
+
+test('未登録の点の追加・キー移動・ドラッグを共通Undoで戻し、取消・履歴の分岐・登録時の一操作化を保つ',async({page})=>{
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),plan);
+  await page.goto('/planner');await page.getByRole('button',{name:'図面を保存',exact:true}).click();
+  const before=await page.evaluate(()=>localStorage.getItem('syncterior.drawing'));
+  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
+  await page.getByRole('button',{name:'輪郭を描き直す',exact:true}).click();
+  for(const p of [[1,1],[3,1],[3,3],[1,3]])await pickEditPoint(page,p);
+  await expect(page.getByRole('button',{name:'最後の点を取り消す',exact:true})).toHaveCount(0);
+  const original=await point(page).getAttribute('transform');
+  await point(page).focus();await point(page).press('Shift+ArrowRight');
+  await expect(point(page)).not.toHaveAttribute('transform',original);
+  const movedByKey=await point(page).getAttribute('transform');
+  await undo(page).click();await expect(point(page)).toHaveAttribute('transform',original);
+  await redo(page).click();await expect(point(page)).toHaveAttribute('transform',movedByKey);
+  await undo(page).click();
+  const drag=async cancel=>{
+    await point(page).scrollIntoViewIfNeeded();const box=await point(page).boundingBox();
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();
+    await page.mouse.move(box.x+box.width/2+22,box.y+box.height/2+18,{steps:5});
+    if(cancel)await page.keyboard.press('Escape');await page.mouse.up();
+  };
+  await drag(false);await expect(point(page)).not.toHaveAttribute('transform',original);
+  const movedByDrag=await point(page).getAttribute('transform');
+  await undo(page).click();await expect(point(page)).toHaveAttribute('transform',original);
+  await redo(page).click();await expect(point(page)).toHaveAttribute('transform',movedByDrag);
+  await undo(page).click();await drag(true);await expect(point(page)).toHaveAttribute('transform',original);
+  await undo(page).click();await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(3);
+  await redo(page).click();await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(4);
+  await pickEditPoint(page,[.8,2]);await expect(redo(page)).toBeDisabled();
+  await undo(page).click();await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(4);
+  expect(await page.evaluate(()=>localStorage.getItem('syncterior.drawing'))).toBe(before);
+  await page.getByLabel('室名',{exact:true}).fill('手動の部屋');await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
+  await expect(editDrawing(page).getByText('手動の部屋',{exact:true})).toBeVisible();
+  await undo(page).click();await expect(editDrawing(page).getByText('手動の部屋',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(0);
+  await redo(page).click();await expect(editDrawing(page).getByText('手動の部屋',{exact:true})).toBeVisible();
+});
+
+test('ツールを切り替えると未登録の点の履歴を閉じ、確定した壁のUndo・Redoを残す',async({page})=>{
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan:{...plan,walls:[]}})),plan);
+  await page.goto('/planner');await page.getByRole('button',{name:'壁を追加',exact:true}).click();
+  await pickEditPoint(page,[1,1]);await pickEditPoint(page,[3,1]);
+  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
+  await page.getByRole('button',{name:'輪郭を描き直す',exact:true}).click();
+  for(const p of [[2,2],[4,2],[4,4]])await pickEditPoint(page,p);
+  await page.getByRole('button',{name:'距離を測る',exact:true}).click();await undo(page).click();
+  await expect(editDrawing(page).getByRole('button',{name:/^壁\d+を選択$/})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:/^計測点\d+$/})).toHaveCount(0);
+  await redo(page).click();await expect(editDrawing(page).getByRole('button',{name:/^壁\d+を選択$/})).toHaveCount(1);
+});
+
+test('登録後も候補を開いたまま次室を登録でき、登録済みの場所を除きUndoと削除で候補を戻す',async({page})=>{
+  await page.addInitScript(plan=>{if(!localStorage.getItem('syncterior.drawing'))localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan}));},plan);
+  await page.goto('/planner');await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
+  const options=page.getByRole('combobox',{name:'部屋候補',exact:true}).locator('option');
+  const shapes=page.locator('.drawing-room-candidate');
+  await expect(shapes).toHaveCount(2);
+  await shapes.first().click();await page.getByLabel('室名',{exact:true}).fill('居間');
+  await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
+  await expect(page.getByRole('button',{name:'部屋を登録',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByLabel('室名',{exact:true})).toBeEmpty();
+  await expect(shapes).toHaveCount(1);await expect(options).toHaveCount(2);
+  await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(0);
+  await shapes.first().click();await page.getByLabel('室名',{exact:true}).fill('寝室');
+  await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
+  await expect(editDrawing(page).getByText('居間',{exact:true})).toBeVisible();
+  await expect(editDrawing(page).getByText('寝室',{exact:true})).toBeVisible();await expect(shapes).toHaveCount(0);
+  await undo(page).click();await expect(shapes).toHaveCount(1);await expect(editDrawing(page).getByText('寝室',{exact:true})).toHaveCount(0);
+  await redo(page).click();await expect(shapes).toHaveCount(0);
+  await page.getByRole('button',{name:'登録をやめる',exact:true}).click();
+  await editDrawing(page).getByRole('button',{name:'部屋1：居間を選択',exact:true}).press('Enter');
+  await page.getByRole('button',{name:'選択した部屋を削除',exact:true}).click();
+  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();await expect(shapes).toHaveCount(1);
+  await page.getByRole('button',{name:'図面を保存',exact:true}).click();await page.reload();
+  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();await expect(shapes).toHaveCount(1);
+});

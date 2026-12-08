@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { paddleOcrAssets } from './scripts/paddle-ocr-assets.mjs';
 
 function codespacesHosts(port) {
   const name = process.env.CODESPACE_NAME;
@@ -7,6 +8,7 @@ function codespacesHosts(port) {
 }
 
 export default defineConfig({
+  plugins: [paddleOcrAssets()],
   server: {
     host: '0.0.0.0',
     port: 5173,

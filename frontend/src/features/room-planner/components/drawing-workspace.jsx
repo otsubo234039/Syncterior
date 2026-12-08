@@ -72,12 +72,13 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     </details>
     <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} convertToDrawing={replace}
       onImageRequest={() => ++fileRequest.current}
+      onImageAnalyzed={planner.roomNameIndex.start}
       onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(); }} />
     </div></details>
     {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">
       {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
     </div>}
-    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image}
+    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} ocr={planner.roomNameIndex}
       inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
       onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}

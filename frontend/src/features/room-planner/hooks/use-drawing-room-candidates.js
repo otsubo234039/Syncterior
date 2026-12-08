@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useDrawingRoomCandidates(plan) {
+export function useDrawingRoomCandidates(plan, enabled = false) {
   const [state,setState] = useState({ candidates: [], message: '', busy: false });
   const active = useRef(null);
-  const source = JSON.stringify([plan.w,plan.d,plan.walls,plan.floors]);
+  const source = JSON.stringify([plan.w,plan.d,plan.walls,plan.floors,plan.annotations?.rooms]);
   const latestSource = useRef(source); latestSource.current = source;
   const stop = () => {
     const job=active.current; active.current=null;
     if(job) { clearTimeout(job.timer);job.worker.terminate(); }
   };
   const cancel = () => { stop();setState({ candidates: [], message: '', busy: false }); };
-  useEffect(() => { cancel(); return stop; }, [source]);
+  useEffect(() => { if (enabled) detect(); else cancel(); return stop; }, [source, enabled]);
   const detect = () => {
     stop();
     setState({ candidates: [], message: '部屋候補を検出しています…', busy: true, source });
