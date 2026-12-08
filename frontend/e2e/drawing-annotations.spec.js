@@ -6,11 +6,13 @@ import { openDrawingTools } from './fixtures/workspace.js';
 const editor = page => page.getByRole('region', { name: '図面の編集', exact: true });
 const saved = page => page.evaluate(() => ({ drawing: localStorage.getItem('syncterior.drawing'), room: localStorage.getItem('syncterior.personal-room') }));
 async function room(page, name = 'リビング') {
-  await page.getByRole('button', { name: '部屋の範囲を指定', exact: true }).click();
+  await page.getByRole('button', { name: '部屋を登録', exact: true }).click();
+  await page.getByRole('button', { name: '輪郭を描き直す', exact: true }).click();
   for (const p of [[1,1],[5,1],[5,4],[1,4]]) await pickEditPoint(page, p);
   await page.getByLabel('室名', { exact: true }).fill(name);
-  await page.getByRole('button', { name: '部屋を記録', exact: true }).click();
-  await expect(page.getByRole('button', { name: `部屋1：${name}を選択`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'この部屋を登録', exact: true }).click();
+  await page.getByRole('button',{name:'選択・線や頂点を動かす',exact:true}).click();
+  await page.getByRole('button', { name: `部屋1：${name}を選択`, exact: true }).press('Enter');
 }
 async function dimension(page) {
   await page.getByRole('button', { name: '距離を測る', exact: true }).click();
@@ -38,7 +40,10 @@ test('距離を測って点を調整・取消しても図面保存と家具配�
   await expect(page.getByRole('status').filter({ hasText: '計測距離：5.00 m' })).toBeVisible();
   await page.getByRole('button', { name: '計測点2', exact: true }).focus(); await page.keyboard.press('Shift+ArrowRight');
   await expect(page.getByRole('status').filter({ hasText: '計測距離：5.06 m' })).toBeVisible();
-  await expect(editor(page).getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
+  await editor(page).getByRole('button', { name: '元に戻す', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: '計測距離：5.00 m' })).toBeVisible();
+  await editor(page).getByRole('button', { name: 'やり直す', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: '計測距離：5.06 m' })).toBeVisible();
   const handle = page.getByRole('button', { name: '計測点2', exact: true });
   const position = await handle.getAttribute('transform');
   await dragHandle(page, '計測点2', [-25,-15], 'Escape');
@@ -133,15 +138,16 @@ test('部屋名と輪郭・寸法の端点を編集し、ドラッグの取消�
 
 test('自己交差した部屋や空白の室名を記録せず、画像から変換した図面にも注釈を付けられる', async ({ page }) => {
   await page.goto('/planner'); await importDrawingImage(page);
-  await page.getByRole('button', { name: '部屋の範囲を指定', exact: true }).click();
-  const save = page.getByRole('button', { name: '部屋を記録', exact: true });
+  await page.getByRole('button', { name: '部屋を登録', exact: true }).click();
+  await page.getByRole('button', { name: '輪郭を描き直す', exact: true }).click();
+  const save = page.getByRole('button', { name: 'この部屋を登録', exact: true });
   await expect(save).toBeDisabled();
   // 画像変換後も実寸8×6以内の点を使用する。
   for (const p of [[1,1],[3,3],[3,1],[1,3]]) await pickEditPoint(page, p);
   await page.getByLabel('室名', { exact: true }).fill('居間');
   await expect(save).toBeDisabled();
   await expect(page.getByRole('status').filter({ hasText: '辺の交差や点の間隔' })).toBeVisible();
-  await page.getByRole('button', { name: '範囲指定を取り消す', exact: true }).click();
+  await page.getByRole('button', { name: '輪郭を描き直す', exact: true }).click();
   for (const p of [[1,1],[3,1],[3,3],[1,3]]) await pickEditPoint(page, p);
   await page.getByLabel('室名', { exact: true }).fill('  '); await expect(save).toBeDisabled();
   await page.getByLabel('室名', { exact: true }).fill('居間'); await save.click();

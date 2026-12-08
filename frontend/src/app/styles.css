@@ -147,6 +147,16 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 .drawing-annotation-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 0;padding:12px;border:1px solid #dce3d7;border-radius:8px;background:#fff;font-size:12px}
 .drawing-annotation-tools label{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
 .drawing-annotation-tools input{max-width:100%;min-width:0;padding:8px;border:1px solid #cddccc;border-radius:5px;font:inherit}
+.drawing-room-registration{display:grid;gap:12px;margin:12px 0;font-size:12px}
+.drawing-room-registration fieldset{display:grid;gap:10px;min-width:0;margin:0;padding:12px;border:1px solid #dce3d7;border-radius:8px;background:#fff}
+.drawing-room-registration legend{padding:0 5px;font-weight:700}
+.drawing-room-registration p{margin:0;line-height:1.6}
+.drawing-room-registration label{display:grid;gap:6px;min-width:0}
+.drawing-room-registration input,.drawing-room-registration select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;min-height:40px;padding:8px;border:1px solid #cddccc;border-radius:5px;background:#fff;color:inherit;font:inherit}
+.drawing-room-candidate{cursor:pointer;outline:none}
+.drawing-room-candidate[aria-disabled=true]{cursor:default}
+.drawing-room-candidate:not([aria-disabled=true]):hover>polygon,.drawing-room-candidate:focus-visible>polygon{stroke:#b85320;stroke-width:2px;fill-opacity:.25}
+.room-name-suggestions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .drawing-annotation-label{fill:#345e4e;stroke:#fff;paint-order:stroke;stroke-linejoin:round}
 .floor-edit-drawing .drawing-annotations [role=button]:focus-visible{outline:none;filter:drop-shadow(0 0 2px #b85320)}
 @media(max-width:720px){.drawing-annotation-tools label{width:100%}.drawing-annotation-tools input{flex:1;width:140px}}

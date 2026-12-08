@@ -313,7 +313,7 @@ test('図面モードの編集操作と保存ボタンをスマホ幅で押し�
   const methods = page.locator('.floor-edit-toolbar[aria-label="図面の編集方法"] button');
   await expect(methods).toHaveCount(9);
   await expect(methods.filter({ hasText: '距離を測る' })).toBeVisible();
-  await expect(methods.filter({ hasText: '部屋の範囲を指定' })).toBeVisible();
+  await expect(methods.filter({ hasText: '部屋を登録' })).toBeVisible();
   const methodHeights = await methods.evaluateAll(buttons =>
     buttons.map(button => button.getBoundingClientRect().height));
   expect(Math.min(...methodHeights)).toBeGreaterThanOrEqual(44);

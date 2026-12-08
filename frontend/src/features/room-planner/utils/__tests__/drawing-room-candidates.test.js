@@ -55,7 +55,7 @@ test('逆向きの壁でも同じ面積を検出し、候補の最小面積と�
   for(const [size,count] of [[.5,1],[.49,0]]) {
     assert.equal(detectDrawingRooms(plan({walls:walls([[1,1],[1+size,1],[1+size,1+size],[1,1+size]])})).length,count);
   }
-  for(const [gap,count] of [[1.2,1],[1.21,0]]) {
+  for(const [gap,count] of [[2.4,1],[2.41,0]]) {
     const p=plan();p.walls.splice(0,1,{start:[0,0],end:[3,0]},{start:[3+gap,0],end:[8,0]});
     assert.equal(detectDrawingRooms(p).length,count);
   }
@@ -65,4 +65,49 @@ test('角で両方の壁端が離れていても、前方の仮交点まで推�
   const p=plan({walls:[{start:[1,.5],end:[7,.5]},{start:[7.5,1],end:[7.5,5]},{start:[7,5.5],end:[1,5.5]},{start:[.5,5],end:[.5,1]}]});
   const before=structuredClone(p);
   assert.deepEqual(detectDrawingRooms(p).map(c=>c.area),[35]);assert.deepEqual(p,before);
+});
+
+test('同一直線で向き合う壁端は広い引き戸を補い、垂直壁への大きな飛びや平行な別壁は結ばない',()=>{
+  const p=plan();p.walls.splice(0,1,{start:[0,0],end:[2,0]},{start:[4,0],end:[8,0]});
+  const before=structuredClone(p);
+  assert.deepEqual(detectDrawingRooms(p).map(c=>c.area),[48]); assert.deepEqual(p,before);
+  const corner=plan({walls:[{start:[0,0],end:[5.9,0]},...walls(outline).slice(1)]});
+  assert.deepEqual(detectDrawingRooms(corner),[]);
+  const parallel=plan({walls:[{start:[0,0],end:[2,0]},{start:[4,.3],end:[8,.3]},...walls(outline).slice(1)]});
+  assert.deepEqual(detectDrawingRooms(parallel),[]);
+});
+
+test('隣接する二室の仕切りに2mの開口があっても、隣室を含めた一室に結合しない',()=>{
+  const p=plan();
+  p.walls.push({start:[4,0],end:[4,2]},{start:[4,4],end:[4,6]});
+  const before=structuredClone(p);
+  assert.deepEqual(detectDrawingRooms(p).map(c=>c.area),[24,24]);
+  assert.deepEqual(p,before);
+});
+
+test('壁厚内の小さい壁心のずれを補い、薄い壁や離れた平行壁を同じ線にまとめない',()=>{
+  const p=plan();p.walls.splice(0,1,{start:[0,0],end:[2,0],thicknessRatio:1},{start:[4,.04],end:[8,.04],thicknessRatio:1});
+  const before=structuredClone(p), candidates=detectDrawingRooms(p);
+  assert.equal(candidates.length,1);assert.ok(Math.abs(candidates[0].area-48)<.3);assert.deepEqual(p,before);
+  p.walls[0].thicknessRatio=.1;p.walls[1].thicknessRatio=.1;
+  assert.deepEqual(detectDrawingRooms(p),[]);
+});
+
+test('登録済みの部屋と同一・包含・交差する候補を除き、辺だけを共有する隣室を残す',()=>{
+  const p=plan();p.walls.push({start:[4,0],end:[4,6]});
+  const left=[[0,0],[4,0],[4,6],[0,6]];
+  for(const points of [left,[[1,1],[2,1],[2,2],[1,2]],[[0,0],[4,0],[4,1],[0,1]]]) {
+    p.annotations={rooms:[{name:'登録済み',points}]};
+    const before=structuredClone(p), result=detectDrawingRooms(p);
+    assert.equal(result.length,1);assert.ok(result[0].points.every(([x])=>x>=4));assert.deepEqual(p,before);
+  }
+  p.annotations.rooms=[{name:'両室をまたぐ',points:[[3,1],[5,1],[5,2],[3,2]]}];
+  assert.deepEqual(detectDrawingRooms(p),[]);
+  p.annotations.rooms=[];assert.equal(detectDrawingRooms(p).length,2);
+});
+
+test('凹形の登録範囲の外接矩形だけが重なる候補を除外しない',()=>{
+  const ring=[[3,3],[4,3],[4,4],[3,4]];
+  const p=plan({walls:walls(ring),annotations:{rooms:[{name:'L字',points:[[0,0],[6,0],[6,2],[2,2],[2,6],[0,6]]}]}});
+  assert.equal(detectDrawingRooms(p).length,1);
 });

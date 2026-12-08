@@ -1,0 +1,28 @@
+import { fileURLToPath } from 'node:url';
+import { test, expect } from './fixtures/test.js';
+import { openImageImport } from './fixtures/workspace.js';
+import { editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
+
+// 画像を目視した部屋の外接範囲。元画像の全室を注釈した正解データではない。
+for (const [file, width, height, box, name] of [
+  ['monochrome.jpg',335,448,[90,95,181,179],'トイレ'],
+  ['colored.jpg',554,554,[337,29,414,120],'浴室'],
+]) test(`実画像 ${file} の指定した部屋から「${name}」を読み取り、元画像の位置へ照合する`,async({page},info)=>{
+  await page.goto('/planner');await openImageImport(page);
+  await page.getByLabel('間取り画像',{exact:true}).setInputFiles(fileURLToPath(new URL(`./fixtures/floor-plans/${file}`,import.meta.url)));
+  await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
+  await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
+  await page.getByRole('button',{name:'輪郭を描き直す',exact:true}).click();
+  const [w,d]=await editDrawing(page).locator('image').evaluate(node=>[Number(node.getAttribute('width')),Number(node.getAttribute('height'))]);
+  const [left,top,right,bottom]=box;
+  for(const [x,y]of [[left,top],[right,top],[right,bottom],[left,bottom]]) await pickEditPoint(page,[x/width*w,y/height*d]);
+  const start=Date.now();
+  const candidate=page.getByRole('button',{name:`室名候補「${name}」を入力`,exact:true});
+  await expect(candidate).toBeVisible();await expect(page.getByLabel('室名',{exact:true})).toBeEmpty();
+  await candidate.click();await expect(page.getByLabel('室名',{exact:true})).toHaveValue(name);
+  await info.attach('実図面の部屋を切り出した室名候補',{body:await page.getByRole('region',{name:'図面モード',exact:true}).screenshot(),contentType:'image/png'});
+  console.log(`室名OCR切出し部分評価 ${info.project.name}: ${JSON.stringify({file,name,box,elapsedMs:Date.now()-start})}`);
+  await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
+  await expect(editDrawing(page).getByText(name,{exact:true})).toBeVisible();
+});

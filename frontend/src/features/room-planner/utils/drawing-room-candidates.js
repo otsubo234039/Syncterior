@@ -8,31 +8,60 @@ const cross = (a,b) => a[0]*b[1]-a[1]*b[0];
 const at = (a,v,t) => [a[0]+v[0]*t,a[1]+v[1]*t];
 const distance = (a,b) => Math.hypot(...sub(a,b));
 
+// 辺の接触だけなら隣室として残す。凹形も外接矩形では判定しない。
+function interiorsOverlap(a, b) {
+  const inside = (p, ring) => {
+    let result = false;
+    for (let i=0;i<ring.length;i++) {
+      const q=ring[i], r=ring[(i+1)%ring.length], edge=sub(r,q), delta=sub(p,q);
+      if (Math.abs(cross(edge,delta))<EPS && delta[0]*edge[0]+delta[1]*edge[1]>=-EPS
+        && delta[0]*edge[0]+delta[1]*edge[1]<=edge[0]**2+edge[1]**2+EPS) return false;
+      if ((q[1]>p[1])!==(r[1]>p[1]) && p[0]<(r[0]-q[0])*(p[1]-q[1])/(r[1]-q[1])+q[0]) result=!result;
+    }
+    return result;
+  };
+  if (polygonContained(a,b) || polygonContained(b,a)) return true;
+  for (const [ring,other] of [[a,b],[b,a]]) for (let i=0;i<ring.length;i++) {
+    const p=ring[i], q=ring[(i+1)%ring.length];
+    if (inside(p,other) || inside([(p[0]+q[0])/2,(p[1]+q[1])/2],other)) return true;
+    for (let j=0;j<other.length;j++) {
+      const r=other[j], s=other[(j+1)%other.length];
+      const c1=cross(sub(q,p),sub(r,p)), c2=cross(sub(q,p),sub(s,p));
+      const c3=cross(sub(s,r),sub(p,r)), c4=cross(sub(s,r),sub(q,r));
+      if (c1*c2 < -EPS*EPS && c3*c4 < -EPS*EPS) return true;
+    }
+  }
+  return false;
+}
+
 // 壁心の線分を交点で分割し、有向辺の角度順に有界面をたどる。
-// 開口は元の壁心で閉じる。欠けは孤立端から前方1.2m以内の壁までだけ仮補完する。
+// 開口は元の壁心で閉じる。孤立端の前方1.2m、同一直線で向き合う壁端は
+// 引き戸などの広い開口も考慮し2.4mまで、候補内だけで補完する。
 export function detectDrawingRooms(plan) {
   if (!plan || !Array.isArray(plan.walls) || plan.walls.length > 2000) return [];
-  const segments = plan.walls.filter(w => [w.start,w.end].every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && distance(w.start,w.end) >= .02)
-    .map(w => [w.start.slice(),w.end.slice()]);
+  const walls = plan.walls.filter(w => [w.start,w.end].every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && distance(w.start,w.end) >= .02);
+  const segments = walls.map(w => [w.start.slice(),w.end.slice()]);
   const originals = segments.slice();
   for (const [index, segment] of originals.entries()) for (const side of [0,1]) {
     const a = segment[side], v = sub(a,segment[1-side]), length = Math.hypot(...v), direction = v.map(n => n/length);
-    let nearest = null, extension = null, best = 1.2 + EPS, connected = false;
+    let nearest = null, extension = null, best = 2.4 + EPS, connected = false;
     for (const [j,[b,c]] of originals.entries()) {
       if (j === index) continue;
       const edge = sub(c,b), delta = sub(b,a), denominator = cross(direction,edge);
       const projection = ((a[0]-b[0])*edge[0]+(a[1]-b[1])*edge[1])/(edge[0]**2+edge[1]**2);
       if (projection >= -EPS && projection <= 1+EPS && distance(a,at(b,edge,projection)) < EPS) connected = true;
-      if (Math.abs(denominator) > EPS) {
+      if (Math.abs(denominator) > Math.hypot(...edge) * .05) {
         const t = cross(delta,edge)/denominator, u = cross(delta,direction)/denominator;
         const overhang = Math.max(0,-u,u-1) * Math.hypot(...edge);
-        if (t > EPS && t < best && overhang <= 1.2 && Math.abs(denominator) > Math.hypot(...edge) * .1) {
+        if (t > EPS && t <= 1.2 + EPS && t < best && overhang <= 1.2 && Math.abs(denominator) > Math.hypot(...edge) * .1) {
           best=t; nearest=at(a,direction,t); extension=u<0 ? b : u>1 ? c : null;
         }
-      } else if (Math.abs(cross(delta,direction)) < EPS) {
-        for (const p of [b,c]) {
-          const t = sub(p,a).reduce((sum,n,k) => sum+n*direction[k],0);
-          if (t > EPS && t < best) { best=t; nearest=p; extension=null; }
+      } else {
+        const tolerance = Math.min(.15, (plan.wallThickness ?? .1) * Math.min(walls[index].thicknessRatio ?? 1, walls[j].thicknessRatio ?? 1) / 2);
+        for (const [p, back] of [[b,c],[c,b]]) {
+          const offset = sub(p,a), t = offset.reduce((sum,n,k) => sum+n*direction[k],0);
+          const facing = sub(back,p).reduce((sum,n,k) => sum+n*direction[k],0) > EPS;
+          if (facing && Math.abs(cross(offset,direction)) <= tolerance && t > EPS && t < best) { best=t; nearest=p; extension=null; }
         }
       }
     }
@@ -94,5 +123,6 @@ export function detectDrawingRooms(plan) {
   }
   // 穴を持つ輪郭は現行の注釈モデルで表現できないため、内側の部屋だけを候補にする。
   return polygons.filter(p=>!polygons.some(q=>p!==q && polygonArea(q)<polygonArea(p)-EPS && polygonContained(q,p)))
+    .filter(points=>!(plan.annotations?.rooms ?? []).some(room=>interiorsOverlap(points,room.points)))
     .sort((a,b)=>polygonArea(b)-polygonArea(a)).slice(0,100).map((points,index)=>({id:`candidate-${index}`,points,area:polygonArea(points),label:roomLabelPoint(points)}));
 }
