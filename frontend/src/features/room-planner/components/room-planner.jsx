@@ -55,7 +55,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
             <div><span>家具数</span><strong>{items.length}<small> 点</small></strong></div>
           </div>
         </div>
-        <PlannerCanvas {...planner} />
+        <PlannerCanvas {...planner} enablePlanZoom />
         <div className="workspace-bottom">
           <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
           {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">

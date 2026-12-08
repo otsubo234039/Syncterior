@@ -1,6 +1,36 @@
 import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
+test('デスクトップの平面図をホイール・ボタン・中ボタンドラッグで拡大・移動できる', async ({ page }) => {
+  await startWithEmptyRoom(page);
+  await openLayout(page, '/planner');
+  await page.getByRole('button', { name: '平面図', exact: true }).click();
+  const plan = page.getByLabel('部屋の平面図');
+  const initial = await plan.evaluate(svg => {
+    const box = svg.viewBox.baseVal;
+    return { x: box.x, y: box.y, width: box.width, height: box.height };
+  });
+  await page.getByRole('button', { name: '平面図を拡大', exact: true }).click();
+  await expect.poll(async () => plan.evaluate(svg => svg.viewBox.baseVal.width)).toBeLessThan(initial.width);
+
+  const bounds = await plan.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => plan.evaluate(svg => svg.viewBox.baseVal.width)).toBeLessThan(initial.width / 1.24);
+
+  const beforePan = await plan.evaluate(svg => {
+    const box = svg.viewBox.baseVal;
+    return { x: box.x, y: box.y };
+  });
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(bounds.x + bounds.width / 2 - 30, bounds.y + bounds.height / 2 - 20, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  await expect.poll(async () => plan.evaluate(svg => svg.viewBox.baseVal.x)).not.toBe(beforePan.x);
+
+  expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).not.toBeNull();
+});
+
 test('平面図・3D・一人称だけを表示し切り替えても家具の配置・選択・個人保存を変更しない', async ({ page }) => {
   await openLayout(page, '/planner');
   await addCatalogItem(page, 'デスク');
