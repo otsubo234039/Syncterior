@@ -6,7 +6,7 @@ import { CameraPanButtons } from './camera-pan-buttons';
 import { PlanGrid } from './plan-grid';
 import { planGridStep } from '../utils/plan-grid';
 import { editFloorPlan } from '../utils/floor-plan-edit';
-import { wallLength } from '../utils/floor-plan';
+import { ROOM_NAME_MAX_LENGTH, wallLength } from '../utils/floor-plan';
 import { uid } from '../utils/furniture';
 import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/drawing-view';
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
@@ -70,7 +70,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     return () => svg.removeEventListener('wheel', wheel);
   }, []);
   const [annotationVisibility, setAnnotationVisibility] = useState({ names: true, areas: true, dimensions: true });
-  const [sketch, setSketch] = useState([]), [roomName, setRoomName] = useState('');
+  const [sketch, setSketch] = useState([]), [roomName, setRoomName] = useState(''), [roomNameFocusRequest, setRoomNameFocusRequest] = useState(0);
   const sketchRef = useRef(sketch); sketchRef.current = sketch;
   const [roomManual, setRoomManual] = useState(false);
   const [nameRequest, setNameRequest] = useState(0);
@@ -161,7 +161,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     const before = current.current, next = editFloorPlan(source, action);
     if (!next) {
       setError(['add-room-annotation', 'add-dimension', 'rename-room', 'move-annotation-point'].includes(action.type)
-        ? '室名・範囲の交差・点の間隔を確認してください。部屋は100室、寸法線は200本まで記録できます。'
+        ? '部屋名・範囲の交差・点の間隔を確認してください。部屋は100室、寸法線は200本まで記録できます。'
         : '交差・重なり・壁や開口の寸法を確認してください。');
       return false;
     }
@@ -256,6 +256,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     finishDrag(true); setPending(null); setSelected(null); setError('');
     changeSketch(candidate.points.map(p => [...p]), { manual: false });
     setNameRequest(value => value + 1);
+    setRoomNameFocusRequest(value => value + 1);
   };
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
     if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length || roomCandidates.busy || roomCandidates.candidates.length || ocr.busy || ocr.words.length)) {
@@ -291,7 +292,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
       <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
     <div className="floor-underlay-controls" role="group" aria-label="図面の注釈表示">
-      {[['names', '室名を表示'], ['areas', '部屋の面積を表示'], ['dimensions', '寸法線を表示']].map(([key, label]) => <label key={key}>
+      {[['names', '部屋名を表示'], ['areas', '部屋の面積を表示'], ['dimensions', '寸法線を表示']].map(([key, label]) => <label key={key}>
         <input type="checkbox" checked={annotationVisibility[key]} onChange={event => {
           finishDrag(true); setAnnotationVisibility(value => ({ ...value, [key]: event.target.checked })); setSelected(null);
         }} />{label}</label>)}
@@ -307,7 +308,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       }}>寸法線として記録</button>
       <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); changeSketch([]); setError(''); }}>計測を取り消す</button>
     </div>}
-    {mode === 'room' && <DrawingRoomRegistration plan={draft} image={image} sketch={sketch} name={roomName}
+    {mode === 'room' && <DrawingRoomRegistration plan={draft} image={image} sketch={sketch} name={roomName} focusNameRequest={roomNameFocusRequest}
       onName={setRoomName} candidates={roomCandidates} ocr={ocr} manual={roomManual}
       onOcrCancel={ocr.cancel}
       onSelect={selectRoomCandidate}
@@ -323,8 +324,9 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       }} />}
     {mode === 'select' && annotation && selected.kind === 'rooms' && <form className="drawing-annotation-tools" key={annotation.id + annotation.name}
       onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('roomName')).trim(); change({ type: 'rename-room', ...selected, name }); }}>
-      <label>選択した部屋の室名<input name="roomName" defaultValue={annotation.name} maxLength={80} required /></label>
-      <button type="submit" className="sharing-button">室名を更新</button>
+      <label>選択した部屋名<input name="roomName" defaultValue={annotation.name} maxLength={ROOM_NAME_MAX_LENGTH} required /></label>
+      <small>10文字以内</small>
+      <button type="submit" className="sharing-button">部屋名を更新</button>
     </form>}
     {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
     {error && !inlineNotice && <p role="alert" className="floor-error">{error}</p>}

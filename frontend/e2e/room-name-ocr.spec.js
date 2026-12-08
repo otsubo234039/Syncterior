@@ -43,7 +43,7 @@ async function chooseSide(page, side) {
   await page.getByRole('button',{name:`部屋候補${index+1}を選択`,exact:true}).click();
 }
 
-test('部屋を選ぶと室名候補を表示し、押して入力・選び直し・キャッシュ・手入力の保護と保存を保つ',async({page},info)=>{
+test('部屋を選ぶと部屋名候補を表示し、押して入力・選び直し・キャッシュ・手入力の保護と保存を保つ',async({page},info)=>{
   await trackRoomNameOcr(page);
   await page.goto('/planner');
   await importJapanesePlan(page,0,false);
@@ -58,25 +58,25 @@ test('部屋を選ぶと室名候補を表示し、押して入力・選び直�
       if(!event.target.closest('.drawing-room-candidate'))return;
       document.removeEventListener('pointerdown',begin,true);const start=performance.now();
       const observer=new MutationObserver(()=>{
-        if(!document.querySelector('[aria-label="室名候補「洋室」を入力"]'))return;
+        if(!document.querySelector('[aria-label="部屋名候補「洋室」を入力"]'))return;
         observer.disconnect();requestAnimationFrame(()=>window.__cachedRoomNameMs=performance.now()-start);
       });observer.observe(document.body,{subtree:true,childList:true});
     };document.addEventListener('pointerdown',begin,true);
   });
-  const input=page.getByLabel('室名',{exact:true});
-  const suggestion=name=>page.getByRole('button',{name:`室名候補「${name}」を入力`,exact:true});
-  await chooseSide(page,'left');await expect(suggestion('洋室')).toBeVisible();await expect(input).toBeEmpty();await suggestion('洋室').click();await expect(input).toHaveValue('洋室');
+  const input=page.getByLabel('部屋名',{exact:true});
+  const suggestion=name=>page.getByRole('button',{name:`部屋名候補「${name}」を入力`,exact:true});
+  await chooseSide(page,'left');await expect(suggestion('洋室')).toBeVisible();await expect(input).toBeEmpty();await suggestion('洋室').click();await expect(input).toHaveValue('洋室');await expect(input).toBeFocused();await expect(input).toHaveJSProperty('selectionStart',2);
   const latency=await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(window.__cachedRoomNameMs))));
   await info.attach('準備済み候補の選択から次フレームまで',{body:JSON.stringify({project:info.project.name,milliseconds:latency}),contentType:'application/json'});
-  console.log(`室名キャッシュ選択 ${info.project.name}: ${latency.toFixed(1)}ms`);
-  await chooseSide(page,'right');await expect(suggestion('LDK')).toBeVisible();await expect(input).toHaveValue('洋室');await suggestion('LDK').click();await expect(input).toHaveValue('LDK');
+  console.log(`部屋名キャッシュ選択 ${info.project.name}: ${latency.toFixed(1)}ms`);
+  await chooseSide(page,'right');await expect(suggestion('LDK')).toBeVisible();await expect(input).toHaveValue('洋室');await suggestion('LDK').click();await expect(input).toHaveValue('LDK');await expect(input).toBeFocused();await expect(input).toHaveJSProperty('selectionStart',3);
   await chooseSide(page,'left');await expect(suggestion('洋室')).toBeVisible();await expect(input).toHaveValue('LDK');
   expect(await page.evaluate(()=>window.__roomOcr.workers.length)).toBe(1);
   expect(await ocrCalls(page,'predict')).toBe(1);
-  await expect(page.getByRole('button',{name:'画像から室名候補を読む',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'画像から部屋名候補を読む',exact:true})).toHaveCount(0);
   await input.fill('洋室A');await chooseSide(page,'right');await expect(suggestion('LDK')).toBeVisible();await expect(input).toHaveValue('洋室A');
   await chooseSide(page,'left');await expect(input).toHaveValue('洋室A');
-  await info.attach('部屋の登録と室名候補',{body:await page.getByRole('region',{name:'図面モード',exact:true}).screenshot({path:info.outputPath('room-registration.png')}),contentType:'image/png'});
+  await info.attach('部屋の登録と部屋名候補',{body:await page.getByRole('region',{name:'図面モード',exact:true}).screenshot({path:info.outputPath('room-registration.png')}),contentType:'image/png'});
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await page.getByRole('button',{name:'図面を保存',exact:true}).click();
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();await chooseSide(page,'right');
@@ -87,23 +87,23 @@ test('部屋を選ぶと室名候補を表示し、押して入力・選び直�
   expect(external).toEqual([]);
 });
 
-test('回転した室名も候補で表示し、利用者が修正・空欄にした名前を自動で戻さない',async({page})=>{
+test('回転した部屋名も候補で表示し、利用者が修正・空欄にした名前を自動で戻さない',async({page})=>{
   await page.goto('/planner'); await importJapanesePlan(page,90); await selectLeftRoom(page);
-  const input=page.getByLabel('室名',{exact:true});await expect(page.getByRole('button',{name:'室名候補「洋室」を入力',exact:true})).toBeVisible();await expect(input).toBeEmpty();
-  await input.fill('自由な室名');await chooseSide(page,'right');await expect(input).toHaveValue('自由な室名');
+  const input=page.getByLabel('部屋名',{exact:true});await expect(page.getByRole('button',{name:'部屋名候補「洋室」を入力',exact:true})).toBeVisible();await expect(input).toBeEmpty();
+  await input.fill('自由な部屋名');await chooseSide(page,'right');await expect(input).toHaveValue('自由な部屋名');
   await input.clear();await chooseSide(page,'left');await expect(input).toBeEmpty();await expect(input).toHaveAttribute('aria-busy','false');
 });
 
 test('先読み未完了でも手入力・登録を続け、後着した候補は入力やボタン位置を変えない',async({page})=>{
   await trackRoomNameOcr(page,{hold:true});await page.goto('/planner');await importJapanesePlan(page);
   await expect.poll(()=>ocrCalls(page,'init')).toBe(1);
-  await chooseSide(page,'left');await page.getByLabel('室名',{exact:true}).fill('先に登録した部屋');
+  await chooseSide(page,'left');await page.getByLabel('部屋名',{exact:true}).fill('先に登録した部屋');
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();await expect(editDrawing(page).getByText('先に登録した部屋',{exact:true})).toBeVisible();
   await replyRoomNameOcr(page,'init');await expect.poll(()=>ocrCalls(page,'predict')).toBe(1);
-  await chooseSide(page,'right');const input=page.getByLabel('室名',{exact:true});await input.fill('手入力の名前');
+  await chooseSide(page,'right');const input=page.getByLabel('部屋名',{exact:true});await input.fill('手入力の名前');
   const before=await page.getByRole('button',{name:'この部屋を登録',exact:true}).boundingBox();
   await replyRoomNameOcr(page,'predict',{words:[{name:'LDK',x:.75,y:.4}]});
-  const suggestion=page.getByRole('button',{name:'室名候補「LDK」を入力',exact:true});await expect(suggestion).toBeVisible();await expect(input).toHaveValue('手入力の名前');
+  const suggestion=page.getByRole('button',{name:'部屋名候補「LDK」を入力',exact:true});await expect(suggestion).toBeVisible();await expect(input).toHaveValue('手入力の名前');
   const after=await page.getByRole('button',{name:'この部屋を登録',exact:true}).boundingBox();expect(Math.abs(after.y-before.y)).toBeLessThan(2);
   await suggestion.click();await expect(input).toHaveValue('LDK');
 });
@@ -111,20 +111,20 @@ test('先読み未完了でも手入力・登録を続け、後着した候補�
 test('画像差替え・3D切替・中止の後に古いWorker結果を混ぜず、同じ画像の完成済み候補を再利用する',async({page})=>{
   await trackRoomNameOcr(page,{hold:true});await page.goto('/planner');await importJapanesePlan(page);
   await expect.poll(()=>ocrCalls(page,'init')).toBe(1);await chooseSide(page,'left');
-  await page.getByRole('button',{name:'室名の読み取りを中止',exact:true}).click();await replyRoomNameOcr(page,'init');
-  await expect(page.getByLabel('室名',{exact:true})).toBeEmpty();expect(await page.evaluate(()=>window.__roomOcr.workers[0].__ended)).toBe(true);
+  await page.getByRole('button',{name:'部屋名の読み取りを中止',exact:true}).click();await replyRoomNameOcr(page,'init');
+  await expect(page.getByLabel('部屋名',{exact:true})).toBeEmpty();expect(await page.evaluate(()=>window.__roomOcr.workers[0].__ended)).toBe(true);
   await chooseSide(page,'right');await expect.poll(()=>ocrCalls(page,'init')).toBe(2);
   await page.getByRole('button',{name:'3D・家具配置',exact:true}).click();await replyRoomNameOcr(page,'init',{index:1});
   expect(await page.evaluate(()=>window.__roomOcr.workers[1].__ended)).toBe(true);
   await page.getByRole('button',{name:'図面モード',exact:true}).click();
   await expect.poll(()=>ocrCalls(page,'init')).toBe(3);await replyRoomNameOcr(page,'init',{index:2});await expect.poll(()=>ocrCalls(page,'predict')).toBe(1);
   await importJapanesePlan(page);await expect.poll(()=>ocrCalls(page,'init')).toBe(4);
-  await replyRoomNameOcr(page,'predict',{words:[{name:'寝室',x:.25,y:.4}]});await expect(page.getByRole('button',{name:'室名候補「寝室」を入力',exact:true})).toHaveCount(0);
+  await replyRoomNameOcr(page,'predict',{words:[{name:'寝室',x:.25,y:.4}]});await expect(page.getByRole('button',{name:'部屋名候補「寝室」を入力',exact:true})).toHaveCount(0);
   await replyRoomNameOcr(page,'init',{index:3});await expect.poll(()=>ocrCalls(page,'predict')).toBe(2);
   await replyRoomNameOcr(page,'predict',{index:1,words:[{name:'洋室',x:.25,y:.4},{name:'LDK',x:.75,y:.4}]});
-  await chooseSide(page,'left');await expect(page.getByRole('button',{name:'室名候補「洋室」を入力',exact:true})).toBeVisible();
+  await chooseSide(page,'left');await expect(page.getByRole('button',{name:'部屋名候補「洋室」を入力',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'3D・家具配置',exact:true}).click();await page.getByRole('button',{name:'図面モード',exact:true}).click();
-  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();await chooseSide(page,'right');await expect(page.getByRole('button',{name:'室名候補「LDK」を入力',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'部屋を登録',exact:true}).click();await chooseSide(page,'right');await expect(page.getByRole('button',{name:'部屋名候補「LDK」を入力',exact:true})).toBeVisible();
   expect(await ocrCalls(page,'init')).toBe(4);
 });
 

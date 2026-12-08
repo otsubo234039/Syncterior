@@ -449,6 +449,15 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     setWorkspaceMode('layout');
     return true;
   };
+  const enterLayout = () => {
+    if (savedDrawing && savedDrawingId === drawing.drawingId && !drawingDirty) {
+      if (!preserveDrawingItems && items.length > 0
+        && !window.confirm('保存済みの別図面を反映すると、現在の家具配置はリセットされます。続けますか？')) return false;
+      return generateFromDrawing(savedDrawing);
+    }
+    setWorkspaceMode('layout');
+    return true;
+  };
 
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
@@ -465,7 +474,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     furnitureImport, readFurnitureFile, updateFurnitureDraft, importFurniture, cancelFurnitureImport,
     furnitureGeneration,
     roomNameIndex, workspaceMode, setWorkspaceMode, drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, preserveDrawingItems,
-    replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing,
+    replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing, enterLayout,
     updateDrawing: (value, generation) => {
       if (collaboration.status === 'local') setDrawing(previous => previous.generation === generation
         ? { ...previous, plan: value, modified: true } : previous);

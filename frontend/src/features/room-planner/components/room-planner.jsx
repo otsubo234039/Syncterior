@@ -21,7 +21,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
   return <div className={`room-planner ${drawingMode ? 'drawing-mode' : 'layout-workspace'}`}>
     <nav className="workspace-modes" aria-label="作業モード">
       <button className="workspace-mode-button" aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={() => planner.setWorkspaceMode('drawing')}>図面モード</button>
-      <button className="workspace-mode-button" aria-pressed={!drawingMode} onClick={() => planner.setWorkspaceMode('layout')}>3D・家具配置</button>
+      <button className="workspace-mode-button" aria-pressed={!drawingMode} onClick={planner.enterLayout}>3D・家具配置</button>
       {!drawingMode && <RoomSharing collaboration={collaboration} shareRoom={shareRoom} shareUrl={shareUrl}
         reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />}
     </nav>

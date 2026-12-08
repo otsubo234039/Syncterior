@@ -201,8 +201,8 @@ Issue #28の画像解析は図面モードへの変換として扱います。�
 
 図面の差し替え時の家具引き継ぎ判定に、フロントの図面保存・JSONとcustom個人配置の保存エンベロープで任意の`drawingId`を使います。これはブラウザ内の関連付けであり、共有API・snapshotへは送信しません。APIの変更やサーバーの図面ID管理を実装したものではありません。将来の共有対応時のID・権限・形状世代との関係は、既存BE-11 / #43とBE-04/07で設計する残作業です。
 
-### 図面の室名・面積・寸法線（#52）
+### 図面の部屋名・面積・寸法線（#52）
 
 個人用の図面モデルversion 1に任意の`annotations: {rooms,dimensions}`を追加しました。部屋は`{id,name,points}`（1〜80文字、3〜64頂点、100室まで）、寸法線は`{id,start,end}`（メートル単位、距離0.02m以上、200本まで）です。距離・面積は座標から導出し、IDは床・壁・開口と通して一意です。図面保存・JSON入出力・明示的な3D反映後の個人配置に保持します。一時的な計測・未確定の部屋範囲・表示切替・画像は含めません。
 
-共有API・テスト専用APIへは送信せず、custom形状の共有ガードを維持しています。注釈のサーバー保存・検証・同期・削除・競合とplanVersionの関係は、重複Issueを作らず既存BE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)の追加要件として追記しました。バックエンドは未実装、実サーバー結合は未確認です。[注釈仕様](../../frontend/docs/drawing-annotations.md)と`floor-plan.js`を参照してください。OCRによる室名初期設定は[#130](https://github.com/otsubo234039/Syncterior/issues/130)へ分離し、方式は未選定です。今回のフロントは室名を手入力にし、画像の外部送信は追加していません。
+共有API・テスト専用APIへは送信せず、custom形状の共有ガードを維持しています。注釈のサーバー保存・検証・同期・削除・競合とplanVersionの関係は、重複Issueを作らず既存BE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)の追加要件として追記しました。バックエンドは未実装、実サーバー結合は未確認です。[注釈仕様](../../frontend/docs/drawing-annotations.md)と`floor-plan.js`を参照してください。OCRによる部屋名初期設定は[#130](https://github.com/otsubo234039/Syncterior/issues/130)へ分離し、方式は未選定です。今回のフロントは部屋名を手入力にし、画像の外部送信は追加していません。
