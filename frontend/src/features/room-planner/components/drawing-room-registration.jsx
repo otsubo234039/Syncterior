@@ -24,15 +24,13 @@ export function DrawingRoomRegistration({ plan, image, sketch, name, onName, can
       {sketch.length >= 3 && !isRoomOutline(plan, sketch) && <p role="status">辺の交差や点の間隔を確認してください。</p>}
     </fieldset>
     <fieldset><legend>室名</legend>
-      <label>室名<input value={name} onChange={event => onName(event.target.value)} maxLength={80} required aria-busy={ocr.busy} placeholder={ocr.busy ? '読み取り中…' : ''} /></label>
-      {image?.pixels && <>
-        {ocr.busy && <button type="button" className="sharing-text-button" onClick={onOcrCancel}>室名の読み取りを中止</button>}
-        {(ocr.busy || !names.length) && ocr.message && <p role="status" aria-live="polite">{ocr.message}</p>}
-        {names.length > 0 && <div className="room-name-suggestions" role="group" aria-label="室名候補">
-          <span>候補</span>{names.map(suggestion => <button key={suggestion} type="button" className="sharing-button"
-            aria-label={`室名候補「${suggestion}」を入力`} onClick={() => onName(suggestion)}>{suggestion}</button>)}
-        </div>}
-      </>}
+      <label>室名<input value={name} onChange={event => onName(event.target.value)} maxLength={80} required aria-busy={ocr.busy && !names.length} placeholder={ocr.busy && !names.length ? '読み取り中…' : ''} /></label>
+      {image?.pixels && <div className="room-name-suggestions" role="group" aria-label="室名候補" aria-live="polite" aria-busy={ocr.busy && !names.length}>
+        {names.length > 0 ? <><span>候補</span>{names.map(suggestion => <button key={suggestion} type="button" className="sharing-button"
+          aria-label={`室名候補「${suggestion}」を入力`} onClick={() => onName(suggestion)}>{suggestion}</button>)}</>
+          : <span role="status">{ocr.busy ? '候補を準備中…' : ocr.message || (sketch.length >= 3 && ocr.phase === 'ready' ? '候補がありません。' : '')}</span>}
+        {ocr.busy && <button type="button" className="sharing-text-button" aria-label="室名の読み取りを中止" onClick={onOcrCancel}>中止</button>}
+      </div>}
     </fieldset>
     <div className="floor-toolbar">
       <button type="submit" className="sharing-button primary" disabled={!name.trim() || !isRoomOutline(plan, sketch)}>この部屋を登録</button>

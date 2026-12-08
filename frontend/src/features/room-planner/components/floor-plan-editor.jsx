@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDrawingRoomCandidates } from '../hooks/use-drawing-room-candidates';
-import { useRoomNameOcr } from '../hooks/use-room-name-ocr';
 import { DrawingRoomRegistration } from './drawing-room-registration';
 import { withoutSketchEdits, recordDrawingEdit, sameSketch } from '../utils/drawing-edit-history';
 import { CameraPanButtons } from './camera-pan-buttons';
@@ -13,14 +12,13 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { DrawingAnnotations } from './drawing-annotations';
 
-export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inlineNotice = false, workspaceNotice = null }) {
+export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
   const [mode, setMode] = useState('select'), [selected, setSelected] = useState(null);
   const roomCandidates = useDrawingRoomCandidates(draft, mode === 'room');
   const modeRef = useRef(mode); modeRef.current = mode;
-  const ocr = useRoomNameOcr(image, mode);
   const [pending, setPending] = useState(null), [error, setError] = useState('');
   const [opacity, setOpacity] = useState(.6), [showImage, setShowImage] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
@@ -80,12 +78,11 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
   const ocrScope = mode === 'room' && image?.pixels && isRoomOutline(draft, sketch)
     ? JSON.stringify(sketch.map(([x,y]) => [x / draft.w,y / draft.d])) : '';
   useEffect(() => {
-    ocr.cancel();
-    if (!ocrScope) return;
-    const read = () => { void ocr.recognize(JSON.parse(ocrScope)); };
+    if (!ocrScope) { ocr.select(null); return; }
+    const read = () => ocr.select(JSON.parse(ocrScope));
     const timer = roomManual ? setTimeout(read, 400) : null;
     if (!roomManual) read();
-    return () => { clearTimeout(timer); ocr.abort(); };
+    return () => clearTimeout(timer);
   }, [ocrScope, image, mode, nameRequest]);
   const [annotationFont, setAnnotationFont] = useState(.2);
   useEffect(() => {
@@ -262,7 +259,7 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
   };
   return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
     if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length || roomCandidates.busy || roomCandidates.candidates.length || ocr.busy || ocr.words.length)) {
-      event.preventDefault(); roomCandidates.cancel(); ocr.cancel();
+      event.preventDefault(); roomCandidates.cancel();
       if (drag.current) finishDrag(true);
       else { finishPan(); setPending(null); discardSketch(); setError(''); }
     }
@@ -312,15 +309,15 @@ export function FloorPlanEditor({ plan, image, onApply, onChange, onPreview, inl
     </div>}
     {mode === 'room' && <DrawingRoomRegistration plan={draft} image={image} sketch={sketch} name={roomName}
       onName={setRoomName} candidates={roomCandidates} ocr={ocr} manual={roomManual}
-      onOcrCancel={() => ocr.cancel('室名の読み取りを中止しました。手入力できます。')}
+      onOcrCancel={ocr.cancel}
       onSelect={selectRoomCandidate}
       onUseCandidates={() => { finishDrag(true); replaceSketch(sketchRef.current, false); }}
       onReset={() => { finishDrag(true); changeSketch([], { manual: true }); setError(''); }}
-      onCancel={() => { finishDrag(true); roomCandidates.cancel(); ocr.cancel(); discardSketch(); setMode('select'); setError(''); }}
+      onCancel={() => { finishDrag(true); roomCandidates.cancel(); discardSketch(); setMode('select'); setError(''); }}
       onSubmit={() => {
         finishDrag(); const id = uid();
         if (change({ type: 'add-room-annotation', id, name: roomName.trim(), points: sketch })) {
-          ocr.cancel(); replaceSketch([], false); setRoomName(''); setSelected(null);
+          replaceSketch([], false); setRoomName(''); setSelected(null);
           setAnnotationVisibility(value => ({ ...value, names: true, areas: true }));
         }
       }} />}

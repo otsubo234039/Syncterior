@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { recognizeRoomNamesJob } from '../room-name-ocr-job.js';
+import { recognizeRoomNamesJob } from './tesseract-job.js';
 
 const urls = { workerUrl: '/worker.js', coreUrl: '/core.js', japaneseUrl: '/jpn.gz' };
 function environment(t, reply) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ocrBorderInk } from '../room-name-image.js';
+import { ocrBorderInk } from './tesseract-image.js';
 
 test('切り出し境界の罫線だけをマスクにし、独立した文字と元の画像を保つ',()=>{
   const w=80,h=60,pixels=new Uint8ClampedArray(w*h*4).fill(255);

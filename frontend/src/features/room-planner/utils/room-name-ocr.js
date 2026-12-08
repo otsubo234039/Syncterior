@@ -1,8 +1,8 @@
-import workerUrl from 'tesseract.js/dist/worker.min.js?url';
-import coreUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
-import japaneseUrl from '@tesseract.js-data/jpn/4.0.0_best_int/jpn.traineddata.gz?url';
-import { recognizeRoomNamesJob } from './room-name-ocr-job.js';
+import { urls } from 'virtual:room-name-ocr-assets';
+import pipeline from '../data/room-name-ocr-pipeline.json';
+import { createPaddleOcrEngine } from './paddle-ocr-engine.js';
+import { createPaddleWorkerClient } from './paddle-worker-client.js';
 
-export function recognizeRoomNames(image, signal, points) {
-  return recognizeRoomNamesJob(image, signal, { workerUrl, coreUrl, japaneseUrl, points });
+export function createRoomNameOcrEngine(){
+  return createPaddleOcrEngine({urls,createSdk:options=>createPaddleWorkerClient(options,pipeline)});
 }

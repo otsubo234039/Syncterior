@@ -3,10 +3,10 @@ import { createWorker } from 'tesseract.js';
 import workerUrl from 'tesseract.js/dist/worker.min.js?url';
 import coreUrl from 'tesseract.js-core/tesseract-core-lstm.wasm.js?url';
 import japaneseUrl from '@tesseract.js-data/jpn/4.0.0_best_int/jpn.traineddata.gz?url';
-import { recognizeRoomNames } from '../../src/features/room-planner/utils/room-name-ocr.js';
+import { recognizeRoomNames } from './tesseract-baseline.js';
 import { extractRoomWords, roomOcrRegion, pointInRoom } from '../../src/features/room-planner/utils/room-name-candidates.js';
 import { recognizeFloorPlan } from '../../src/features/room-planner/utils/floor-plan-image.js';
-import { ocrBorderInk } from '../../src/features/room-planner/utils/room-name-image.js';
+import { ocrBorderInk } from './tesseract-image.js';
 
 let tess, paddle;
 window.prepareTess=async()=>{

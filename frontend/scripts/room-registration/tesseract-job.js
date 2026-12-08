@@ -1,5 +1,5 @@
-import { extractRoomWords, roomOcrRegion, pointInRoom } from './room-name-candidates.js';
-import { ocrBorderInk } from './room-name-image.js';
+import { extractRoomWords, roomOcrRegion, pointInRoom } from '../../src/features/room-planner/utils/room-name-candidates.js';
+import { ocrBorderInk } from './tesseract-image.js';
 
 // 固定版Tesseract.jsのWorkerプロトコルを使い、初期化中も直ちに終了できるよう
 // ネイティブWorkerを所有する。全素材は同じ配信元から取得し、画像を送信しない。
