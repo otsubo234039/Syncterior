@@ -1,20 +1,33 @@
 import {test}from'node:test';
 import assert from'node:assert/strict';
-import {mkdtemp,readFile,writeFile,rm,readdir}from'node:fs/promises';
+import {createHash}from'node:crypto';
+import {mkdtemp,writeFile,rm}from'node:fs/promises';
 import {tmpdir}from'node:os';
 import {join}from'node:path';
 import {paddleOcrAssets,roomNameModels}from'./paddle-ocr-assets.mjs';
-async function fixture(t){
- const path=await mkdtemp(join(tmpdir(),'syncterior-model-test-'));t.after(()=>rm(path,{recursive:true,force:true}));
- const plugin=paddleOcrAssets({cacheDirectory:path});plugin.configResolved({command:'build',base:'/'});
- let emitted=0;return{path,load:()=>plugin.load.call({emitFile(){emitted++;}},plugin.resolveId('virtual:room-name-ocr-assets')),get emitted(){return emitted;}};
+
+async function fixture(t,modelDirectory){
+ const plugin=paddleOcrAssets(modelDirectory?{modelDirectory}:undefined);plugin.configResolved({command:'build',base:'/'});
+ const emitted=[];return{emitted,load:()=>plugin.load.call({emitFile(asset){emitted.push(asset);return`asset-${emitted.length}`;}},plugin.resolveId('virtual:room-name-ocr-assets'))};
 }
-test('壊れたモデルのキャッシュと不一致の取得結果を配布せず、チェックサム失敗を報告する',async t=>{
- const f=await fixture(t),model=roomNameModels[0],file=join(f.path,model.sha256+'.tar');await writeFile(file,'broken cache');
- let calls=0;t.mock.method(globalThis,'fetch',async(url,{signal})=>{calls++;assert.equal(url,model.url);assert.equal(signal.aborted,false);return new Response('wrong model');});
- await assert.rejects(f.load(),/チェックサム/);assert.equal(calls,1);assert.equal(f.emitted,0);assert.equal(await readFile(file,'utf8'),'broken cache');
+
+test('リポジトリ内のモデルを検証して同梱し、外部取得しない',async t=>{
+ const f=await fixture(t);let calls=0;
+ t.mock.method(globalThis,'fetch',async()=>{calls++;throw Error('外部取得は想定しません');});
+ const code=await f.load();
+ assert.match(code,/export const urls=/);assert.equal(calls,0);
+ for(const model of roomNameModels){
+  const asset=f.emitted.find(({fileName})=>fileName.endsWith(`/${model.name}`));
+  assert.ok(asset);
+  const bytes=Buffer.from(asset.source);
+  assert.equal(createHash('sha256').update(bytes).digest('hex'),model.sha256);
+ }
 });
-test('モデル配布元の失敗を隠さず、次回の読み込みで再取得できる',async t=>{
- const f=await fixture(t);let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;return new Response('',{status:503});});
- await assert.rejects(f.load(),/HTTP 503/);await assert.rejects(f.load(),/HTTP 503/);assert.equal(calls,2);assert.equal(f.emitted,0);assert.deepEqual(await readdir(f.path),[]);
+
+test('チェックサムが異なるモデルを同梱せず、明示的に失敗する',async t=>{
+ const modelDirectory=await mkdtemp(join(tmpdir(),'syncterior-model-test-'));t.after(()=>rm(modelDirectory,{recursive:true,force:true}));
+ await writeFile(join(modelDirectory,roomNameModels[0].name),'broken model');
+ const f=await fixture(t,modelDirectory);
+ await assert.rejects(f.load(),/det\.tar のチェックサムが一致しません/);
+ assert.equal(f.emitted.length,0);
 });

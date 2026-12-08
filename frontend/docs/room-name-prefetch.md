@@ -26,14 +26,14 @@ PaddleOCR.js **0.4.2**、ONNX Runtime Web **1.24.3**、PP-OCRv5 mobileの検出�
 
 `data/room-name-ocr-pipeline.json`はSDK 0.4.2の`normalizeOcrPipelineConfig`で生成した設定です。SDKの通常のv5設定と、検出パラメータ・認識batch size 6が一致することを確認しました。SDKを更新する際はこの設定・Workerプロトコルと、実際のブラウザでの認識・中止を同時に検証してください。内部のクラスプロパティを実行時に参照しません。
 
-Viteの`paddle-ocr-assets.mjs`がWorker・WASMとモデルを同じ配信元へ出力します。モデルは最初のビルド、または開発中の最初のOCR読み込み時にビルド側で取得し、SHA-256を検証して`frontend/node_modules/.cache/syncterior-ocr/`へ保存します。以降は検証したキャッシュを使います。モデル本体・生成物をGitへコミットしません。開発・ビルドの通常コマンドは変更しませんが、キャッシュがない環境ではモデル配布元への接続が必要です。
+検出・認識モデルは`src/features/room-planner/data/room-name-ocr-models/`で固定版を管理します。`paddle-ocr-assets.mjs`が各ファイルのSHA-256を検証し、Worker・WASMとともに同じ配信元へ出力します。ビルドや開発中のモデル準備で外部配布元への接続は必要ありません。モデルを更新する場合は、出典・ライセンス・SHA-256を確認し、このディレクトリとプラグインの期待値を一緒に更新します。
 
-| モデル | 取得先 | SHA-256 |
+| モデル | 出典 | SHA-256 |
 | --- | --- | --- |
 | 検出 | [PP-OCRv5_mobile_det](https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_det_onnx_infer.tar) | `781056046c9ed77a15c94681605db6a0f62317c2e9cce6931c71da2478d4bc30` |
 | 認識 | [PP-OCRv5_mobile_rec](https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_rec_onnx_infer.tar) | `f7e792bc836f36e7ef895ad47c426d75b0b75b1650caa6d63fe9418441ffba8c` |
 
-出力先は内容ハッシュ付きのディレクトリです。モデル約21.5MB、Worker約11.3MBに加えWASMが必要で、初回の取得と初期化の待ちは残ります。画面から外部CDNへフォールバックしません。CIではnpm ci後にモデルのキャッシュを復元し、キャッシュがない場合も同じ検証を行います。
+モデル本体は合計約21.5MBで、リポジトリにはライセンス付きの固定版資産として含めます。デプロイ成果物には従来どおりモデル・Worker約11.3MB・WASMが含まれ、ブラウザでの初回ダウンロードと初期化の待ちは残ります。画面から外部CDNへフォールバックしません。Viteは内容ハッシュ付きディレクトリへ各アセットを出力します。
 
 PaddleOCRとモデルはApache-2.0、ONNX RuntimeはMITです。`public/licenses/paddle-ocr-Apache-2.0.txt`、`onnxruntime-MIT.txt`、既存のOpenCVライセンスを同梱します。SDK Workerの第三者ライセンスコメントも変更せず保持します。Tesseractは過去の比較の再現用の開発依存へ移し、製品には読み込みません。
 
@@ -47,7 +47,7 @@ PaddleOCRとモデルはApache-2.0、ONNX RuntimeはMITです。`public/licenses
 
 今回の方式選定の実測と、全図の先読みだけでは初回の待ちがなくならない理由は[UXの調査](room-name-ocr-ux-research.md)を参照してください。旧Tesseractの比較は`node --test frontend/scripts/room-registration/tesseract-job.test.js frontend/scripts/room-registration/tesseract-image.test.js`で実行でき、製品のユニットテストや通常CIには混ぜません。実機モバイル・低速回線・ブラウザ全体のメモリ上限は別途の確認事項です。
 
-開発サーバーの実ブラウザでも、日本語画像の壁解析後に先読みを完了し、選択した浴室の候補表示まで確認しました。モデルを含む外部配信元へのリクエストとブラウザエラーはありませんでした。モデルキャッシュのない一時ディレクトリを使う本番ビルドでも、配布元からの取得・SHA-256検証・生成に成功しました。
+開発サーバーの実ブラウザでも、日本語画像の壁解析後に先読みを完了し、選択した浴室の候補表示まで確認しました。モデルは同一配信元から読み込み、外部OCRサービスへ画像を送信しません。モデルのSHA-256検証と外部取得なしのアセット生成は`paddle-ocr-assets.test.mjs`および本番ビルドで確認します。
 
 ## 製品構成での実画像の部分評価
 
