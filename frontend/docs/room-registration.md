@@ -41,7 +41,7 @@ SVGの緑点が室内、赤点が隣室の参照です。coloredの洋室とdark
 
 ## OCRの採用方式・配布・ライセンス
 
-PaddleOCR v5 mobileの専用Workerを使い、画像ごとの先読み結果を再利用します。SDK・モデル・ORT WASMは固定版を同じ配信元へ配布し、画像を外部へ送信しません。初回ビルドのモデル取得とキャッシュ、チェックサム、ライセンス、時間切れと中止は[先読みの実装](room-name-prefetch.md)にまとめています。
+PaddleOCR v5 mobileの専用Workerを使い、画像ごとの先読み結果を再利用します。SDK・モデル・ORT WASMは固定版を同じ配信元へ配布し、画像を外部へ送信しません。モデルはリポジトリ内で管理してSHA-256を検証し、ビルド時の外部取得をなくしています。ライセンス、時間切れと中止は[先読みの実装](room-name-prefetch.md)にまとめています。
 
 Tesseractとの比較やPaddleOCR v6、前処理・配布量・UXの測定は[追加調査](room-name-ocr-ux-research.md)を参照してください。[Node上の旧Tesseract比較](room-registration-assets/ocr-node-trials.json)は当時の記録として維持し、現在の採用方式とは区別します。
 
