@@ -6,7 +6,7 @@ import { roomLink, sharedRoomId } from '../room-link.js';
 
 const roomId = 'a'.repeat(32);
 const item = { id: 'sofa1', type: 'sofa', name: 'ソファ', w: 1.6, d: .82, h: .78, color: '#9eab9a', x: 0, z: 0, rot: 0 };
-const initialRoom = () => ({ planKey: 'studio', items: [{ ...item }, { ...item, id: 'sofa2', x: -1.8 }] });
+const initialRoom = () => ({ planKey: 'studio', items: [{ ...item }, { ...item, id: 'sofa2', x: -1.8 }], memo: '' });
 const snapshot = (patch = {}) => ({ ...initialRoom(), id: roomId, revision: 0, planVersion: 0, appliedOperationIds: [], ...patch });
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function deferred() {
@@ -89,6 +89,32 @@ test('編集中の配置を共有し、初回の配信データを受け取っ�
   c.handlers().presence(2);
   assert.equal(c.session.getSnapshot().status, 'connected');
   assert.equal(c.session.getSnapshot().participants, 2);
+  c.session.stop();
+});
+
+test('部屋メモを楽観反映し、共同編集者からの更新も受け取り、連続入力をまとめて送る', async () => {
+  const c = setup({ shared: true });
+  await connected(c);
+  c.session.dispatch({ type: 'set-memo', memo: '候補' });
+  c.session.dispatch({ type: 'set-memo', memo: '候補を' });
+  c.session.dispatch({ type: 'set-memo', memo: '候補を確認' });
+  assert.equal(c.session.getSnapshot().room.memo, '候補を確認');
+  assert.equal(c.sent.length, 1);
+  assert.equal(c.session.getSnapshot().pending, 2);
+  const first = snapshot({ revision: 1, memo: '候補', appliedOperationIds: [c.sent[0].id] });
+  c.responses[0].resolve(first);
+  await tick();
+  assert.equal(c.sent.length, 2);
+  assert.equal(c.sent[1].operation.memo, '候補を確認');
+  const confirmed = snapshot({ revision: 2, memo: '候補を確認',
+    appliedOperationIds: [c.sent[0].id, c.sent[1].id] });
+  c.responses[1].resolve(confirmed);
+  c.handlers().state(confirmed);
+  await tick();
+  assert.equal(c.session.getSnapshot().room.memo, '候補を確認');
+  assert.equal(c.session.getSnapshot().pending, 0);
+  c.handlers().state(snapshot({ revision: 3, memo: 'PC側から追記' }));
+  assert.equal(c.session.getSnapshot().room.memo, 'PC側から追記');
   c.session.stop();
 });
 

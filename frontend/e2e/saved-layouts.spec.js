@@ -109,14 +109,13 @@ test('図面の形状を含む配置を復元し、図面の再反映でも家�
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await saveAs(page, '図面の配置');
-  await page.getByRole('button', { name: /^ワンルーム/ }).click();
   await page.getByRole('button', { name: '保存した配置を読み込む', exact: true }).click();
   await expect(page.getByRole('img', { name: '図面の配置の2Dプレビュー' }).locator('polygon')).toHaveCount(1);
   await page.getByRole('radio', { name: /図面の配置/ }).check();
   await page.getByRole('button', { name: '選択した配置を読み込む' }).click();
   await expect(page.getByRole('heading', { name: '保存用の部屋', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '同じ図面の修正として3Dへ反映します' })).toBeVisible();
+  await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('保存用の部屋');
   await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
   await expect(page.getByRole('button', { name: 'デスクを選択 (1)', exact: true })).toBeVisible();
 });

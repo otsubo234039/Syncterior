@@ -2,9 +2,11 @@ import React, { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { walkingStep } from '../utils/first-person';
 
-export function FirstPersonControls({ world, start, onExit }) {
+export function FirstPersonControls({ world, start, moveInput, onExit }) {
   const { camera, gl, controls, invalidate } = useThree();
   const keys = useRef(new Set()), heading = useRef({ yaw: 0, pitch: 0 });
+  const touchMove = useRef({ forward: 0, right: 0 });
+  touchMove.current = moveInput ?? { forward: 0, right: 0 };
   useEffect(() => {
     const canvas = gl.domElement, doc = canvas.ownerDocument, win = doc.defaultView;
     const previous = { tab: canvas.getAttribute('tabindex'), label: canvas.getAttribute('aria-label'), fov: camera.fov, near: camera.near };
@@ -22,7 +24,7 @@ export function FirstPersonControls({ world, start, onExit }) {
     };
     const up = event => { keys.current.delete(event.code); };
     const pointerDown = event => {
-      if (event.button !== 0 || event.isPrimary === false) return;
+      if (event.button !== 0) return;
       canvas.focus({ preventScroll: true }); release();
       drag = { id:event.pointerId, x:event.clientX, y:event.clientY };
       canvas.setPointerCapture(event.pointerId);
@@ -56,8 +58,8 @@ export function FirstPersonControls({ world, start, onExit }) {
   }, [camera,gl,controls,world,start,onExit,invalidate]);
   useFrame((_, delta) => {
     const pressed = (...codes) => codes.some(code=>keys.current.has(code)) ? 1 : 0;
-    const forward=pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown');
-    const right=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft');
+    const forward=pressed('KeyW','ArrowUp')-pressed('KeyS','ArrowDown')+touchMove.current.forward;
+    const right=pressed('KeyD','ArrowRight')-pressed('KeyA','ArrowLeft')+touchMove.current.right;
     if (!forward && !right) return;
     const next = walkingStep(world,camera.position.toArray(),heading.current.yaw,forward,right,delta);
     if (next[0] === camera.position.x && next[2] === camera.position.z) return;

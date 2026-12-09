@@ -10,7 +10,12 @@ export async function addCatalogItem(page, name) {
 }
 
 export async function enterLayout(page) {
-  await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
+  const layoutButton = page.getByRole('button', { name: '3D・家具配置', exact: true });
+  if (!await layoutButton.isVisible()) {
+    const mobileMenu = page.locator('.mobile-menu-toggle');
+    if (await mobileMenu.count()) await mobileMenu.click();
+  }
+  await layoutButton.click();
 }
 export async function openLayout(page, url = '/planner') {
   await page.goto(url); await enterLayout(page);

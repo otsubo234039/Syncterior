@@ -1,5 +1,5 @@
 import { plans } from '../data/plans.js';
-import { isRoomLayout } from './room-state.js';
+import { isRoomLayout, isRoomMemo } from './room-state.js';
 import { constrainFurnitureToRoom } from './furniture-bounds.js';
 import { CUSTOM_PLAN_KEY } from './floor-plan.js';
 import { isDrawingId } from './drawing-document.js';
@@ -12,7 +12,8 @@ const ITEM_FIELDS = ['id', 'type', 'name', 'w', 'd', 'h', 'color', 'x', 'z', 'ro
 
 function validLayout(room) {
   return isRoomLayout(room) && Object.keys(room).every(key =>
-    (room.planKey === CUSTOM_PLAN_KEY ? ['planKey', 'items', 'customPlan'] : ['planKey', 'items']).includes(key))
+    (room.planKey === CUSTOM_PLAN_KEY ? ['planKey', 'items', 'customPlan', 'memo'] : ['planKey', 'items', 'memo']).includes(key))
+    && (room.memo === undefined || isRoomMemo(room.memo))
     && room.items.every(item => {
       if (!Object.keys(item).every(key => ITEM_FIELDS.includes(key) || (item.type === 'model' && MODEL_FIELDS.includes(key)))) return false;
       // 壁家具は壁側の整合性を isRoomLayout が検証済み。家具の外形クランプは適用しない。
@@ -72,6 +73,7 @@ export function createRoomDocument(room, drawingId, surfaces) {
   if (drawingId !== undefined && !isDrawingId(drawingId)) throw new Error('Invalid drawing ID');
   const layout = { planKey: room.planKey, items: room.items.map(item =>
     Object.fromEntries([...ITEM_FIELDS, ...(item.type === 'model' ? MODEL_FIELDS : [])].map(key => [key, item[key]]))),
+    ...(room.memo !== undefined ? { memo: room.memo } : {}),
     ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: room.customPlan } : {}) };
   const document = { version: localRoomVersion(layout), room: layout,
     ...(room.planKey === CUSTOM_PLAN_KEY && drawingId !== undefined ? { drawingId } : {}),

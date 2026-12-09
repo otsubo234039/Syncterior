@@ -46,6 +46,19 @@ test('指定した家具の対象項目だけを更新し、他のプロパテ�
   assert.equal(original.items[0].x, 0);
 });
 
+test('部屋メモの更新を共有状態へ反映し、不正な長さを拒否する', () => {
+  const original = { ...room(), memo: '' };
+  const updated = applyRoomOperation(original, { type: 'set-memo', memo: '現地で寸法を確認する' });
+  assert.equal(updated.memo, '現地で寸法を確認する');
+  assert.equal(original.memo, '');
+  assert.equal(isRoomSnapshot(updated), true);
+  const maximum = applyRoomOperation(original, { type: 'set-memo', memo: 'x'.repeat(2000) });
+  assert.equal(maximum.memo.length, 2000);
+  assert.equal(isRoomSnapshot(maximum), true);
+  assert.equal(applyRoomOperation(updated, { type: 'set-memo', memo: 'x'.repeat(2001) }), updated);
+  assert.equal(isRoomSnapshot({ ...updated, memo: 'x'.repeat(2001) }), false);
+});
+
 test('家具の幅・奥行き・高さを変更し、範囲外の寸法は適用しない', () => {
   const original = room();
   const updated = applyRoomOperation(original, { type: 'update', id: 'sofa-1', patch: { w: 1.8, d: .9, h: .8 } });

@@ -7,6 +7,11 @@ import { buildWallItem, isWallBackedItem, syncWallItems, wallItemConsistent, wal
 import { findWallMountPosition, rotateWallMountPose } from './wall-mount.js';
 
 const WALL_ITEM_TYPES = ['partition', 'doorwall'];
+export const MAX_ROOM_MEMO_LENGTH = 2000;
+
+export function isRoomMemo(value) {
+  return typeof value === 'string' && value.length <= MAX_ROOM_MEMO_LENGTH;
+}
 
 export function applyRoomOperation(room, operation) {
   switch (operation.type) {
@@ -19,8 +24,11 @@ export function applyRoomOperation(room, operation) {
       if (operation.planKey === CUSTOM_PLAN_KEY && !isRoomLayout({ planKey: operation.planKey, customPlan: operation.customPlan, items })) return room;
       const { customPlan, ...previous } = room;
       return { ...previous, planKey: operation.planKey, items,
+        ...(isRoomMemo(operation.memo) ? { memo: operation.memo } : {}),
         ...(operation.planKey === CUSTOM_PLAN_KEY ? { customPlan: operation.customPlan } : {}) };
     }
+    case 'set-memo':
+      return isRoomMemo(operation.memo) ? { ...room, memo: operation.memo } : room;
     case 'add':
       if (isWallBackedItem(operation.item)) {
         if (room.planKey !== CUSTOM_PLAN_KEY) return room;
@@ -97,7 +105,8 @@ export function projectRoom(snapshot, pending) {
 }
 
 export function isRoomLayout(value) {
-  const layoutValid = Boolean(value && (Object.hasOwn(plans, value.planKey)
+  const layoutValid = Boolean(value && (value.memo === undefined || isRoomMemo(value.memo))
+    && (Object.hasOwn(plans, value.planKey)
     || (value.planKey === CUSTOM_PLAN_KEY && isFloorPlan(value.customPlan)))
     && Array.isArray(value.items) && value.items.length <= 200
     && new Set(value.items.map(item => item?.id)).size === value.items.length

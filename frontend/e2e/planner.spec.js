@@ -4,7 +4,7 @@ import { catalog } from '../src/features/room-planner/data/catalog.js';
 
 const furnitureCount = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
 
-test('初期配置・間取り切り替え・寸法表示・モバイル幅のレイアウトを確認する', async ({ page }) => {
+test('初期配置・寸法表示・モバイル幅のレイアウトを確認する', async ({ page }) => {
   await openLayout(page, '/planner');
   await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
   await expect(page.getByRole('banner').getByText('シンクテリア', { exact: true })).toBeVisible();
@@ -13,9 +13,7 @@ test('初期配置・間取り切り替え・寸法表示・モバイル幅の�
   await expect(page.locator('.catalog-name small')).toHaveCount(0);
   await expect(furnitureCount(page)).toContainText('4');
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
-  await page.getByRole('button', { name: /^1LDK/ }).click();
-  await expect(page.getByRole('heading', { name: '1LDK' })).toBeVisible();
-  await expect(page.locator('.width-tag')).toHaveText('7.2 m');
+  await expect(page.locator('.width-tag')).toHaveText('5.4 m');
   const dimensions = page.getByRole('button', { name: '寸法表示', exact: true });
   await dimensions.click();
   await expect(dimensions).toHaveAttribute('aria-pressed', 'false');
@@ -164,12 +162,6 @@ test('家具の追加・色変更を取り消してやり直し、分岐した�
   await expect(furnitureCount(page)).toContainText('5');
   await undo.click();
   await expect(furnitureCount(page)).toContainText('4');
-
-  await page.getByRole('button', { name: /^1LDK/ }).click();
-  await expect(page.getByRole('heading', { name: '1LDK' })).toBeVisible();
-  await expect(redo).toBeDisabled();
-  await undo.click();
-  await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
 });
 
 test('色変更可能な各カタログ家具で連続した色変更を一操作として元に戻してやり直す', async ({ page }) => {

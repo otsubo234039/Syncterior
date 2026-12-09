@@ -3,7 +3,7 @@ import { wallLength } from '../utils/floor-plan';
 import { calibrateFloorPlan, calibrateFloorPlanByTatami, calibrateFloorPlanByPolygon, calibrationInputError, measurementArea, measurementLength, measurementPolygonArea } from '../utils/floor-plan-calibration';
 import { readFloorPlanImage, recognizeFloorPlan } from '../utils/floor-plan-image';
 
-export function FloorPlanImporter({ customPlan, sourceImage, generation, onImageRequest, onNewImage, convertToDrawing, disabled }) {
+export function FloorPlanImporter({ customPlan, sourceImage, generation, onImageRequest, onNewImage, onImageAnalyzed, convertToDrawing, disabled }) {
   const [draft, setDraft] = useState(customPlan);
   const [image, setImage] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -60,7 +60,9 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
       }
       const result = await recognizeFloorPlan(nextImage, controller.signal);
       if (controller.signal.aborted) return;
-      setImage({ ...nextImage, roomCandidates: result.roomCandidates }); setDraft(result.plan); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null); setClosed(false);
+      const analyzedImage = { ...nextImage, roomCandidates: result.roomCandidates };
+      onImageAnalyzed?.(analyzedImage);
+      setImage(analyzedImage); setDraft(result.plan); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null); setClosed(false);
       setMessage('解析できました。サイズを合わせてください。');
     } catch (cause) {
       if (!controller.signal.aborted) { setError(cause.message || '画像を読み込めませんでした。'); setMessage(''); }

@@ -1,0 +1,993 @@
+.mobile-room-planner {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-width: 0;
+  width: min(100%, 980px);
+  margin: 0 auto;
+}
+.mobile-room-planner > .workspace {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.app-mobile-planner > header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+.app-mobile-planner .header-right {
+  gap: 8px;
+}
+.app-mobile-planner .header-slot {
+  display: flex;
+  align-items: center;
+}
+.mobile-planner-toolbar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mobile-planner-current {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.mobile-planner-current strong {
+  color: #294d3f;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.mobile-planner-current span {
+  padding: 3px 9px;
+  border: 1px solid #dce8dc;
+  border-radius: 999px;
+  background: #f0f5ef;
+  color: #536c59;
+  font-size: 10px;
+  line-height: 1.3;
+}
+.mobile-menu-root {
+  position: relative;
+}
+.mobile-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid #c9d9cc;
+  border-radius: 9px;
+  background: #f7faf6;
+  color: #294d3f;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mobile-menu-toggle:hover {
+  border-color: #8eae98;
+  background: #edf4ed;
+}
+.mobile-menu-toggle:focus-visible,
+.mobile-menu-modes button:focus-visible {
+  outline: 3px solid #5b8f78;
+  outline-offset: 3px;
+}
+.mobile-menu-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 50;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 100px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #d8e2d7;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 16px 40px #26362c30;
+}
+.mobile-menu-heading {
+  display: block;
+  margin: 0 0 10px;
+  color: #65756a;
+  font-size: 12px;
+  font-weight: 700;
+}
+.mobile-menu-modes {
+  display: grid;
+  gap: 8px;
+}
+.mobile-menu-modes .workspace-mode-button {
+  min-height: 48px;
+  padding: 11px 13px;
+  border: 1px solid #dce5db;
+  border-radius: 10px;
+  background: #fff;
+  color: #385c49;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.mobile-menu-modes .workspace-mode-button[aria-pressed="true"] {
+  border-color: #7fa18a;
+  background: #edf5ed;
+  box-shadow: inset 3px 0 #5b8f78;
+}
+.mobile-menu-modes .workspace-mode-button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.mobile-menu-memo-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid #dce5db;
+  border-radius: 10px;
+  background: #f7faf6;
+  color: #385c49;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.mobile-menu-memo-button:hover {
+  border-color: #9cb6a5;
+  background: #edf4ed;
+}
+.mobile-menu-memo-button:focus-visible,
+.mobile-room-memo-close:focus-visible {
+  outline: 3px solid #5b8f78;
+  outline-offset: 3px;
+}
+.mobile-menu-sharing {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #e7ece5;
+}
+.mobile-menu-sharing .sharing-bar {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.mobile-menu-sharing .sharing-actions {
+  width: 100%;
+  margin: 0;
+}
+.mobile-menu-sharing .sharing-button {
+  width: 100%;
+  min-height: 48px;
+  justify-content: flex-start;
+  padding: 11px 13px;
+  border-color: #dce5db;
+  border-radius: 10px;
+  background: #f6f8f4;
+  color: #385c49;
+  font-size: 13px;
+  font-weight: 600;
+}
+.mobile-menu-sharing .sharing-button.primary {
+  border-color: #dce5db;
+  background: #f6f8f4;
+  color: #385c49;
+}
+.mobile-menu-sharing .sharing-button:hover {
+  border-color: #a9c2ad;
+  background: #edf4ed;
+}
+.mobile-menu-panel .sharing-notice {
+  margin: 9px 0 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: #fff8e9;
+}
+.mobile-room-memo-popover {
+  position: fixed;
+  z-index: 35;
+  right: max(20px, calc((100vw - 980px) / 2));
+  bottom: 24px;
+  width: min(420px, calc(100vw - 40px));
+  max-height: min(65dvh, 480px);
+  overflow: auto;
+  padding: 14px;
+  border: 1px solid #d7e2d7;
+  border-radius: 16px;
+  background: #fbfcf8;
+  box-shadow: 0 16px 44px #26362c35;
+}
+.mobile-room-memo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.mobile-room-memo-header h2 {
+  margin: 0;
+  color: #294d3f;
+  font-size: 15px;
+}
+.mobile-room-memo-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #dce5db;
+  border-radius: 10px;
+  background: #fff;
+  color: #536c59;
+  cursor: pointer;
+}
+.mobile-room-memo-close:hover {
+  border-color: #9cb6a5;
+  background: #edf4ed;
+}
+.mobile-room-planner .mobile-room-memo-popover .room-memo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.mobile-room-memo-popover .room-memo-heading {
+  display: none;
+}
+.mobile-room-planner .mobile-room-memo-popover .room-memo-status {
+  margin-bottom: 8px;
+}
+.mobile-room-memo-popover .room-memo textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.mobile-room-planner > .workspace {
+  padding: 22px 24px 30px;
+}
+.mobile-room-title {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.mobile-room-title h1 {
+  margin: 0;
+}
+.mobile-room-area {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  color: #758077;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.mobile-room-area > span {
+  color: #929a92;
+  font-size: 10px;
+}
+.mobile-room-area small {
+  color: inherit;
+  font-size: 10px;
+}
+.mobile-room-planner .history-controls {
+  display: none;
+}
+.mobile-room-planner .sidebar.catalog-only {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid #e1e5dc;
+  border-radius: 9px;
+  background: #fbfcf8;
+}
+.mobile-room-planner .catalog-only .furniture-heading {
+  margin: 6px 0 12px;
+}
+.mobile-room-planner .catalog-only .catalog-item {
+  min-height: 46px;
+}
+.mobile-room-planner .mobile-furniture-properties {
+  margin: 0 0 14px;
+  padding: 16px;
+  border: 1px solid #dce5db;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 3px 12px #26362c08;
+}
+.mobile-room-planner .mobile-furniture-properties .properties {
+  padding-top: 0;
+}
+@media (max-width: 720px) {
+  .app-mobile-planner > header {
+    height: 62px;
+    padding: 0 14px;
+  }
+  .app-mobile-planner .save-label,
+  .mobile-planner-current {
+    display: none;
+  }
+  .app-mobile-planner .header-right {
+    gap: 8px;
+    font-size: 11px;
+  }
+  .mobile-room-memo-popover {
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: calc(100vw - 24px);
+    max-height: min(60dvh, 420px);
+    padding: 12px;
+    border-radius: 14px;
+  }
+  .mobile-menu-toggle {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 10px;
+  }
+  .mobile-menu-toggle span {
+    display: none;
+  }
+  .mobile-room-planner > .workspace {
+    padding: 18px 14px 26px;
+  }
+  .mobile-room-planner .sidebar.catalog-only {
+    margin-bottom: 14px;
+    padding: 16px;
+    border-color: #dce5db;
+    border-radius: 14px;
+    background: #fbfcf8;
+  }
+  .mobile-room-planner .workspace-top {
+    display: block;
+    margin-bottom: 13px;
+  }
+  .mobile-room-planner .workspace-top h1 {
+    font-size: 22px;
+    letter-spacing: -.03em;
+  }
+  .mobile-room-planner .mobile-room-title {
+    gap: 10px;
+  }
+  .mobile-room-planner .mobile-room-area {
+    font-size: 11px;
+  }
+  .mobile-room-planner .view-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 0 0 12px;
+    padding: 4px;
+    border: 1px solid #e0e7de;
+    border-radius: 12px;
+    background: #edf1eb;
+  }
+  .mobile-room-planner .view-controls button {
+    min-width: 0;
+    min-height: 46px;
+    padding: 9px 5px;
+    border-color: transparent;
+    border-radius: 9px;
+    background: transparent;
+    color: #526457;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .mobile-room-planner .view-controls button[aria-pressed="true"] {
+    border-color: #d5e1d5;
+    background: #fff;
+    color: #294d3f;
+    box-shadow: 0 1px 3px #26362c12;
+  }
+  .mobile-room-planner .view-controls button:focus-visible,
+  .mobile-room-planner .catalog-tab:focus-visible,
+  .mobile-room-planner .catalog-item:focus-visible {
+    outline: 3px solid #5b8f78;
+    outline-offset: 2px;
+  }
+  .mobile-room-planner .canvas-wrap {
+    height: clamp(320px, 112vw, 460px);
+    min-height: 0;
+    border-radius: 14px;
+    box-shadow: 0 3px 14px #26362c0a;
+  }
+  .mobile-room-planner .canvas-label {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 110px);
+    padding: 8px 9px;
+    border-radius: 8px;
+    font-size: 10px;
+  }
+  .mobile-room-planner .canvas-tools {
+    top: 9px;
+    right: 9px;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+  }
+  .mobile-room-planner .canvas-tools .tool {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+  }
+  .mobile-room-planner .workspace-bottom {
+    display: grid;
+    justify-content: stretch;
+    gap: 9px;
+    padding: 13px 2px 16px;
+  }
+  .mobile-room-planner .workspace-bottom .controls-hint {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .mobile-room-planner .workspace-bottom .hint {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #56665a;
+  }
+  .mobile-room-planner .workspace-bottom .controls-hint span {
+    padding: 5px 8px;
+    border: 1px solid #e0e7de;
+    border-radius: 999px;
+    background: #fff;
+    color: #647166;
+    font-size: 11px;
+  }
+  .mobile-room-planner .room-memo {
+    margin: 16px 0 0;
+    padding: 15px;
+    border-color: #dce5db;
+    border-radius: 13px;
+    background: #f7faf6;
+  }
+  .mobile-room-planner .room-memo-heading h2 {
+    font-size: 14px;
+  }
+  .mobile-room-planner .room-memo-status,
+  .mobile-room-planner .room-memo-footer {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .mobile-room-planner .room-memo textarea {
+    min-height: 84px;
+    font-size: 16px;
+  }
+  .mobile-room-planner .catalog-tabs {
+    flex-wrap: nowrap;
+    gap: 7px;
+    margin: 0 -2px 12px;
+    padding: 2px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-y;
+    cursor: grab;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .mobile-room-planner .catalog-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .mobile-room-planner .catalog-tab {
+    flex: 0 0 auto;
+    min-height: 38px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+  .mobile-room-planner .catalog {
+    gap: 8px;
+  }
+  .mobile-room-planner .catalog-item {
+    min-height: 58px;
+    gap: 7px;
+    padding: 8px;
+    border-color: #e0e7de;
+    border-radius: 11px;
+    box-shadow: 0 1px 2px #26362c08;
+  }
+  .mobile-room-planner .catalog-icon {
+    width: 34px;
+    height: 36px;
+    border-radius: 8px;
+  }
+  .mobile-room-planner .catalog-name {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .mobile-room-planner .catalog-item .add {
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .mobile-room-planner .furniture-heading {
+    margin-top: 0;
+    margin-bottom: 12px;
+  }
+  .mobile-room-planner .furniture-heading h2 {
+    font-size: 15px;
+  }
+  .mobile-room-planner .furniture-heading p {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .mobile-room-planner .drawing-workspace {
+    padding: 18px 14px 28px;
+  }
+  .mobile-room-planner .drawing-workspace .workspace-top {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .mobile-room-planner .drawing-workspace .workspace-top h1 {
+    font-size: 21px;
+  }
+  .mobile-room-planner .drawing-state {
+    flex-shrink: 0;
+    padding: 7px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .mobile-room-planner .drawing-source-tools {
+    margin-bottom: 10px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .mobile-room-planner .drawing-source-tools > summary,
+  .mobile-room-planner .drawing-new > summary {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .mobile-room-planner .drawing-file-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .mobile-room-planner .drawing-file-actions .sharing-button,
+  .mobile-room-planner .drawing-file-label {
+    width: 100%;
+    min-height: 46px;
+  }
+  .mobile-room-planner .drawing-file-label {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .mobile-room-planner .drawing-file-label input {
+    width: 100%;
+    min-height: 44px;
+  }
+  .mobile-room-planner .drawing-new {
+    margin: 10px 0;
+    padding: 10px;
+    border-radius: 10px;
+  }
+  .mobile-room-planner .drawing-workspace .drawing-metadata {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    margin: 10px 0;
+  }
+  .mobile-room-planner .drawing-workspace .drawing-metadata label {
+    width: 100%;
+    min-width: 0;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .mobile-room-planner .drawing-workspace .drawing-metadata input {
+    width: 100%;
+    min-height: 44px;
+  }
+  .mobile-room-planner .drawing-workspace .drawing-metadata .sharing-button {
+    width: 100%;
+    min-height: 46px;
+  }
+  .mobile-room-planner .drawing-notice,
+  .mobile-room-planner .drawing-footnote {
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .mobile-room-planner .drawing-footnote {
+    margin: 10px 0;
+  }
+  .mobile-room-planner .drawing-editor {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 13px;
+  }
+  .mobile-room-planner .drawing-editor > details > summary {
+    display: block;
+    min-height: 44px;
+    padding: 8px 0;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .mobile-room-planner .drawing-editor > p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-toolbar[aria-label="図面の編集方法"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin: 12px 0;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-toolbar[aria-label="図面の編集方法"] > button {
+    min-width: 0;
+    min-height: 48px;
+    padding: 8px;
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 1.4;
+    white-space: normal;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-toolbar[aria-label="図面の編集方法"] > button:first-child {
+    grid-column: 1 / -1;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-drawing {
+    height: clamp(340px, 55vh, 500px);
+    min-height: 340px;
+    border-radius: 10px;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-notice {
+    margin: 0 0 8px;
+    padding: 9px 11px;
+    border: 1px solid #e8d8ae;
+    border-radius: 9px;
+    background: #fff8e9;
+    color: #705c31;
+    font-size: 12px;
+    line-height: 1.55;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-notice.floor-error {
+    border-color: #e4c4b9;
+    background: #fff4f0;
+    color: #914b38;
+  }
+  .mobile-room-planner .drawing-editor .floor-underlay-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+    padding: 10px;
+    border: 1px solid #e0e7de;
+    border-radius: 10px;
+    background: #fff;
+  }
+  .mobile-room-planner .drawing-editor .floor-underlay-controls label {
+    min-height: 44px;
+    flex-wrap: wrap;
+    font-size: 12px;
+  }
+  .mobile-room-planner .drawing-editor .floor-underlay-controls input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+  .mobile-room-planner .drawing-editor .floor-underlay-controls input[type="range"] {
+    width: 100%;
+    max-width: none;
+    min-height: 36px;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-toolbar:not([aria-label]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-toolbar:not([aria-label]) > button {
+    min-height: 46px;
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+    margin: 10px -12px -12px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid #dfe7de;
+    background: #fbfcf8f2;
+    backdrop-filter: blur(8px);
+  }
+  .mobile-room-planner .drawing-editor .floor-edit-actions .sharing-button {
+    width: 100%;
+    min-height: 48px;
+    white-space: normal;
+  }
+  .mobile-room-planner .floor-import {
+    padding: 12px;
+    border-radius: 12px;
+  }
+  .mobile-room-planner .floor-import > summary {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .mobile-room-planner .floor-editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin: 12px 0;
+  }
+  .mobile-room-planner .floor-import .floor-drawing {
+    height: clamp(280px, 48vh, 420px);
+    max-height: none;
+  }
+  .mobile-room-planner .floor-import .floor-fields {
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid #e0e7de;
+    border-radius: 10px;
+    background: #fff;
+  }
+  .mobile-room-planner .floor-import .floor-fields label {
+    width: 100%;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .mobile-room-planner .floor-import .floor-fields input:not([type="checkbox"]):not([type="range"]),
+  .mobile-room-planner .floor-import .floor-fields select {
+    width: 100%;
+    min-height: 44px;
+  }
+  .mobile-room-planner .floor-import .floor-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .mobile-room-planner .floor-import .floor-toolbar > button,
+  .mobile-room-planner .floor-import .floor-fields form > button {
+    width: 100%;
+    min-height: 46px;
+  }
+}
+@media (max-width: 360px) {
+  .app-mobile-planner > header {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+  .mobile-room-planner > .workspace {
+    padding-right: 11px;
+    padding-left: 11px;
+  }
+  .mobile-room-planner .mobile-room-title {
+    gap: 8px;
+  }
+  .mobile-room-planner .catalog {
+    grid-template-columns: 1fr;
+  }
+  .mobile-room-planner .catalog-item {
+    min-height: 54px;
+    padding: 7px 10px;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-mobile-planner:has(.mobile-room-planner.is-drawing-mode) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-mobile-planner:has(.mobile-room-planner.is-drawing-mode) > header {
+    position: relative;
+    flex: 0 0 auto;
+  }
+  .app-mobile-planner:has(.mobile-room-planner.is-drawing-mode) > main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .app-mobile-planner:has(.mobile-room-planner.is-drawing-mode) > footer {
+    display: none;
+  }
+  .mobile-room-planner.is-drawing-mode {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+    overflow: hidden;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-workspace {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
+    overflow: hidden;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-workspace .workspace-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "heading state"
+      "actions actions";
+    align-items: center;
+    gap: 7px 10px;
+    flex: 0 0 auto;
+    margin: 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-workspace .workspace-top > div {
+    grid-area: heading;
+    min-width: 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-workspace .workspace-top h1 {
+    font-size: 18px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-state {
+    grid-area: state;
+    padding: 6px 8px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-source-actions {
+    display: grid;
+    grid-area: actions;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin: 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-source-actions .sharing-button {
+    min-width: 0;
+    min-height: 42px;
+    padding: 7px;
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-source-tools {
+    align-self: stretch;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 10px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-source-tools > summary {
+    min-height: 42px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-source-panel {
+    position: fixed;
+    inset: 114px 10px max(10px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: none;
+    padding: 12px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-editor {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 8px;
+    overflow: hidden;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools {
+    flex: 0 1 auto;
+    max-height: min(32dvh, 250px);
+    padding: 7px 8px;
+    border-right: 0;
+    border-bottom: 1px solid #dce3d7;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .drawing-metadata-panel {
+    padding: 2px 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .drawing-metadata-panel > summary {
+    min-height: 40px;
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-edit-toolbar[aria-label="図面の編集方法"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin: 7px 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-edit-toolbar[aria-label="図面の編集方法"] > button {
+    min-width: 0;
+    min-height: 44px;
+    padding: 7px 5px;
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-edit-toolbar[aria-label="図面の編集方法"] > button:first-child {
+    grid-column: 1 / -1;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-underlay-controls {
+    display: grid;
+    gap: 7px;
+    margin: 7px 0;
+    padding: 8px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-tools > p {
+    margin: 5px 0;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-stage {
+    flex: 1;
+    min-height: 120px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-view-controls {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-view-controls button {
+    min-height: 40px;
+    padding: 6px 8px;
+    font-size: 11px;
+    white-space: normal;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-editor .floor-edit-drawing {
+    flex: 1;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+    border-radius: 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-stage .camera-pan-buttons {
+    display: none;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-selection-actions {
+    display: flex;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px 0 0;
+    border: 0;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-selection-actions:empty {
+    display: none;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-selection-actions > button {
+    min-height: 42px;
+    padding: 7px 9px;
+    font-size: 11px;
+    white-space: normal;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-editor .floor-edit-actions {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin: 0;
+    padding: 8px 0 0;
+    border-top: 1px solid #dfe7de;
+    background: #fbfcf8;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-editor .floor-edit-actions .sharing-button {
+    min-width: 0;
+    min-height: 48px;
+    padding: 7px 5px;
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: normal;
+  }
+}

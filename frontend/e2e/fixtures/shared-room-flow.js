@@ -54,10 +54,9 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   await guest.getByRole('button', { name: '選択を削除', exact: true }).click();
   await expect(count(page)).toContainText('5');
-  await page.getByRole('button', { name: /^1LDK/ }).click();
-  await expect(guest.getByRole('heading', { name: '1LDK' })).toBeVisible();
-  await expect(count(guest)).toContainText('4');
-  await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
+  // 他の参加者が別の家具を削除しても、自分のデスクの選択は維持する。
+  await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
   // Unload the guest document to verify disconnection before fixture cleanup.
   await guest.goto('about:blank');
   await expect(page.locator('.sharing-summary')).toContainText('1人が参加中');

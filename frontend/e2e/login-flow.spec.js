@@ -1,6 +1,9 @@
 import { test, expect } from './fixtures/test.js';
 
-test('ログイン画面のデモ遷移と案内、登録なしの利用導線を確認する', async ({ page }) => {
+test('ログイン画面のデモ遷移と案内、登録なしの利用導線を確認する', async ({ page }, testInfo) => {
+  const plannerTitle = testInfo.project.name === 'mobile'
+    ? 'シンクテリア / スマホ版'
+    : 'シンクテリア / 3Dレイアウト';
   await page.goto('/');
   await expect(page).toHaveTitle('シンクテリア | みんなで同時に部屋づくり');
   await expect(page.getByRole('banner').getByRole('link', { name: 'はじめる' })).toHaveCount(0);
@@ -36,7 +39,7 @@ test('ログイン画面のデモ遷移と案内、登録なしの利用導線�
 
   await page.getByRole('button', { name: 'ログイン', exact: true }).click();
   await expect(page).toHaveURL(/\/planner$/);
-  await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
+  await expect(page).toHaveTitle(plannerTitle);
   await page.getByRole('banner').getByRole('link', { name: 'ログイン', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'ログイン' })).toBeVisible();
@@ -45,5 +48,5 @@ test('ログイン画面のデモ遷移と案内、登録なしの利用導線�
   await page.locator('.hero .btns')
     .getByRole('link', { name: '登録なしで試してみる', exact: true }).click();
   await expect(page).toHaveURL(/\/planner$/);
-  await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
+  await expect(page).toHaveTitle(plannerTitle);
 });

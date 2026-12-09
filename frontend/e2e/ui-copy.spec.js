@@ -4,7 +4,8 @@ test('削除対象の説明を表示せず、図面編集・3D表示・共有の
   await page.goto('/planner');
   await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
   await expect(page.getByText('未保存', { exact: true })).toBeVisible();
-  await expect(page.getByRole('contentinfo')).toContainText('家具寸法は目安です。実際の製品寸法をご確認ください。');
+  await expect(page.getByRole('contentinfo')).toBeHidden();
+  await expect(page.locator('.drawing-footnote')).toHaveCount(0);
   const removed = [
     'FLOOR PLAN & INTERIOR', '編集モード', 'BUILT FOR YOUR SPACE', 'DRAW YOUR SPACE',
     '2D図面を作成・保存し、同じ図面から3Dを表示します。', '2D図面を編集',
@@ -41,8 +42,5 @@ test('削除対象の説明を表示せず、図面編集・3D表示・共有の
   await expect(page.getByRole('heading', { name: '部屋を共有' })).toBeVisible();
   await absent();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: /^ワンルーム/ }).click();
-  await expect(page.getByRole('button', { name: '家具を選択してください' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
   await absent();
 });

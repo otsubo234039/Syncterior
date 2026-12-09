@@ -138,7 +138,7 @@ export async function signInWithEmail(email, password) {
 
 export async function signInWithGoogle() {
   try {
-    await signInWithRedirect({ provider: 'Google', customState: window.location.search });
+    await signInWithRedirect({ provider: 'Google', customState: window.location.search, options: { prompt: 'SELECT_ACCOUNT' } });
     return { step: 'redirect' };
   } catch (error) {
     // すでにログイン中なら、そのまま進めてよい

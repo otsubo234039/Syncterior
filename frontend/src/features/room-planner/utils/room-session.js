@@ -35,8 +35,11 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
     if (!isRoomSnapshot(snapshot) || snapshot.id !== state.roomId) {
       throw Object.assign(new Error('共有データを読み込めませんでした。'), { invalidSnapshot: true });
     }
+    if (pending.some(command => command.operation.type === 'set-memo') && !Object.hasOwn(snapshot, 'memo')) {
+      throw Object.assign(new Error('共有サーバーがメモ同期に対応していません。'), { invalidSnapshot: true });
+    }
     if (snapshot.revision < base.revision) return;
-    base = snapshot;
+    base = { ...snapshot, memo: snapshot.memo ?? '' };
     const discarded = pending.some(command => command.planVersion !== snapshot.planVersion
       && !snapshot.appliedOperationIds.includes(command.id));
     pending = pending.filter(command => !snapshot.appliedOperationIds.includes(command.id)
@@ -159,6 +162,9 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
       if (operation.type === 'update' && tail?.operation.type === 'update'
         && tail.operation.id === operation.id && !(sending && pending.length === 1)) {
         tail.operation = { ...operation, patch: { ...tail.operation.patch, ...operation.patch } };
+      } else if (operation.type === 'set-memo' && tail?.operation.type === 'set-memo'
+        && !(sending && pending.length === 1)) {
+        tail.operation = operation;
       } else {
         pending.push({ id: makeId(), planVersion: base.planVersion, operation });
       }
@@ -174,6 +180,7 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
         ...previous,
         planKey: room.planKey,
         items: structuredClone(room.items),
+        memo: room.memo ?? '',
         ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: structuredClone(room.customPlan) } : {}),
       };
       onLocalChange(base);
@@ -198,10 +205,11 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
       const ticket = generation;
       publish({ status: 'creating', error: '' });
       try {
-        const snapshot = await api.create({ planKey: base.planKey, items: base.items });
+        const snapshot = await api.create({ planKey: base.planKey, items: base.items, memo: base.memo ?? '' });
         if (!running || ticket !== generation) return null;
         if (!isRoomSnapshot(snapshot)) throw new Error('共有リンクを作成できませんでした。');
-        base = snapshot;
+        if (base.memo && !Object.hasOwn(snapshot, 'memo')) throw new Error('共有サーバーがメモ同期に対応していません。');
+        base = { ...snapshot, memo: snapshot.memo ?? '' };
         pending = [];
         publish({ roomId: snapshot.id, status: 'connecting' });
         onRoomChange(snapshot.id);
@@ -219,7 +227,8 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
       sending = false;
       // Keep only confirmed shared changes; unsent edits must not look saved.
       pending = [];
-      base = { planKey: base.planKey, items: base.items, revision: 0, planVersion: 0, appliedOperationIds: [] };
+      base = { planKey: base.planKey, items: base.items, memo: base.memo ?? '',
+        revision: 0, planVersion: 0, appliedOperationIds: [] };
       publish({ roomId: null, status: 'local', participants: null, error: '' });
       onRoomChange(null);
     },
