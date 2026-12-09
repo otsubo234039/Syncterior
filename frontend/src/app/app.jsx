@@ -5,8 +5,10 @@ import { LandingPage } from './landing';
 import { PasswordHelpPage, RegistrationPage } from './account-pages';
 import { LoginPage } from './login-page';
 import { authErrorMessage, useAuth } from './auth';
+import { TripoTestPanel } from '../components/TripoTest';
 
 const PLANNER_PATH = '/planner';
+const TRIPO_TEST_PATH = '/tripo-test';
 const LOGIN_PATH = '/login';
 const REGISTER_PATH = '/register';
 const PASSWORD_HELP_PATH = '/forgot-password';
@@ -29,23 +31,29 @@ export function App() {
 
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const isPlanner = path === PLANNER_PATH;
+  const isTripoTest = path === TRIPO_TEST_PATH;
   const isLogin = path === LOGIN_PATH;
   const isRegister = path === REGISTER_PATH;
   const isPasswordHelp = path === PASSWORD_HELP_PATH;
   useEffect(() => {
     document.title = isPlanner
       ? 'シンクテリア / 3Dレイアウト'
-      : isLogin
-        ? 'ログイン | シンクテリア'
-        : isRegister
-          ? '新規登録 | シンクテリア'
-          : isPasswordHelp
-            ? 'パスワード再設定 | シンクテリア'
-            : 'シンクテリア | みんなで同時に部屋づくり';
-  }, [isPlanner, isLogin, isRegister, isPasswordHelp]);
+      : isTripoTest
+        ? 'Tripo API テスト | シンクテリア'
+        : isLogin
+          ? 'ログイン | シンクテリア'
+          : isRegister
+            ? '新規登録 | シンクテリア'
+            : isPasswordHelp
+              ? 'パスワード再設定 | シンクテリア'
+              : 'シンクテリア | みんなで同時に部屋づくり';
+  }, [isPlanner, isTripoTest, isLogin, isRegister, isPasswordHelp]);
   if (isPlanner) {
     return <AppLayout accountReady={auth.ready} user={auth.user} signingOut={signingOut}
       signOutError={signOutError} onSignOut={handleSignOut}><RoomPlanner /></AppLayout>;
+  }
+  if (isTripoTest) {
+    return <AppLayout><TripoTestPanel /></AppLayout>;
   }
   if (isLogin) {
     return <LoginPage />;
