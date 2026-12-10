@@ -61,7 +61,8 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
   await page.getByRole('button',{name:'選択を削除'}).click();
   if (!custom) {
     await expect.poll(async()=> (await saved(page)).version).toBe(3);
-    await page.getByRole('button',{name:'同じモデルの別の机を選択',exact:true}).click();
+    // 平面図の端にある家具がツールバーの下でも、配置一覧から選択して削除できる。
+    await page.getByRole('region',{name:'配置中の家具'}).getByRole('button',{name:/^同じモデルの別の机を選択 \(\d+\)$/}).click();
     await page.getByRole('button',{name:'選択を削除'}).click();
   }
   await expect.poll(async()=> (await saved(page)).version).toBe(custom?2:1);

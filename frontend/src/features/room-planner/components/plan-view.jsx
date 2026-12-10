@@ -7,6 +7,7 @@ import { panPlanView, zoomPlanView } from '../utils/plan-view-zoom';
 export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, showGrid = true, showRoomNames = true, preview = false, zoom = 1, zoomFocus = [0.5, 0.5], onZoomAnchorChange, onViewChange }) {
   const svg = useRef(null);
   const drag = useRef(null);
+  const pan = useRef(null);
   const pointers = useRef(new Map());
   const gesture = useRef(null);
   const viewState = { zoom, focusX: zoomFocus[0], focusY: zoomFocus[1] };
@@ -18,6 +19,8 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
   };
   const clearGestures = () => {
     const element = svg.current;
+    if (pan.current?.element.hasPointerCapture(pan.current.pointerId)) pan.current.element.releasePointerCapture(pan.current.pointerId);
+    pan.current = null;
     if (element) {
       for (const pointerId of pointers.current.keys()) {
         if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
@@ -29,7 +32,12 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
   useEffect(() => {
     const cancel = () => { stop(); clearGestures(); };
     window.addEventListener('blur', cancel);
-    return () => { window.removeEventListener('blur', cancel); cancel(); };
+    document.addEventListener('visibilitychange', cancel);
+    return () => {
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', cancel);
+      cancel();
+    };
   }, []);
   useEffect(() => { stop(); clearGestures(); }, [planKey, plan.w, plan.d, editable]);
   useEffect(() => { if (drag.current && !items.some(item => item.id === drag.current.id)) stop(); }, [items]);
@@ -44,9 +52,34 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
     const p = new DOMPoint(x, y).matrixTransform(matrix.inverse());
     return [(p.x - box.x) / box.width, (p.y - box.y) / box.height];
   };
+  useEffect(() => {
+    if (!onViewChange) return;
+    const element = svg.current;
+    const wheel = event => {
+      if (event.deltaY === 0) return;
+      const anchor = anchorAt(event.clientX, event.clientY);
+      if (!anchor) return;
+      event.preventDefault();
+      onZoomAnchorChange?.(anchor);
+      onViewChange(current => zoomPlanView(current,
+        current.zoom * (event.deltaY < 0 ? 1.25 : 1 / 1.25), anchor));
+    };
+    // Reactのwheelリスナーはpassiveのため、拡大中のページスクロールはここで抑止する。
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => element.removeEventListener('wheel', wheel);
+  }, [onViewChange, onZoomAnchorChange]);
   const handlePointerDownCapture = event => {
     const anchor = anchorAt(event.clientX, event.clientY);
     if (anchor) onZoomAnchorChange?.(anchor);
+    if (event.pointerType !== 'touch' && event.button === 1 && onViewChange) {
+      event.preventDefault();
+      event.stopPropagation();
+      const element = event.currentTarget;
+      pan.current = { element, pointerId: event.pointerId, x: event.clientX, y: event.clientY, view: viewState };
+      element.setPointerCapture(event.pointerId);
+      element.focus();
+      return;
+    }
     if (event.pointerType !== 'touch' || !onViewChange || !anchor) return;
 
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -80,6 +113,20 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
     event.stopPropagation();
   };
   const handlePointerMove = event => {
+    if (pan.current?.pointerId === event.pointerId) {
+      const active = pan.current;
+      const matrix = svg.current?.getScreenCTM();
+      const box = svg.current?.viewBox.baseVal;
+      if (matrix && box?.width && box.height) {
+        const renderedWidth = Math.abs(matrix.a * box.width);
+        const renderedHeight = Math.abs(matrix.d * box.height);
+        onViewChange(panPlanView(active.view,
+          (event.clientX - active.x) / (renderedWidth * active.view.zoom),
+          (event.clientY - active.y) / (renderedHeight * active.view.zoom)));
+      }
+      event.preventDefault();
+      return;
+    }
     if (event.pointerType === 'touch' && pointers.current.has(event.pointerId)) {
       pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const active = gesture.current;
@@ -118,6 +165,11 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
     if (p) moveItem(active.id, p.x + active.dx, p.y + active.dz);
   };
   const finishPointer = event => {
+    if (pan.current?.pointerId === event.pointerId) {
+      const element = pan.current.element;
+      pan.current = null;
+      if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
+    }
     if (event.pointerType === 'touch' && pointers.current.has(event.pointerId)) {
       pointers.current.delete(event.pointerId);
       const active = gesture.current;
@@ -136,11 +188,18 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
   const viewX = -plan.w / 2 - margin + (zoomFocus[0] - 0.5 / zoom) * (plan.w + margin * 2);
   const viewY = -plan.d / 2 - margin + (zoomFocus[1] - 0.5 / zoom) * (plan.d + margin * 2);
   const viewBox = `${viewX} ${viewY} ${viewWidth} ${viewHeight}`;
-  return <svg ref={svg} className="plan-view" aria-label="部屋の平面図" viewBox={viewBox}
+  const handleKeyDown = event => {
+    if (event.target !== event.currentTarget || !onViewChange) return;
+    const delta = { ArrowLeft: [-.1, 0], ArrowRight: [.1, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    onViewChange(current => panPlanView(current, delta[0] / current.zoom, delta[1] / current.zoom));
+  };
+  return <svg ref={svg} className="plan-view" aria-label="部屋の平面図" viewBox={viewBox} tabIndex={preview ? undefined : 0}
     onPointerDownCapture={handlePointerDownCapture}
     onPointerDown={() => !preview && setSelected(null)}
     onPointerUp={finishPointer} onPointerCancel={finishPointer} onLostPointerCapture={finishPointer}
-    onPointerMove={handlePointerMove}>
+    onPointerMove={handlePointerMove} onKeyDown={handleKeyDown}>
     {showGrid && <PlanGrid plan={plan} x={-plan.w / 2} y={-plan.d / 2} />}
     {planKey === 'custom' ? <>
       {plan.floors.map(floor => <polygon key={floor.id} points={floor.points.map(([x, z]) => `${x - plan.w / 2},${z - plan.d / 2}`).join(' ')} fill={floor.kind === 'balcony' ? '#f1efe7' : '#fff'} fillOpacity=".2" stroke="#bbc2bc" strokeWidth=".02" />)}
