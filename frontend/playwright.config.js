@@ -16,8 +16,8 @@ export default defineConfig({
   // Software WebGL is CPU-intensive; avoid four simultaneous 3D contexts.
   workers: 1,
   timeout: 60_000,
-  // 名前付き保存を含む全件の時間枠。各ケースの60秒は維持する。
-  globalTimeout: 25 * 60_000,
+  // 実OCRの画像比較を含む全件の時間枠。各ケースの60秒は維持する。
+  globalTimeout: 35 * 60_000,
   // Initial shader compilation can block UI updates with software WebGL.
   expect: { timeout: 30_000 },
   reporter: [['list'], ['html', { open: 'never' }]],

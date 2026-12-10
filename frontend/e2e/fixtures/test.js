@@ -77,12 +77,28 @@ function collectErrors(page) {
   return errors;
 }
 
+function keepDesktopPlannerForTests(page, baseURL) {
+  const navigate = page.goto.bind(page);
+  page.goto = (url, options) => {
+    if (typeof url === 'string') {
+      const target = new URL(url, baseURL);
+      if (target.pathname === '/planner' && !target.searchParams.has('layout')) {
+        // 3dプロジェクトでも狭い幅を使う。既存画面のテストは画面幅による自動切替から独立させる。
+        target.searchParams.set('layout', 'desktop');
+        return navigate(target.href, options);
+      }
+    }
+    return navigate(url, options);
+  };
+}
+
 export const test = base.extend({
   sceneMode: ['full', { option: true }],
   expectedPageErrors: [[], { option: true }],
-  page: async ({ page, context, sceneMode, expectedPageErrors }, use) => {
+  page: async ({ page, context, sceneMode, expectedPageErrors, baseURL }, use) => {
     await installExternalAssets(context);
     const verifyScene = await prepareScene(context, sceneMode);
+    keepDesktopPlannerForTests(page, baseURL);
     const errors = collectErrors(page);
     await use(page);
     await verifyScene(page);
@@ -94,6 +110,7 @@ export const test = base.extend({
     try {
       await installExternalAssets(context);
       const page = await context.newPage();
+      keepDesktopPlannerForTests(page, baseURL);
       const verifyScene = await prepareScene(context, sceneMode);
       const errors = collectErrors(page);
       await use(page);

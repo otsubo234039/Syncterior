@@ -47,3 +47,28 @@ for (const [name,width] of [['デスクトップ',1440],['モバイル幅',390]]
     await expect(canvas).not.toHaveAttribute('aria-label','一人称視点の操作');
   });
 }
+
+test('スマホ版の一人称で方向ボタンを押している間だけ移動する', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/mobile?layout=mobile');
+  await page.getByRole('button', { name: '3D', exact: true }).click();
+  const canvas = page.locator('canvas');
+  await canvas.scrollIntoViewIfNeeded();
+  await waitForSceneToSettle(page);
+  await page.getByRole('button', { name: '一人称', exact: true }).click();
+  const moveButton = page.getByRole('button', { name: '前へ移動', exact: true });
+  await expect(moveButton).toBeVisible();
+  await waitForSceneToSettle(page);
+  const before = await canvas.screenshot();
+  const calls = await drawCalls(page);
+  const bounds = await moveButton.boundingBox();
+  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  await page.mouse.down();
+  try {
+    await expect.poll(() => drawCalls(page)).toBeGreaterThan(calls + 3);
+  } finally {
+    await page.mouse.up();
+  }
+  await waitForSceneToSettle(page);
+  expect(before.equals(await canvas.screenshot()), '移動ボタンの押下中に視点位置が変わる').toBe(false);
+});

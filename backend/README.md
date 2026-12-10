@@ -1,18 +1,78 @@
 # バックエンド
 
-APIや永続保存など、サーバー側の実装を配置するディレクトリです。現在は未実装で、起動コマンドはありません。
+APIや永続保存など、サーバー側の実装を配置するディレクトリです。
 
 実装項目・未決定事項・完了条件は[バックエンド未実装項目・引き継ぎ](docs/implementation-backlog.md)を参照してください。実装や仕様変更時には、この一覧も更新します。各項目の実装Issueも同じ一覧で追跡し、新たなバックエンド対応が必要と判明した場合は既存Issueを確認して不足分を起票します。
 
+## 共同編集API（/rooms）
+
+部屋の作成・取得・操作を受け付けるREST APIです。AWS上で動いているLambda関数のコードを`src/`に置いています。仕様は[共同編集APIの接続仕様](../frontend/docs/collaboration-api.md)です。
+
+| 部品 | 名前・設定 |
+| --- | --- |
+| API Gateway（REST） | `syncterior-api`のステージ`dev`。`POST /rooms`、`GET /rooms/{id}`、`POST /rooms/{id}/operations`（すべてLambdaプロキシ統合、認可なし） |
+| Lambda | `syncterior-api-rooms`（Node.js 22.x、メモリ256MB、タイムアウト10秒、環境変数`TABLE_NAME=syncterior-rooms`） |
+| DynamoDB | `syncterior-rooms`（パーティションキー`id`、オンデマンド）。部屋1つを1行に保存し、家具とメモも同じ行に入れる |
+| リージョン | 大阪（ap-northeast-3） |
+
+できること:
+
+- 部屋の作成・取得、操作`add`・`update`（位置・色・サイズ・取付高さ）・`rotate`・`remove`・`change-plan`・`set-memo`
+- `revision`による条件付き書き込み（同時に書き込んで負けたら読み直して最大5回やり直し、だめなら503）
+- 操作IDによる再送の重複排除、`planVersion`が古い操作は409と最新のsnapshotを返す
+- 入力の形はZodで検証し、知らない項目は400で断る。家具の重なり・壁付けなどの決まりはフロントと同じ判定（`src/room-rules.mjs`）を使う
+- 許可するオリジンは`https://syncterior.vercel.app`と`http://localhost:5173`
+
+まだできないこと:
+
+- 図面で描いた間取り（`planKey: custom`）の共有はBE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)。今は400で「準備中」と返す
+- 取り込んだ家具（`model`）と図面専用の家具（`partition`・`doorwall`）は受け付けない
+- リアルタイム配信（`/rooms/{id}/events`）はこのLambdaにはない。WebSocketでの配信はBE-05
+- ログイン必須・作成者だけ編集などの権限はBE-07で方針待ち。今は部屋のIDを知っていれば誰でも読み書きできる
+
+本番のVercelには`VITE_ROOM_API_URL`をまだ設定していません。配信がないまま設定すると共有画面が「切断中」で止まるため、配信ができてから設定します。
+
+### ファイル
+
+- `src/index.mjs`: Lambdaの本体（ハンドラー`index.handler`）
+- `src/room-rules.mjs`: フロントの`utils/room-state.js`と`data/plans.js`をesbuildでまとめた**自動生成**のコピー。手で直さない
+- `scripts/build-room-rules.mjs`: `room-rules.mjs`を作り直すスクリプト
+- `test/rooms-api.test.mjs`: 自動テスト。DynamoDBの代わりにメモリ内の仮のDBを使うので、AWSには接続しない
+
+`room-rules.mjs`はフロントのコードのコピーです。実行時にフロントのファイルをimportするわけではありませんが、サーバーとフロントで同じ判定を使うためにこの方式にしています。フロントで家具の種類や項目、操作の決まりを変えたら、`npm run check:rules`で差が出ます。そのときは`npm run build:rules`で作り直し、`src/index.mjs`の検品（`ItemSchema`と`update`の`patch`）も合わせて直してからLambdaへ上げてください。
+
+### テスト
+
+```sh
+cd backend
+npm install
+npm test
+npm run check:rules
+```
+
+Windowsで`npm`が使えない場合は`npm.cmd`を使います。`npm test`はAWSに接続しないので、何度実行しても料金やデータに影響しません。GitHub Actionsではまだ実行していません。
+
+### Lambdaへの反映
+
+GitHubにpushしてもLambdaは自動では更新されません（BE-08で自動化を検討）。手で更新する手順:
+
+1. `cd backend`で`npm ci --omit=dev`を実行し、`node_modules`を`zod`だけにする
+2. `src/index.mjs`、`src/room-rules.mjs`、`package.json`、`package-lock.json`、`node_modules/`をzipにまとめる。`index.mjs`がzipの一番上に来るようにする（`src/`フォルダごと入れない）
+3. AWSコンソールのLambda `syncterior-api-rooms`で「更新 ▼ → .zip ファイルから更新」。zipから更新した場合はDeployは不要
+4. 更新前に「ダウンロード ▼ → ファンクションコード .zip をダウンロード」で今のコードを保存しておくと、同じ方法で元に戻せる
+
+AWSのLambda実行環境（Node.js 22.x）には`@aws-sdk`が含まれているため、zipには入れません（`devDependencies`はテスト用）。
+
+## その他
+
 - `src/`: サーバー側のソースコード
-- 言語・フレームワーク選定後、依存関係定義、ロックファイル、テスト、実行設定をこのディレクトリ内に追加します。
-- 環境変数を使用する場合は、値を含まない `.env.example` を配置し、実際の値は Git 管理対象外の `.env` で管理します。
-- フロントエンドとは HTTP API を介して接続し、互いのソースコードを直接 import しない構成にします。
+- 環境変数を使用する場合は、値を含まない `.env.example` を配置し、実際の値は Git 管理対象外の `.env` で管理します。今のLambdaは`TABLE_NAME`だけをAWSの設定で持ち、`.env`は使いません。
+- フロントエンドとは HTTP API を介して接続します。
 
 画像から家具GLBを作成するフロントUIは未接続の試作です。Meshy／Tripoの選定と生成API・接続実装はBE-13 / [#79](https://github.com/otsubo234039/Syncterior/issues/79)で追跡します。[フロント接続口](../frontend/docs/furniture-generation-ui.md)を参照し、既存のGemini案やサンプルの表示確認と実サービスの結合を区別してください。
-
-実装時にセットアップ・起動・テスト手順とAPI仕様への参照をここに追記してください。
 
 図面モード（#19/#50）の作図・画像変換・図面保存はブラウザ内で完結します。画像変換と手動作図の形状の共有はBE-11 / #43で追跡し、独立図面のサーバーCRUDは未実装です。今後の家具グループ操作に必要な追加APIと競合処理はBE-12 / #55へ記録しています。どちらも実サーバーとの結合は未確認です。
 
 #105の名前付き家具配置保存は、現在ブラウザ内で動作します。個人用の一覧・取得・新規保存の非同期インターフェースは[保存APIの接続仕様](../frontend/docs/saved-layouts-api.md)を参照してください。DB・認証・モデル原本の永続化・HTTP接続はBE-15 / [#108](https://github.com/otsubo234039/Syncterior/issues/108)で追跡します。共有部屋API（BE-02 / #33）とは別で、サーバー実装・実結合は未確認です。
+
+#52の室名・面積・寸法線は、図面の任意の`annotations`として個人保存・JSON入出力に対応します。注釈を含む図面のサーバー保存・同期は引き続きBE-11 / #43の未実装項目です。[注釈仕様](../frontend/docs/drawing-annotations.md)とバックログを参照してください。画像の室名OCRは#130で別途追跡し、方式は未選定です。

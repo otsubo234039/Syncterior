@@ -1,0 +1,1012 @@
+{
+  "note": "Node版Tesseract.jsの手動実験。ブラウザのキャンバス補間・汎用コアとは同一条件ではない。Pillow 13.0.0のRGB既定補間で拡大。通常CIには含めない。",
+  "crops": {
+    "bedroom": [
+      90,
+      245,
+      178,
+      379
+    ],
+    "washroom": [
+      135,
+      25,
+      224,
+      95
+    ],
+    "label": [
+      110,
+      294,
+      163,
+      329
+    ],
+    "bathroom": [
+      341,
+      76,
+      405,
+      111
+    ],
+    "bed": [
+      141,
+      38,
+      268,
+      173
+    ],
+    "bed-label": [
+      174,
+      68,
+      226,
+      143
+    ],
+    "bath-room": [
+      337,
+      29,
+      414,
+      120
+    ],
+    "texture-bedroom": [
+      90,
+      283,
+      175,
+      405
+    ],
+    "texture-label": [
+      132,
+      299,
+      170,
+      332
+    ]
+  },
+  "records": [
+    {
+      "psm": "11",
+      "name": "monochrome-2",
+      "text": "職 衣 所\n\n[1\n\nし\n\nトイ レ\n\nで\n\n[es\n\n陣\n\nV\n\nLDK\n\nD\n\nド ま ネコ\n\nャ ーー\n\n02\n",
+      "lines": [
+        {
+          "text": "職 衣 所\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "[1\n\n",
+          "confidence": 19
+        },
+        {
+          "text": "し\n\n",
+          "confidence": 65
+        },
+        {
+          "text": "トイ レ\n\n",
+          "confidence": 92
+        },
+        {
+          "text": "で\n\n",
+          "confidence": 24
+        },
+        {
+          "text": "[es\n\n",
+          "confidence": 22
+        },
+        {
+          "text": "陣\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "V\n\n",
+          "confidence": 59
+        },
+        {
+          "text": "LDK\n\n",
+          "confidence": 30
+        },
+        {
+          "text": "D\n\n",
+          "confidence": 47
+        },
+        {
+          "text": "ド ま ネコ\n\n",
+          "confidence": 48
+        },
+        {
+          "text": "ャ ーー\n\n",
+          "confidence": 52
+        },
+        {
+          "text": "02\n",
+          "confidence": 27
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "11",
+      "name": "monochrome-4",
+      "text": "ーーー ニ ーー こ ー つ <\n\nーー 一\n\nを 賠\n\nーーーーーーー ム\n\n設 玄 所\n\n[|\n\n臣下\n\nSm ニー ここ ーー\n\nお ね\n\nトイ レ\n\nーー 一\n\n画 昌 間 誠 gg\n\n【\n\nLDW9. 7 規\n\n計 字 3 較\n\nレー ーー\n\nパル コニー\n",
+      "lines": [
+        {
+          "text": "ーーー ニ ーー こ ー つ <\n\n",
+          "confidence": 53
+        },
+        {
+          "text": "ーー 一\n\n",
+          "confidence": 60
+        },
+        {
+          "text": "を 賠\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "ーーーーーーー ム\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "設 玄 所\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "[|\n\n",
+          "confidence": 10
+        },
+        {
+          "text": "臣下\n\n",
+          "confidence": 58
+        },
+        {
+          "text": "Sm ニー ここ ーー\n\n",
+          "confidence": 18
+        },
+        {
+          "text": "お ね\n\n",
+          "confidence": 29
+        },
+        {
+          "text": "トイ レ\n\n",
+          "confidence": 91
+        },
+        {
+          "text": "ーー 一\n\n",
+          "confidence": 69
+        },
+        {
+          "text": "画 昌 間 誠 gg\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "【\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "LDW9. 7 規\n\n",
+          "confidence": 8
+        },
+        {
+          "text": "計 字 3 較\n\n",
+          "confidence": 2
+        },
+        {
+          "text": "レー ーー\n\n",
+          "confidence": 31
+        },
+        {
+          "text": "パル コニー\n",
+          "confidence": 92
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "11",
+      "name": "bedroom-4",
+      "text": "f\n\n汗 3\n",
+      "lines": [
+        {
+          "text": "f\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "汗 3\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "11",
+      "name": "washroom-4",
+      "text": "ーーーーーーー ッ <\n\nーーーーーーー ム\n\n設 玄 所\n",
+      "lines": [
+        {
+          "text": "ーーーーーーー ッ <\n\n",
+          "confidence": 2
+        },
+        {
+          "text": "ーーーーーーー ム\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "設 玄 所\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "11",
+      "name": "label-4",
+      "text": "まま 3 較\n",
+      "lines": [
+        {
+          "text": "まま 3 較\n",
+          "confidence": 27
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "6",
+      "name": "monochrome-2",
+      "text": "アー ※ 上 し |\n\nトド ーー 拉\nし て ミ\n吉 。 | 杜\n| } ーー キッ チッ 准 2\n| 四 図\n還\n\nLDK9.7 舌\n計 ま 3 内\n",
+      "lines": [
+        {
+          "text": "アー ※ 上 し |\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "トド ーー 拉\n",
+          "confidence": 0
+        },
+        {
+          "text": "し て ミ\n",
+          "confidence": 36
+        },
+        {
+          "text": "吉 。 | 杜\n",
+          "confidence": 0
+        },
+        {
+          "text": "| } ーー キッ チッ 准 2\n",
+          "confidence": 0
+        },
+        {
+          "text": "| 四 図\n",
+          "confidence": 22
+        },
+        {
+          "text": "還\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "LDK9.7 舌\n",
+          "confidence": 3
+        },
+        {
+          "text": "計 ま 3 内\n",
+          "confidence": 29
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "6",
+      "name": "monochrome-4",
+      "text": "ィ ニ ー ゴ イー 阿 ご\nに に 間 、| 商 問 ・ 度 衣 所\n臣下 0\n、 S |\n| ーー 0\nーー\nー ー\n証 間\nLDW 7 規\nまま 3 思\n[| 稀 ^\n",
+      "lines": [
+        {
+          "text": "ィ ニ ー ゴ イー 阿 ご\n",
+          "confidence": 42
+        },
+        {
+          "text": "に に 間 、| 商 問 ・ 度 衣 所\n",
+          "confidence": 0
+        },
+        {
+          "text": "臣下 0\n",
+          "confidence": 4
+        },
+        {
+          "text": "、 S |\n",
+          "confidence": 0
+        },
+        {
+          "text": "| ーー 0\n",
+          "confidence": 27
+        },
+        {
+          "text": "ーー\n",
+          "confidence": 23
+        },
+        {
+          "text": "ー ー\n",
+          "confidence": 65
+        },
+        {
+          "text": "証 間\n",
+          "confidence": 0
+        },
+        {
+          "text": "LDW 7 規\n",
+          "confidence": 23
+        },
+        {
+          "text": "まま 3 思\n",
+          "confidence": 16
+        },
+        {
+          "text": "[| 稀 ^\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "6",
+      "name": "bedroom-4",
+      "text": "まま 3 四\n",
+      "lines": [
+        {
+          "text": "まま 3 四\n",
+          "confidence": 54
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "6",
+      "name": "washroom-4",
+      "text": "吉 」\nーー 府 世\n",
+      "lines": [
+        {
+          "text": "吉 」\n",
+          "confidence": 0
+        },
+        {
+          "text": "ーー 府 世\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "psm": "6",
+      "name": "label-4",
+      "text": "まま 3 較\n",
+      "lines": [
+        {
+          "text": "まま 3 較\n",
+          "confidence": 27
+        }
+      ],
+      "trial": "output"
+    },
+    {
+      "name": "monochrome-2",
+      "text": ":\n\n① 」\n\ng\n\nト イ レ\n\nc\n\n[\n\n団\n\nV\n\nLDk\n\np\n\n移 ③\n\nト ーー キ ー\n\n0②\n",
+      "lines": [
+        {
+          "text": ":\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "① 」\n\n",
+          "confidence": 33
+        },
+        {
+          "text": "g\n\n",
+          "confidence": 58
+        },
+        {
+          "text": "ト イ レ\n\n",
+          "confidence": 96
+        },
+        {
+          "text": "c\n\n",
+          "confidence": 7
+        },
+        {
+          "text": "[\n\n",
+          "confidence": 77
+        },
+        {
+          "text": "団\n\n",
+          "confidence": 70
+        },
+        {
+          "text": "V\n\n",
+          "confidence": 90
+        },
+        {
+          "text": "LDk\n\n",
+          "confidence": 42
+        },
+        {
+          "text": "p\n\n",
+          "confidence": 96
+        },
+        {
+          "text": "移 ③\n\n",
+          "confidence": 22
+        },
+        {
+          "text": "ト ーー キ ー\n\n",
+          "confidence": 79
+        },
+        {
+          "text": "0②\n",
+          "confidence": 83
+        }
+      ],
+      "trial": "normal"
+    },
+    {
+      "name": "monochrome-4",
+      "text": "ー ニ ー ニ ー エ ー ェ\n\nー\n\n園\n\nー ニ ーー ニーーー= ッ\n\n訣 大 畑\n\n①\n\n| W\n\nぃ ニ ニ ー ニ ー=\n\n銀 ② ま\n\nト イ レ\n\nー 一\n\n国 謀 川 目\n\nLT\n\nLDK す. ⑦ 載\n\nト ま 手 ま コ\n\n= ニ ュ ニ ー\n\nが ル コ ニ ー\n",
+      "lines": [
+        {
+          "text": "ー ニ ー ニ ー エ ー ェ\n\n",
+          "confidence": 58
+        },
+        {
+          "text": "ー\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "園\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "ー ニ ーー ニーーー= ッ\n\n",
+          "confidence": 49
+        },
+        {
+          "text": "訣 大 畑\n\n",
+          "confidence": 36
+        },
+        {
+          "text": "①\n\n",
+          "confidence": 62
+        },
+        {
+          "text": "| W\n\n",
+          "confidence": 61
+        },
+        {
+          "text": "ぃ ニ ニ ー ニ ー=\n\n",
+          "confidence": 67
+        },
+        {
+          "text": "銀 ② ま\n\n",
+          "confidence": 46
+        },
+        {
+          "text": "ト イ レ\n\n",
+          "confidence": 96
+        },
+        {
+          "text": "ー 一\n\n",
+          "confidence": 73
+        },
+        {
+          "text": "国 謀 川 目\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "LT\n\n",
+          "confidence": 39
+        },
+        {
+          "text": "LDK す. ⑦ 載\n\n",
+          "confidence": 52
+        },
+        {
+          "text": "ト ま 手 ま コ\n\n",
+          "confidence": 77
+        },
+        {
+          "text": "= ニ ュ ニ ー\n\n",
+          "confidence": 60
+        },
+        {
+          "text": "が ル コ ニ ー\n",
+          "confidence": 93
+        }
+      ],
+      "trial": "normal"
+    },
+    {
+      "name": "bedroom-4",
+      "text": "⑪\n\n特 ⑧\n",
+      "lines": [
+        {
+          "text": "⑪\n\n",
+          "confidence": 26
+        },
+        {
+          "text": "特 ⑧\n",
+          "confidence": 47
+        }
+      ],
+      "trial": "normal"
+    },
+    {
+      "name": "label-4",
+      "text": "ト ま ネ ま コ\n",
+      "lines": [
+        {
+          "text": "ト ま ネ ま コ\n",
+          "confidence": 71
+        }
+      ],
+      "trial": "normal"
+    },
+    {
+      "psm": "11",
+      "name": "colored-2",
+      "text": "還\n\nに |\n\n8 ご\n\n/ |\n\ncooo2\n\n| い 0O\n\n| 國 画\n\nLDK\n\n昌\n\n13.0\n\nHH\n\nロ HHTTHH\n\nPLLLH\n\nTLHTTHTH\n\nロロ エロ H エ HHTHH\n\nロロ TLTTFTHTTTH\n\nTLLEFHTTFH\n\n陸\n\nammaai|\n\nApam\n\nし\n\nanshop\n\nバル コニー\n",
+      "lines": [
+        {
+          "text": "還\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "に |\n\n",
+          "confidence": 14
+        },
+        {
+          "text": "8 ご\n\n",
+          "confidence": 54
+        },
+        {
+          "text": "/ |\n\n",
+          "confidence": 90
+        },
+        {
+          "text": "cooo2\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "| い 0O\n\n",
+          "confidence": 41
+        },
+        {
+          "text": "| 國 画\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "LDK\n\n",
+          "confidence": 91
+        },
+        {
+          "text": "昌\n\n",
+          "confidence": 30
+        },
+        {
+          "text": "13.0\n\n",
+          "confidence": 85
+        },
+        {
+          "text": "HH\n\n",
+          "confidence": 39
+        },
+        {
+          "text": "ロ HHTTHH\n\n",
+          "confidence": 27
+        },
+        {
+          "text": "PLLLH\n\n",
+          "confidence": 27
+        },
+        {
+          "text": "TLHTTHTH\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "ロロ エロ H エ HHTHH\n\n",
+          "confidence": 25
+        },
+        {
+          "text": "ロロ TLTTFTHTTTH\n\n",
+          "confidence": 27
+        },
+        {
+          "text": "TLLEFHTTFH\n\n",
+          "confidence": 4
+        },
+        {
+          "text": "陸\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "ammaai|\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "Apam\n\n",
+          "confidence": 83
+        },
+        {
+          "text": "し\n\n",
+          "confidence": 45
+        },
+        {
+          "text": "anshop\n\n",
+          "confidence": 73
+        },
+        {
+          "text": "バル コニー\n",
+          "confidence": 93
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "11",
+      "name": "colored-4",
+      "text": "紹\n\nビー\n\n$ ご 0\n\nし まま まま\n\n0\n\n| 加 画 画\n\nLDK\n\n日\n\n138.0\n\nし UE ます すす\n\n4\n\n「Apa\n\nanshop_\n\nロー\n",
+      "lines": [
+        {
+          "text": "紹\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "ビー\n\n",
+          "confidence": 23
+        },
+        {
+          "text": "$ ご 0\n\n",
+          "confidence": 18
+        },
+        {
+          "text": "し まま まま\n\n",
+          "confidence": 35
+        },
+        {
+          "text": "0\n\n",
+          "confidence": 22
+        },
+        {
+          "text": "| 加 画 画\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "LDK\n\n",
+          "confidence": 81
+        },
+        {
+          "text": "日\n\n",
+          "confidence": 11
+        },
+        {
+          "text": "138.0\n\n",
+          "confidence": 12
+        },
+        {
+          "text": "し UE ます すす\n\n",
+          "confidence": 38
+        },
+        {
+          "text": "4\n\n",
+          "confidence": 8
+        },
+        {
+          "text": "「Apa\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "anshop_\n\n",
+          "confidence": 46
+        },
+        {
+          "text": "ロー\n",
+          "confidence": 40
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "11",
+      "name": "bathroom-4",
+      "text": "ド 浴室\n",
+      "lines": [
+        {
+          "text": "ド 浴室\n",
+          "confidence": 89
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "11",
+      "name": "bed-4",
+      "text": "注\n\n6.0\n",
+      "lines": [
+        {
+          "text": "注\n\n",
+          "confidence": 90
+        },
+        {
+          "text": "6.0\n",
+          "confidence": 88
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "11",
+      "name": "bed-label-4",
+      "text": "注\n\n6.C\n",
+      "lines": [
+        {
+          "text": "注\n\n",
+          "confidence": 90
+        },
+        {
+          "text": "6.C\n",
+          "confidence": 71
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "6",
+      "name": "colored-2",
+      "text": "画 画\na\n/ | レノ Rs\n| 還 豆 画 癌 | へ ヽ O\n| oo\nLDK 抽 晶\n15 6 計 党 間\nに\nし 人\n_ N Amhop-\nアー\n",
+      "lines": [
+        {
+          "text": "画 画\n",
+          "confidence": 0
+        },
+        {
+          "text": "a\n",
+          "confidence": 0
+        },
+        {
+          "text": "/ | レノ Rs\n",
+          "confidence": 50
+        },
+        {
+          "text": "| 還 豆 画 癌 | へ ヽ O\n",
+          "confidence": 7
+        },
+        {
+          "text": "| oo\n",
+          "confidence": 8
+        },
+        {
+          "text": "LDK 抽 晶\n",
+          "confidence": 32
+        },
+        {
+          "text": "15 6 計 党 間\n",
+          "confidence": 0
+        },
+        {
+          "text": "に\n",
+          "confidence": 24
+        },
+        {
+          "text": "し 人\n",
+          "confidence": 11
+        },
+        {
+          "text": "_ N Amhop-\n",
+          "confidence": 0
+        },
+        {
+          "text": "アー\n",
+          "confidence": 42
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "6",
+      "name": "colored-4",
+      "text": "画\n細 員\n必\nーーー 0\n一\nLDK ン 記\n13.0 一\n思\nし 人\nーー 語 時\n必 呈\n",
+      "lines": [
+        {
+          "text": "画\n",
+          "confidence": 0
+        },
+        {
+          "text": "細 員\n",
+          "confidence": 0
+        },
+        {
+          "text": "必\n",
+          "confidence": 0
+        },
+        {
+          "text": "ーーー 0\n",
+          "confidence": 52
+        },
+        {
+          "text": "一\n",
+          "confidence": 0
+        },
+        {
+          "text": "LDK ン 記\n",
+          "confidence": 11
+        },
+        {
+          "text": "13.0 一\n",
+          "confidence": 52
+        },
+        {
+          "text": "思\n",
+          "confidence": 0
+        },
+        {
+          "text": "し 人\n",
+          "confidence": 35
+        },
+        {
+          "text": "ーー 語 時\n",
+          "confidence": 0
+        },
+        {
+          "text": "必 呈\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "6",
+      "name": "bathroom-4",
+      "text": "浴室\n人\n",
+      "lines": [
+        {
+          "text": "浴室\n",
+          "confidence": 95
+        },
+        {
+          "text": "人\n",
+          "confidence": 58
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "6",
+      "name": "bed-4",
+      "text": "注\n6.0\nン\n",
+      "lines": [
+        {
+          "text": "注\n",
+          "confidence": 79
+        },
+        {
+          "text": "6.0\n",
+          "confidence": 88
+        },
+        {
+          "text": "ン\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "6",
+      "name": "bed-label-4",
+      "text": "注\n6.C\n",
+      "lines": [
+        {
+          "text": "注\n",
+          "confidence": 90
+        },
+        {
+          "text": "6.C\n",
+          "confidence": 89
+        }
+      ],
+      "trial": "colored"
+    },
+    {
+      "psm": "11",
+      "name": "bath-room",
+      "text": "",
+      "lines": [],
+      "trial": "crops"
+    },
+    {
+      "psm": "11",
+      "name": "texture-bedroom",
+      "text": "事 容\n\n(8 帖 )\n\nた\n",
+      "lines": [
+        {
+          "text": "事 容\n\n",
+          "confidence": 2
+        },
+        {
+          "text": "(8 帖 )\n\n",
+          "confidence": 63
+        },
+        {
+          "text": "た\n",
+          "confidence": 15
+        }
+      ],
+      "trial": "crops"
+    },
+    {
+      "psm": "11",
+      "name": "texture-label",
+      "text": "(8 内 ) |\n",
+      "lines": [
+        {
+          "text": "(8 内 ) |\n",
+          "confidence": 69
+        }
+      ],
+      "trial": "crops"
+    },
+    {
+      "psm": "6",
+      "name": "bath-room",
+      "text": "し\nド 浴室\n",
+      "lines": [
+        {
+          "text": "し\n",
+          "confidence": 39
+        },
+        {
+          "text": "ド 浴室\n",
+          "confidence": 56
+        }
+      ],
+      "trial": "crops"
+    },
+    {
+      "psm": "6",
+      "name": "texture-bedroom",
+      "text": "宏\n\n@ 松\ni し > 【\n】 M\n| 」 ゃ 賠 |\n0 計 li\n",
+      "lines": [
+        {
+          "text": "宏\n\n",
+          "confidence": 0
+        },
+        {
+          "text": "@ 松\n",
+          "confidence": 0
+        },
+        {
+          "text": "i し > 【\n",
+          "confidence": 24
+        },
+        {
+          "text": "】 M\n",
+          "confidence": 0
+        },
+        {
+          "text": "| 」 ゃ 賠 |\n",
+          "confidence": 41
+        },
+        {
+          "text": "0 計 li\n",
+          "confidence": 0
+        }
+      ],
+      "trial": "crops"
+    },
+    {
+      "psm": "6",
+      "name": "texture-label",
+      "text": "に 8\n事案 1\n(8 内 ) |\n",
+      "lines": [
+        {
+          "text": "に 8\n",
+          "confidence": 0
+        },
+        {
+          "text": "事案 1\n",
+          "confidence": 38
+        },
+        {
+          "text": "(8 内 ) |\n",
+          "confidence": 60
+        }
+      ],
+      "trial": "crops"
+    }
+  ]
+}

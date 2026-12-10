@@ -19,8 +19,10 @@ import { modelDimensionsValid } from '../utils/imported-furniture';
 import { MAX_MODEL_BYTES } from '../utils/furniture-glb';
 import { saveFurnitureAsset } from '../utils/furniture-asset-storage';
 import { useFurnitureGeneration } from './use-furniture-generation';
+import { useRoomNameIndex } from './use-room-name-index';
 
-export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null } = {}) {
+export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null,
+  initialWorkspaceMode = 'drawing' } = {}) {
   const [local] = useState(() => {
     const storage = createLocalRoomStorage();
     const roomId = sharedRoomId(window.location.href);
@@ -29,7 +31,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   });
   const [localSave, setLocalSave] = useState(() => ({
     error: local.restored.error,
-    message: 'このブラウザに自動保存',
+    message: local.restored.room ? '保存した個人配置を復元しました。' : 'このブラウザに自動保存',
   }));
   const [surfaces, setSurfaces] = useState(() => local.restored.surfaces ?? defaultSurfaces);
   const surfacesRef = useRef(surfaces);
@@ -37,7 +39,8 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     ?? (local.restored.room?.customPlan ? legacyDrawingId(local.restored.room.customPlan) : undefined));
   const [session] = useState(() => createRoomSession({
     api: roomApi,
-    initialRoom: local.restored.room ?? { planKey: 'studio', items: initialFurniture('studio') },
+    initialRoom: { ...(local.restored.room ?? { planKey: 'studio', items: initialFurniture('studio') }),
+      memo: local.restored.room?.memo ?? '' },
     roomId: local.roomId,
     onLocalChange: room => setLocalSave({ ...local.storage.save(room, sceneDrawingId.current, surfacesRef.current), message: '個人配置をこのブラウザに保存しました。' }),
     onRoomChange: id => window.history.replaceState(null, '', roomLink(window.location.href, id)),
@@ -49,7 +52,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   const colorHistoryGroup = useRef(null);
   const previousCollaborationStatus = useRef(collaboration.status);
   const [placementError, setPlacementError] = useState('');
-  const [workspaceMode, setWorkspaceMode] = useState(local.roomId ? 'layout' : 'drawing');
+  const [workspaceMode, setWorkspaceMode] = useState(local.roomId ? 'layout' : initialWorkspaceMode);
   const [drawingStore] = useState(() => createDrawingStorage());
   const [drawingInitial] = useState(() => drawingStore.load());
   const [savedDrawing, setSavedDrawing] = useState(drawingInitial.plan);
@@ -62,6 +65,10 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   }));
   const [drawingNotice, setDrawingNotice] = useState({ error: drawingInitial.error, message: drawingInitial.plan
     ? '保存した図面を開きました。' : '' });
+  const roomNameIndex = useRoomNameIndex(workspaceMode === 'drawing' && collaboration.status === 'local');
+  useEffect(() => {
+    if (workspaceMode !== 'drawing' && !drawing.image) roomNameIndex.clear();
+  }, [workspaceMode, drawing.image]);
   const drawingDirty = drawing.drawingId !== savedDrawingId || JSON.stringify(drawing.plan) !== JSON.stringify(savedDrawing);
   const [selected, setSelected] = useState(null);
   const [showSizes, setShowSizes] = useState(true);
@@ -171,8 +178,9 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       sceneDrawingId.current = nextDrawingId;
       surfacesRef.current = nextSurfaces;
       setSurfaces(nextSurfaces);
-      session.dispatch({ type: 'change-plan', ...restored.room });
+      session.dispatch({ type: 'change-plan', ...restored.room, memo: restored.room.memo ?? '' });
       if (restored.room.customPlan) {
+        roomNameIndex.clear();
         setDrawing(previous => ({ plan: restored.room.customPlan, drawingId: nextDrawingId,
           image: null, generation: previous.generation + 1, modified: true }));
       }
@@ -409,6 +417,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const replaceDrawing = (value, image = null, { newDocument = true, drawingId } = {}) => {
     if (collaboration.status !== 'local' || !isFloorPlan(value)) return false;
+    if (image) roomNameIndex.start(image); else roomNameIndex.clear();
     setDrawing(previous => ({ plan: value, image, generation: previous.generation + 1, modified: true,
       drawingId: drawingId ?? (newDocument ? newDrawingId() : previous.drawingId) }));
     setDrawingNotice({ error: '', message: '図面を開きました。' });
@@ -416,6 +425,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const startDrawingImport = () => {
     if (collaboration.status !== 'local') return false;
+    roomNameIndex.clear();
     setDrawing(previous => ({ plan: null, image: null, generation: previous.generation + 1,
       drawingId: newDrawingId(), modified: true }));
     setDrawingNotice({ error: '', message: '新しい画像へ切り替えました。サイズを合わせて「図面へ変換」を押してください。' });
@@ -450,12 +460,14 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
+    memo: collaboration.room.memo ?? '',
+    setMemo: value => dispatchRoomOperation({ type: 'set-memo', memo: value }),
     collaboration, shareRoom: session.share, reconnect: session.reconnect, leaveRoom,
     localSave, clearLocalSave, savedLayouts,
     customPlan, importFloorPlan, placementError,
     furnitureImport, readFurnitureFile, updateFurnitureDraft, importFurniture, cancelFurnitureImport,
     furnitureGeneration,
-    workspaceMode, setWorkspaceMode, drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, preserveDrawingItems,
+    roomNameIndex, workspaceMode, setWorkspaceMode, drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, preserveDrawingItems,
     replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing,
     updateDrawing: (value, generation) => {
       if (collaboration.status === 'local') setDrawing(previous => previous.generation === generation

@@ -26,10 +26,10 @@ function contains(point, polygon) {
   return inside;
 }
 // 辺を床の境界との交点で分ける。四隅だけの判定では凹部をまたいでしまう。
-function contained(rect, polygon) {
+export function polygonContained(rect, polygon) {
   if (!rect.every(point => contains(point,polygon))) return false;
   return rect.every((a,i) => {
-    const edge=sub(rect[(i+1)%4],a), cuts=[0,1];
+    const edge=sub(rect[(i+1)%rect.length],a), cuts=[0,1];
     polygon.forEach((b,j) => {
       const other=sub(polygon[(j+1)%polygon.length],b), denominator=cross(edge,other);
       if (Math.abs(denominator)<EPS) return;
@@ -162,7 +162,7 @@ export function fitsFloorPlan(item,plan, pieces) {
   const rect=corners(item.x,item.z,item.w,item.d,item.rot);
   const drawing=rect.map(([x,z])=>[x+plan.w/2,z+plan.d/2]);
   // 複数の床をまたぐ配置は、各床の境界が確定するまでは受け入れない。
-  if (!plan.floors.some(floor=>contained(drawing,floor.points))) return false;
+  if (!plan.floors.some(floor=>polygonContained(drawing,floor.points))) return false;
   return !(pieces ?? plan.walls.flatMap(wall=>wallPieces(wall,plan))).some(piece=>
     piece.position[1]-piece.size[1]/2 < item.h-EPS
     && overlaps(rect,corners(piece.position[0],piece.position[2],piece.size[0],piece.size[2],piece.rotation)));

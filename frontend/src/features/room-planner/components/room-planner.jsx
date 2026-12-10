@@ -8,6 +8,7 @@ import { DrawingWorkspace } from './drawing-workspace';
 import { RoomSharing } from './room-sharing';
 import { FurnitureImporter } from './furniture-importer';
 import { FurnitureGenerator } from './furniture-generator';
+import { RoomMemo } from './room-memo';
 import { hasImportedFurniture } from '../utils/imported-furniture';
 
 export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = null }) {
@@ -25,7 +26,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
         reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />}
     </nav>
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
-    <PlannerSidebar addItem={addItem}
+    <PlannerSidebar plan={plan} addItem={addItem}
       editable={editable} canAdd={items.length < 200}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}
       items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
@@ -68,6 +69,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
         <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
+        <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />
       </aside>}
     </section>
     </>}

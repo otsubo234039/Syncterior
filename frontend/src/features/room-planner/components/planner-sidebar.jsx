@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, BrickWall, Brush, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive, Keyboard, Lamp, LampDesk, Laptop, Microwave, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Speaker, Square, SquareStack, Trash2, Tv, WashingMachine } from 'lucide-react';
+import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
 import { surfacePresets, wallModes } from '../data/surfaces';
 const furnitureIcons = {
@@ -38,6 +39,7 @@ const furnitureIcons = {
   keyboard: Keyboard
 };
 export function PlannerSidebar({
+  plan,
   addItem,
   items,
   selected,
@@ -45,40 +47,86 @@ export function PlannerSidebar({
   removeItem,
   editable = true,
   canAdd = true,
+  custom = false,
+  wallConvertible = false,
+  catalogOnly = false,
   surfaces,
   changeSurface,
   children
 }) {
   const [category, setCategory] = useState(categories[0]);
+  const tabDrag = useRef(null);
+  const suppressTabClick = useRef(false);
   const visible = catalog.filter(c => c.category === category);
-  return <aside className="sidebar">
+  const startTabDrag = event => {
+    if (!catalogOnly || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    tabDrag.current = { pointerId: event.pointerId, startX: event.clientX, startScroll: event.currentTarget.scrollLeft, moved: false };
+  };
+  const moveTabDrag = event => {
+    const drag = tabDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const distance = event.clientX - drag.startX;
+    if (!drag.moved && Math.abs(distance) < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    event.currentTarget.scrollLeft = drag.startScroll - distance;
+  };
+  const endTabDrag = () => {
+    if (!tabDrag.current) return;
+    if (tabDrag.current.moved) {
+      suppressTabClick.current = true;
+      setTimeout(() => { suppressTabClick.current = false; }, 0);
+    }
+    tabDrag.current = null;
+  };
+  return <aside className={`sidebar${catalogOnly ? ' catalog-only' : ''}`}>
     {surfaces && <div className="surface-controls" role="group" aria-label="床・壁のテクスチャ">
       <div className="section-heading"><span className="step">01</span><div><h2>床・壁のテクスチャ</h2></div></div>
       <label>床<select disabled={!editable} value={surfaces.floor} onChange={event => changeSurface('floor', event.target.value)}>{Object.entries(surfacePresets.floor).filter(([key]) => key !== 'wood' && key !== 'stone').map(([key, preset]) => <option key={key} value={key}>{preset.name}</option>)}</select></label>
       <label>壁<select disabled={!editable} value={surfaces.wall} onChange={event => changeSurface('wall', event.target.value)}>{Object.entries(surfacePresets.wall).map(([key, preset]) => <option key={key} value={key}>{preset.name}</option>)}</select></label>
       <label>壁の表示<select disabled={!editable} value={surfaces.wallMode} onChange={event => changeSurface('wallMode', event.target.value)}>{Object.entries(wallModes).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
     </div>}
-    <div className="section-heading furniture-heading"><span className="step">02</span><div><h2>家具・家電を追加</h2></div></div>
-    <div className="catalog-tabs" role="tablist">{categories.map(c => <button key={c} role="tab" aria-selected={category === c} className={category === c ? 'catalog-tab active' : 'catalog-tab'} onClick={() => setCategory(c)}>{c}</button>)}</div>
+    <div className="section-heading furniture-heading"><span className="step">02</span><div><h2>家具・家電を追加</h2>{catalogOnly && !custom && <p>選択すると部屋の中央に配置</p>}</div></div>
+    <div className="catalog-tabs" role="tablist"
+      onPointerDown={startTabDrag} onPointerMove={moveTabDrag} onPointerUp={endTabDrag} onPointerCancel={endTabDrag}
+      onClickCapture={event => {
+        if (!suppressTabClick.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressTabClick.current = false;
+      }}>
+      {categories.map(c => <button key={c} role="tab" aria-selected={category === c} className={category === c ? 'catalog-tab active' : 'catalog-tab'} onClick={() => setCategory(c)}>{c}</button>)}
+    </div>
     <div className="catalog">{visible.map(c => {
         const Icon = furnitureIcons[c.type] || Box;
-        return <button key={c.type} disabled={!editable || !canAdd} className="catalog-item" onClick={() => addItem(c)}><span className="catalog-icon"><Icon size={19} /></span><span className="catalog-name">{c.name}</span><span className="add">＋</span></button>;
+        const restrictedWallItem = catalogOnly && c.wallBacked && !custom && !wallConvertible;
+        return <button key={c.type} disabled={!editable || !canAdd || restrictedWallItem}
+          title={restrictedWallItem ? '壁の家具は図面モードの間取りでのみ配置できます' : undefined}
+          className="catalog-item" onClick={() => addItem(c)}><span className="catalog-icon"><Icon size={19} /></span><span className="catalog-name">{c.name}</span><span className="add">＋</span></button>;
       })}</div>
+    {catalogOnly && wallConvertible && <p className="sharing-limit">仕切り壁などの壁の家具を置くと、間取りが図面データに変換され共有は利用できなくなります。</p>}
     {!canAdd && <p className="sharing-limit" role="status">家具は200点まで配置できます。</p>}
+    {!catalogOnly && <>
     {children}
     <section className="placed-furniture" role="region" aria-labelledby="placed-furniture-title">
       <div className="section-heading"><span className="step">03</span><div><h2 id="placed-furniture-title">配置中の家具</h2></div></div>
-      {items.length ? <ul className="placed-furniture-list">{items.map((item, index) => <li key={item.id}>
+      {items.length ? <ul className="placed-furniture-list">{items.map((item, index) => {
+        const roomNames = furnitureRoomNames(item, plan);
+        return <li key={item.id}>
         <div className={`placed-furniture-card${selected === item.id ? ' selected' : ''}`}>
           <button type="button" className="placed-furniture-select" aria-pressed={selected === item.id}
             aria-label={`${item.name}を選択 (${index + 1})`} onClick={() => setSelected(item.id)}>
-            <span className="placed-furniture-name">{item.name}</span>
+            <span className="placed-furniture-label"><span className="placed-furniture-name">{item.name}</span>
+            {roomNames.length > 0 && <small className="placed-furniture-room">{roomNames.join('・')}</small>}</span>
             <small className="placed-furniture-size">{item.w.toFixed(2)} × {item.d.toFixed(2)} × {item.h.toFixed(2)} m</small>
           </button>
           <button type="button" className="placed-furniture-delete" aria-label={`${item.name}を削除 (${index + 1})`}
             onClick={() => removeItem(item.id)}><Trash2 size={16} /></button>
         </div>
-      </li>)}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
+      </li>; })}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
     </section>
+    </>}
    </aside>;
 }
