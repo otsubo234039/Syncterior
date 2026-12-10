@@ -43,6 +43,7 @@ var plans = {
 
 // ../frontend/src/features/room-planner/utils/floor-plan.js
 var CUSTOM_PLAN_KEY = "custom";
+var ROOM_NAME_MAX_LENGTH = 10;
 var EPSILON = 1e-7;
 var finite = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 var fields = (value, keys) => value && typeof value === "object" && Object.keys(value).every((key) => keys.includes(key));
@@ -84,7 +85,7 @@ function isFloorPlan(plan) {
   if (!plan.floors.every((floor) => fields(floor, ["id", "kind", "points"]) && unique(floor.id) && ["room", "balcony"].includes(floor.kind) && isSimplePolygon(floor.points) && floor.points.every(point))) return false;
   if (plan.annotations !== void 0) {
     const a = plan.annotations;
-    if (!fields(a, ["rooms", "dimensions"]) || !Array.isArray(a.rooms) || a.rooms.length > 100 || !Array.isArray(a.dimensions) || a.dimensions.length > 200 || !a.rooms.every((room) => fields(room, ["id", "name", "points"]) && unique(room.id) && typeof room.name === "string" && room.name.trim().length > 0 && room.name.length <= 80 && isSimplePolygon(room.points) && room.points.every(point)) || !a.dimensions.every((line) => fields(line, ["id", "start", "end"]) && unique(line.id) && point(line.start) && point(line.end) && wallLength(line) >= 0.02)) return false;
+    if (!fields(a, ["rooms", "dimensions"]) || !Array.isArray(a.rooms) || a.rooms.length > 100 || !Array.isArray(a.dimensions) || a.dimensions.length > 200 || !a.rooms.every((room) => fields(room, ["id", "name", "points"]) && unique(room.id) && typeof room.name === "string" && room.name.trim().length > 0 && room.name.length <= ROOM_NAME_MAX_LENGTH && isSimplePolygon(room.points) && room.points.every(point)) || !a.dimensions.every((line) => fields(line, ["id", "start", "end"]) && unique(line.id) && point(line.start) && point(line.end) && wallLength(line) >= 0.02)) return false;
   }
   const coordinateEpsilon = Number.EPSILON * Math.max(plan.w, plan.d);
   return plan.walls.every((wall) => {
@@ -123,8 +124,303 @@ function wallPieces(wall, plan) {
   return pieces;
 }
 
+// ../frontend/src/features/room-planner/data/catalog.js
+var catalog = [{
+  type: "sofa",
+  name: "2人掛けソファ",
+  category: "リビング・インテリア",
+  w: 1.6,
+  d: 0.82,
+  h: 0.78,
+  color: "#7f9b76"
+}, {
+  type: "bed",
+  name: "ダブルベッド",
+  category: "寝室",
+  w: 1.4,
+  d: 2,
+  h: 0.48,
+  color: "#a98a72"
+}, {
+  type: "table",
+  name: "ローテーブル",
+  category: "リビング・インテリア",
+  surface: true,
+  w: 1,
+  d: 0.55,
+  h: 0.38,
+  color: "#b88b62"
+}, {
+  type: "desk",
+  name: "デスク",
+  category: "寝室",
+  surface: true,
+  w: 1.2,
+  d: 0.6,
+  h: 0.74,
+  color: "#a99176"
+}, {
+  type: "chair",
+  name: "ダイニングチェア",
+  category: "リビング・インテリア",
+  w: 0.48,
+  d: 0.5,
+  h: 0.82,
+  color: "#d1a879"
+}, {
+  type: "tvstand",
+  name: "テレビ台",
+  category: "家電",
+  surface: true,
+  w: 1.2,
+  d: 0.36,
+  h: 0.4,
+  color: "#6e5138"
+}, {
+  type: "tv",
+  name: "テレビ",
+  category: "家電",
+  tabletop: true,
+  w: 1,
+  d: 0.06,
+  h: 0.55,
+  color: "#25292d"
+}, {
+  type: "fridge",
+  name: "冷蔵庫",
+  category: "家電",
+  w: 0.62,
+  d: 0.68,
+  h: 1.75,
+  color: "#c9d1d4"
+}, {
+  type: "lamp",
+  name: "フロアランプ",
+  category: "リビング・インテリア",
+  w: 0.32,
+  d: 0.32,
+  h: 1.55,
+  color: "#d4b86c"
+}, {
+  type: "rug",
+  name: "ラグ",
+  category: "リビング・インテリア",
+  flat: true,
+  w: 1.8,
+  d: 1.2,
+  h: 0.03,
+  color: "#b7a184"
+}, {
+  type: "carpet",
+  name: "カーペット",
+  category: "リビング・インテリア",
+  flat: true,
+  w: 0.9,
+  d: 1.8,
+  h: 0.035,
+  color: "#93a184"
+}, {
+  type: "window",
+  name: "窓",
+  category: "リビング・インテリア",
+  wallMount: true,
+  w: 1.2,
+  d: 0.08,
+  h: 1.2,
+  color: "#f2f0ea"
+}, {
+  type: "frame",
+  name: "額縁",
+  category: "リビング・インテリア",
+  wallMount: true,
+  w: 0.55,
+  d: 0.05,
+  h: 0.7,
+  color: "#7a5236"
+}, {
+  type: "plant",
+  name: "観葉植物",
+  category: "リビング・インテリア",
+  tabletop: true,
+  w: 0.42,
+  d: 0.42,
+  h: 1.1,
+  color: "#5d7a4e"
+}, {
+  type: "tablelamp",
+  name: "卓上ランプ",
+  category: "リビング・インテリア",
+  tabletop: true,
+  w: 0.18,
+  d: 0.18,
+  h: 0.42,
+  color: "#d9b380"
+}, {
+  type: "washing",
+  name: "洗濯機",
+  category: "家電",
+  w: 0.55,
+  d: 0.55,
+  h: 0.85,
+  color: "#e8ecee"
+}, {
+  type: "partition",
+  name: "仕切り壁",
+  category: "造作",
+  wallBacked: true,
+  w: 2.4,
+  d: 0.12,
+  h: 2.4,
+  color: "#ece5d8"
+}, {
+  type: "doorwall",
+  name: "扉付き仕切り壁",
+  category: "造作",
+  wallBacked: true,
+  w: 2.4,
+  d: 0.12,
+  h: 2.4,
+  color: "#e3dccb"
+}, {
+  type: "floor",
+  name: "床パネル",
+  category: "造作",
+  flat: true,
+  w: 1,
+  d: 1,
+  h: 0.02,
+  color: "#cfc4ae"
+}, {
+  type: "hallfloor",
+  name: "廊下の床",
+  category: "造作",
+  flat: true,
+  w: 1.2,
+  d: 3.6,
+  h: 0.02,
+  color: "#d8c6a5"
+}, {
+  type: "outlet",
+  name: "コンセント",
+  category: "造作",
+  wallMount: true,
+  w: 0.14,
+  d: 0.05,
+  h: 0.14,
+  color: "#e8e6e0"
+}, {
+  type: "aircon",
+  name: "エアコン",
+  category: "家電",
+  wallMount: true,
+  mountY: 2.1,
+  w: 0.9,
+  d: 0.28,
+  h: 0.32,
+  color: "#e8ecee"
+}, {
+  type: "vacuum",
+  name: "掃除機",
+  category: "家電",
+  w: 0.34,
+  d: 0.4,
+  h: 0.95,
+  color: "#5c6268"
+}, {
+  type: "fan",
+  name: "扇風機",
+  category: "家電",
+  w: 0.42,
+  d: 0.42,
+  h: 0.85,
+  color: "#dfe3e6"
+}, {
+  type: "humidifier",
+  name: "加湿器",
+  category: "家電",
+  tabletop: true,
+  w: 0.22,
+  d: 0.22,
+  h: 0.35,
+  color: "#bcd0d8"
+}, {
+  type: "microwave",
+  name: "電子レンジ",
+  category: "家電",
+  tabletop: true,
+  w: 0.5,
+  d: 0.4,
+  h: 0.3,
+  color: "#d7dcdf"
+}, {
+  type: "speaker",
+  name: "スピーカー",
+  category: "家電",
+  tabletop: true,
+  w: 0.18,
+  d: 0.18,
+  h: 0.24,
+  color: "#3c4043"
+}, {
+  type: "books",
+  name: "本・書類",
+  category: "リビング・インテリア",
+  tabletop: true,
+  w: 0.32,
+  d: 0.24,
+  h: 0.14,
+  color: "#8a5a44"
+}, {
+  type: "clock",
+  name: "置き時計",
+  category: "リビング・インテリア",
+  tabletop: true,
+  w: 0.16,
+  d: 0.1,
+  h: 0.2,
+  color: "#4c4f52"
+}, {
+  type: "monitor",
+  name: "モニター",
+  category: "家電",
+  tabletop: true,
+  w: 0.55,
+  d: 0.2,
+  h: 0.45,
+  color: "#2c2f33"
+}, {
+  type: "laptop",
+  name: "ノートPC",
+  category: "家電",
+  tabletop: true,
+  w: 0.34,
+  d: 0.23,
+  h: 0.22,
+  color: "#3c4147"
+}, {
+  type: "desktop",
+  name: "PC本体",
+  category: "家電",
+  w: 0.22,
+  d: 0.48,
+  h: 0.45,
+  color: "#dfe3e6"
+}, {
+  type: "keyboard",
+  name: "キーボード",
+  category: "家電",
+  tabletop: true,
+  w: 0.45,
+  d: 0.15,
+  h: 0.03,
+  color: "#3c4147"
+}];
+
 // ../frontend/src/features/room-planner/utils/floor-plan-furniture.js
 var EPS = 1e-8;
+var catalogFlags = new Map(catalog.map((entry) => [entry.type, entry]));
+var hasFurnitureFlag = (item, key) => item?.[key] === true || catalogFlags.get(item?.type)?.[key] === true;
+var surfaceItems = (items) => (items ?? []).filter((item) => hasFurnitureFlag(item, "surface"));
 var cross2 = (a, b) => a[0] * b[1] - a[1] * b[0];
 var sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 function corners(x, z, w, d, rotation) {
@@ -166,10 +462,64 @@ function overlaps(a, b) {
     return Math.min(...pa) < Math.max(...pb) - EPS && Math.min(...pb) < Math.max(...pa) - EPS;
   });
 }
-function furnitureRectanglesOverlap(a, b) {
+var validRect = (item) => item && ["x", "z", "w", "d", "rot"].every((key) => Number.isFinite(item[key])) && item.w > 0 && item.d > 0;
+function furnitureSupport(item, surfaces) {
+  if (!hasFurnitureFlag(item, "tabletop") || hasFurnitureFlag(item, "wallMount") || item.wallBacked === true || !validRect(item)) return null;
+  const rect = corners(item.x, item.z, item.w, item.d, item.rot);
+  let support = null, area = Infinity;
+  for (const other of surfaces ?? []) {
+    if (!other || other === item || !hasFurnitureFlag(other, "surface") || other.wallBacked === true || hasFurnitureFlag(other, "flat") || hasFurnitureFlag(other, "wallMount") || !validRect(other)) continue;
+    const c = Math.cos(other.rot), s = Math.sin(other.rot);
+    const inside = rect.every(([x, z]) => {
+      const dx = x - other.x, dz = z - other.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      return Math.abs(lx) <= other.w / 2 + EPS && Math.abs(lz) <= other.d / 2 + EPS;
+    });
+    if (inside && other.w * other.d < area) {
+      support = other;
+      area = other.w * other.d;
+    }
+  }
+  return support;
+}
+function snapFurnitureToSurface(item, surfaces) {
+  if (!hasFurnitureFlag(item, "tabletop") || !validRect(item)) return null;
+  const rel = item.rot;
+  let best = null, bestDistance = Infinity;
+  for (const surface of surfaces ?? []) {
+    if (!surface || surface === item || !hasFurnitureFlag(surface, "surface") || surface.wallBacked === true || hasFurnitureFlag(surface, "flat") || hasFurnitureFlag(surface, "wallMount") || !validRect(surface)) continue;
+    const sc = Math.cos(surface.rot), ss = Math.sin(surface.rot);
+    const dx = item.x - surface.x, dz = item.z - surface.z;
+    const lx = dx * sc - dz * ss, lz = dx * ss + dz * sc;
+    const delta = rel - surface.rot;
+    const dc = Math.cos(delta), ds = Math.sin(delta);
+    const ex = (item.w * Math.abs(dc) + item.d * Math.abs(ds)) / 2;
+    const ez = (item.w * Math.abs(ds) + item.d * Math.abs(dc)) / 2;
+    const limX = surface.w / 2 - ex, limZ = surface.d / 2 - ez;
+    if (limX < -EPS || limZ < -EPS) continue;
+    if (Math.abs(lx) > surface.w / 2 + ex + EPS || Math.abs(lz) > surface.d / 2 + ez + EPS) continue;
+    const cx = Math.min(Math.max(lx, -limX), limX);
+    const cz = Math.min(Math.max(lz, -limZ), limZ);
+    const distance = (cx - lx) ** 2 + (cz - lz) ** 2;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { x: surface.x + cx * sc + cz * ss, z: surface.z - cx * ss + cz * sc };
+    }
+  }
+  return best ? { ...item, ...best } : null;
+}
+var itemBase = (item, surfaces) => furnitureSupport(item, surfaces)?.h ?? 0;
+var heightOverlap = (a, b, surfaces) => {
+  const aBase = itemBase(a, surfaces), bBase = itemBase(b, surfaces);
+  const aH = Number.isFinite(a.h) && a.h > 0 ? a.h : 0;
+  const bH = Number.isFinite(b.h) && b.h > 0 ? b.h : 0;
+  return Math.min(aBase + aH, bBase + bH) - Math.max(aBase, bBase) > EPS;
+};
+function furnitureRectanglesOverlap(a, b, items = null) {
   if (a.id && b.id && a.id === b.id) return false;
-  if (a.flat || b.flat || a.wallMount || b.wallMount) return false;
-  if (!["x", "z", "w", "d", "rot"].every((key) => Number.isFinite(a[key]) && Number.isFinite(b[key])) || a.w <= 0 || a.d <= 0 || b.w <= 0 || b.d <= 0) return false;
+  if (hasFurnitureFlag(a, "flat") || hasFurnitureFlag(b, "flat") || hasFurnitureFlag(a, "wallMount") || hasFurnitureFlag(b, "wallMount")) return false;
+  if (!validRect(a) || !validRect(b)) return false;
+  if (items && !heightOverlap(a, b, surfaceItems(items))) return false;
   return overlaps(
     corners(a.x, a.z, a.w, a.d, a.rot),
     corners(b.x, b.z, b.w, b.d, b.rot)
@@ -466,7 +816,7 @@ function applyRoomOperation(room, operation) {
         return room.items.some((item) => item.id === built.item.id) ? room : { ...room, customPlan, items: [...room.items, built.item] };
       }
       if (room.planKey === CUSTOM_PLAN_KEY && !isRoomLayout({ ...room, items: [...room.items, operation.item] })) return room;
-      if (room.items.some((item) => furnitureRectanglesOverlap(item, operation.item))) return room;
+      if (room.items.some((item) => furnitureRectanglesOverlap(item, operation.item, [...room.items, operation.item]))) return room;
       if (!isRoomLayout({ ...room, items: [...room.items, operation.item] })) return room;
       return room.items.some((item) => item.id === operation.item.id) ? room : { ...room, items: [...room.items, operation.item] };
     case "remove": {
@@ -478,6 +828,7 @@ function applyRoomOperation(room, operation) {
           walls: room.customPlan.walls.filter((wall) => wall.id !== removed.wallId)
         }, items };
       }
+      if (removed?.surface === true && items.some((item, index) => items.slice(index + 1).some((other) => isWallBackedItem(item) && isWallBackedItem(other) || furnitureRectanglesOverlap(item, other, items)))) return room;
       return { ...room, items };
     }
     case "update":
@@ -495,14 +846,19 @@ function applyRoomOperation(room, operation) {
         if (isWallBackedItem(item)) {
           const next2 = { ...operation.type === "rotate" ? { ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) } : { ...item, ...operation.patch }, wallId: item.wallId, wallBacked: item.wallBacked, type: item.type };
           const synced = wallItemUpdate(next2, room.customPlan);
-          if (!synced || room.items.some((other) => other.id !== item.id && !isWallBackedItem(other) && furnitureRectanglesOverlap(synced.item, other))) return item;
+          if (!synced || room.items.some((other) => other.id !== item.id && !isWallBackedItem(other) && furnitureRectanglesOverlap(synced.item, other, room.items))) return item;
           wallUpdates.set(synced.wall.id, synced.wall);
           return synced.item;
         }
         const slide = room.planKey === CUSTOM_PLAN_KEY && operation.type === "update" && operation.slideAlongWalls === true && Object.keys(operation.patch).every((key) => ["x", "z"].includes(key));
         const bounded = constrainFurnitureToRoom(next, layoutPlan, slide ? item : void 0) ?? item;
-        return room.items.some((other) => other.id !== item.id && furnitureRectanglesOverlap(bounded, other)) ? item : bounded;
+        const snapped = bounded !== item && hasFurnitureFlag(item, "tabletop") ? snapFurnitureToSurface(bounded, surfaceItems(room.items)) ?? bounded : bounded;
+        const context = room.items.map((entry) => entry.id === item.id ? snapped : entry);
+        return context.some((other) => other.id !== item.id && furnitureRectanglesOverlap(snapped, other, context)) ? item : snapped;
       });
+      if (room.items.some((entry) => entry.id === operation.id && entry.surface === true) && items.some((item, index) => items.slice(index + 1).some((other) => isWallBackedItem(item) && isWallBackedItem(other) || furnitureRectanglesOverlap(item, other, items)))) {
+        return room;
+      }
       if (!wallUpdates.size) return { ...room, items };
       const customPlan = {
         ...room.customPlan,
@@ -529,7 +885,21 @@ function isRoomLayout(value) {
     "window",
     "frame",
     "plant",
+    "tablelamp",
     "washing",
+    "tvstand",
+    "aircon",
+    "vacuum",
+    "fan",
+    "humidifier",
+    "microwave",
+    "speaker",
+    "books",
+    "clock",
+    "monitor",
+    "laptop",
+    "desktop",
+    "keyboard",
     "floor",
     "hallfloor",
     "outlet"
@@ -540,7 +910,7 @@ function isRoomLayout(value) {
   if (!layoutValid) return false;
   return value.items.every((item, index) => value.items.slice(index + 1).every((other) => (
     // 壁家具どうしはT字・コーナーで接してよい。交差は配置時の壁判定が防ぐ。
-    isWallBackedItem(item) && isWallBackedItem(other) || !furnitureRectanglesOverlap(item, other)
+    isWallBackedItem(item) && isWallBackedItem(other) || !furnitureRectanglesOverlap(item, other, value.items)
   )));
 }
 function isRoomSnapshot(value) {
