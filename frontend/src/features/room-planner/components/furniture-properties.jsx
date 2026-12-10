@@ -2,6 +2,7 @@ import React from 'react';
 import { RotateCw } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { mountHeight } from '../utils/furniture';
+import { furnitureSupport, hasFurnitureFlag, surfaceItems } from '../utils/floor-plan-furniture';
 
 function DimensionInput({ active, dimension, label, update, disabled }) {
   const [draft, setDraft] = React.useState(active[dimension].toFixed(2));
@@ -21,6 +22,7 @@ function DimensionInput({ active, dimension, label, update, disabled }) {
 
 export function FurnitureProperties({
   active,
+  items = [],
   plan,
   rotate,
   update,
@@ -31,6 +33,8 @@ export function FurnitureProperties({
 }) {
   const roomNames = furnitureRoomNames(active, plan);
   const dimensions = [['w', '幅 (W)'], ['d', '奥行 (D)'], ['h', '高さ (H)']];
+  const support = hasFurnitureFlag(active, 'tabletop')
+    ? furnitureSupport(active, surfaceItems(items)) : null;
   return <div className="properties">
       <div className="property-title"><div><h3>{active ? active.name : '家具を選択してください'}</h3>{active && roomNames.length > 0 && <p className="property-room-name">部屋：{roomNames.join('・')}</p>}</div>{active && <button className="rotate-btn" disabled={!editable} onClick={rotate}><RotateCw size={15} /> 90° 回転</button>}</div>
       {active ? <fieldset className="property-grid" disabled={!editable} aria-label="家具のプロパティ">
@@ -49,6 +53,7 @@ export function FurnitureProperties({
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}
       </fieldset> : <div className="empty-property">カタログから追加するか、画面内の家具を選択してください。</div>}
+      {active && support && <p className="property-note">設置面：{support.name}の天板（はみ出すと床に戻ります）</p>}
       {active && !canResize && <p className="property-note">家具のサイズ変更は個人編集で利用できます。共有中は変更できません。</p>}
     </div>;
 }

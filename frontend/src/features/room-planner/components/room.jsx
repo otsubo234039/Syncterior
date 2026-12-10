@@ -26,7 +26,7 @@ export function Room({
         <span className="room-name-3d" title={room.name}>{room.name}</span>
       </Html>;
     })}
-    {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable} />)}
+    {items.map(item => <Furniture key={item.id} item={item} items={items} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable} />)}
   </group>;
   const p = plans[planKey],
     wall = .09,
@@ -61,7 +61,7 @@ export function Room({
       pos: [p.w / 2, -.035, 0],
       size: [.1, .01, p.d]
     }].map((m, i) => <mesh key={i} position={m.pos}><boxGeometry args={m.size} /><meshBasicMaterial color="#6d7d74" /></mesh>)}
-  {items.map(item => <Furniture key={item.id} item={item} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable} />)}
+  {items.map(item => <Furniture key={item.id} item={item} items={items} selected={selected === item.id} onSelect={setSelected} onMove={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable} />)}
   <ContactShadows position={[0, -.02, 0]} opacity={.22} scale={Math.max(p.w, p.d) * 1.5} blur={2.5} far={3} />
  </group>;
 }
