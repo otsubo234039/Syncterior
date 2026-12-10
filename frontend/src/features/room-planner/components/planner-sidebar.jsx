@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AppWindow, Armchair, BedDouble, Box, BrickWall, DoorOpen, Flower2, Frame, Lamp, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Square, Trash2, Tv, WashingMachine } from 'lucide-react';
+import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, BrickWall, Brush, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive, Keyboard, Lamp, LampDesk, Laptop, Microwave, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Speaker, Square, SquareStack, Trash2, Tv, WashingMachine } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
 import { surfacePresets, wallModes } from '../data/surfaces';
@@ -10,6 +10,7 @@ const furnitureIcons = {
   desk: Monitor,
   chair: Armchair,
   tv: Tv,
+  tvstand: SquareStack,
   fridge: Refrigerator,
   lamp: Lamp,
   rug: RectangleHorizontal,
@@ -17,12 +18,25 @@ const furnitureIcons = {
   window: AppWindow,
   frame: Frame,
   plant: Flower2,
+  tablelamp: LampDesk,
   washing: WashingMachine,
   partition: BrickWall,
   doorwall: DoorOpen,
   floor: Square,
   hallfloor: Rows2,
-  outlet: Plug
+  outlet: Plug,
+  aircon: AirVent,
+  vacuum: Brush,
+  fan: Fan,
+  humidifier: Droplets,
+  microwave: Microwave,
+  speaker: Speaker,
+  books: BookOpen,
+  clock: AlarmClock,
+  monitor: Monitor,
+  laptop: Laptop,
+  desktop: HardDrive,
+  keyboard: Keyboard
 };
 export function PlannerSidebar({
   plan,

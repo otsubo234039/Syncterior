@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isRoomLayout } from '../utils/room-state';
-import { findFurniturePosition, furnitureRectanglesOverlap } from '../utils/floor-plan-furniture';
+import { findFurniturePosition, furnitureRectanglesOverlap, hasFurnitureFlag, snapFurnitureToSurface, surfaceItems } from '../utils/floor-plan-furniture';
 import { plans } from '../data/plans';
 import { initialFurniture, uid } from '../utils/furniture';
 import { createRoomSession } from '../utils/room-session';
@@ -351,7 +351,10 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       : { ...before, ...operation.patch };
     const bounded = constrainFurnitureToRoom(next, room.customPlan ?? plans[room.planKey],
       operation.slideAlongWalls ? before : undefined);
-    const overlapping = bounded && room.items.some(other => furnitureRectanglesOverlap(bounded, other));
+    const snapped = bounded && hasFurnitureFlag(before, 'tabletop')
+      ? snapFurnitureToSurface(bounded, surfaceItems(room.items)) ?? bounded : bounded;
+    const context = snapped ? room.items.map(entry => entry.id === before.id ? snapped : entry) : room.items;
+    const overlapping = snapped && context.some(other => furnitureRectanglesOverlap(snapped, other, context));
     const accepted = dispatchRoomOperation(operation);
     const action = operation.type === 'rotate' ? '回転' : '移動';
     setPlacementError(!accepted ? '' : overlapping

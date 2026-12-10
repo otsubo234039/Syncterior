@@ -3,10 +3,10 @@ import { catalog } from '../../src/features/room-planner/data/catalog.js';
 
 // 家具カタログはカテゴリタブで絞り込まれるため、追加前に該当タブを開く。
 export async function addCatalogItem(page, name) {
-  const entry = catalog.find(item => item.name.startsWith(name));
+  const entry = catalog.find(item => item.name === name) ?? catalog.find(item => item.name.startsWith(name));
   if (!entry) throw new Error(`カタログに「${name}」がありません`);
   await page.getByRole('tab', { name: entry.category, exact: true }).click();
-  await page.locator('.catalog').getByRole('button', { name: new RegExp(`^${entry.name}`) }).click();
+  await page.locator('.catalog').getByRole('button', { name: `${entry.name} ＋`, exact: true }).click();
 }
 
 export async function enterLayout(page) {

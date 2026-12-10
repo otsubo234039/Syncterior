@@ -1,9 +1,9 @@
-export const categories = ['リビング', '寝室', 'キッチン・水回り', 'インテリア', '造作'];
+export const categories = ['リビング・インテリア', '寝室', '家電', '造作'];
 
 export const catalog = [{
   type: 'sofa',
   name: '2人掛けソファ',
-  category: 'リビング',
+  category: 'リビング・インテリア',
   w: 1.6,
   d: .82,
   h: .78,
@@ -19,7 +19,8 @@ export const catalog = [{
 }, {
   type: 'table',
   name: 'ローテーブル',
-  category: 'リビング',
+  category: 'リビング・インテリア',
+  surface: true,
   w: 1.0,
   d: .55,
   h: .38,
@@ -28,6 +29,7 @@ export const catalog = [{
   type: 'desk',
   name: 'デスク',
   category: '寝室',
+  surface: true,
   w: 1.2,
   d: .6,
   h: .74,
@@ -35,23 +37,33 @@ export const catalog = [{
 }, {
   type: 'chair',
   name: 'ダイニングチェア',
-  category: 'リビング',
+  category: 'リビング・インテリア',
   w: .48,
   d: .5,
   h: .82,
   color: '#d1a879'
 }, {
-  type: 'tv',
-  name: 'テレビ台＋TV',
-  category: 'リビング',
+  type: 'tvstand',
+  name: 'テレビ台',
+  category: '家電',
+  surface: true,
   w: 1.2,
   d: .36,
-  h: .72,
-  color: '#5c6268'
+  h: .4,
+  color: '#6e5138'
+}, {
+  type: 'tv',
+  name: 'テレビ',
+  category: '家電',
+  tabletop: true,
+  w: 1.0,
+  d: .06,
+  h: .55,
+  color: '#25292d'
 }, {
   type: 'fridge',
   name: '冷蔵庫',
-  category: 'キッチン・水回り',
+  category: '家電',
   w: .62,
   d: .68,
   h: 1.75,
@@ -59,7 +71,7 @@ export const catalog = [{
 }, {
   type: 'lamp',
   name: 'フロアランプ',
-  category: 'リビング',
+  category: 'リビング・インテリア',
   w: .32,
   d: .32,
   h: 1.55,
@@ -67,7 +79,7 @@ export const catalog = [{
 }, {
   type: 'rug',
   name: 'ラグ',
-  category: 'インテリア',
+  category: 'リビング・インテリア',
   flat: true,
   w: 1.8,
   d: 1.2,
@@ -76,7 +88,7 @@ export const catalog = [{
 }, {
   type: 'carpet',
   name: 'カーペット',
-  category: 'インテリア',
+  category: 'リビング・インテリア',
   flat: true,
   w: .9,
   d: 1.8,
@@ -85,7 +97,7 @@ export const catalog = [{
 }, {
   type: 'window',
   name: '窓',
-  category: 'インテリア',
+  category: 'リビング・インテリア',
   wallMount: true,
   w: 1.2,
   d: .08,
@@ -94,7 +106,7 @@ export const catalog = [{
 }, {
   type: 'frame',
   name: '額縁',
-  category: 'インテリア',
+  category: 'リビング・インテリア',
   wallMount: true,
   w: .55,
   d: .05,
@@ -103,15 +115,25 @@ export const catalog = [{
 }, {
   type: 'plant',
   name: '観葉植物',
-  category: 'インテリア',
+  category: 'リビング・インテリア',
+  tabletop: true,
   w: .42,
   d: .42,
   h: 1.1,
   color: '#5d7a4e'
 }, {
+  type: 'tablelamp',
+  name: '卓上ランプ',
+  category: 'リビング・インテリア',
+  tabletop: true,
+  w: .18,
+  d: .18,
+  h: .42,
+  color: '#d9b380'
+}, {
   type: 'washing',
   name: '洗濯機',
-  category: 'キッチン・水回り',
+  category: '家電',
   w: .55,
   d: .55,
   h: .85,
@@ -161,4 +183,110 @@ export const catalog = [{
   d: .05,
   h: .14,
   color: '#e8e6e0'
+}, {
+  type: 'aircon',
+  name: 'エアコン',
+  category: '家電',
+  wallMount: true,
+  mountY: 2.1,
+  w: .9,
+  d: .28,
+  h: .32,
+  color: '#e8ecee'
+}, {
+  type: 'vacuum',
+  name: '掃除機',
+  category: '家電',
+  w: .34,
+  d: .4,
+  h: .95,
+  color: '#5c6268'
+}, {
+  type: 'fan',
+  name: '扇風機',
+  category: '家電',
+  w: .42,
+  d: .42,
+  h: .85,
+  color: '#dfe3e6'
+}, {
+  type: 'humidifier',
+  name: '加湿器',
+  category: '家電',
+  tabletop: true,
+  w: .22,
+  d: .22,
+  h: .35,
+  color: '#bcd0d8'
+}, {
+  type: 'microwave',
+  name: '電子レンジ',
+  category: '家電',
+  tabletop: true,
+  w: .5,
+  d: .4,
+  h: .3,
+  color: '#d7dcdf'
+}, {
+  type: 'speaker',
+  name: 'スピーカー',
+  category: '家電',
+  tabletop: true,
+  w: .18,
+  d: .18,
+  h: .24,
+  color: '#3c4043'
+}, {
+  type: 'books',
+  name: '本・書類',
+  category: 'リビング・インテリア',
+  tabletop: true,
+  w: .32,
+  d: .24,
+  h: .14,
+  color: '#8a5a44'
+}, {
+  type: 'clock',
+  name: '置き時計',
+  category: 'リビング・インテリア',
+  tabletop: true,
+  w: .16,
+  d: .1,
+  h: .2,
+  color: '#4c4f52'
+}, {
+  type: 'monitor',
+  name: 'モニター',
+  category: '家電',
+  tabletop: true,
+  w: .55,
+  d: .2,
+  h: .45,
+  color: '#2c2f33'
+}, {
+  type: 'laptop',
+  name: 'ノートPC',
+  category: '家電',
+  tabletop: true,
+  w: .34,
+  d: .23,
+  h: .22,
+  color: '#3c4147'
+}, {
+  type: 'desktop',
+  name: 'PC本体',
+  category: '家電',
+  w: .22,
+  d: .48,
+  h: .45,
+  color: '#dfe3e6'
+}, {
+  type: 'keyboard',
+  name: 'キーボード',
+  category: '家電',
+  tabletop: true,
+  w: .45,
+  d: .15,
+  h: .03,
+  color: '#3c4147'
 }];
