@@ -54,8 +54,10 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
   }, [memoOpen]);
 
   function selectWorkspaceMode(mode) {
-    planner.setWorkspaceMode(mode);
-    setMenuOpen(false);
+    let changed = true;
+    if (mode === 'layout') changed = planner.enterLayout();
+    else planner.setWorkspaceMode(mode);
+    if (changed) setMenuOpen(false);
   }
 
   function closeMemo() {

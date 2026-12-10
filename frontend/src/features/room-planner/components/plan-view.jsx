@@ -1,9 +1,10 @@
 import React, { useEffect, useRef } from 'react';
 import { PlanGrid } from './plan-grid';
+import { roomLabelPoint } from '../utils/drawing-annotations';
 import { panPlanView, zoomPlanView } from '../utils/plan-view-zoom';
 
 // SVGのY軸をワールドのZ軸に合わせる。Three.jsのY回転は図面では逆向き。
-export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, showGrid = true, preview = false, zoom = 1, zoomFocus = [0.5, 0.5], onZoomAnchorChange, onViewChange }) {
+export function PlanView({ planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, showGrid = true, showRoomNames = true, preview = false, zoom = 1, zoomFocus = [0.5, 0.5], onZoomAnchorChange, onViewChange }) {
   const svg = useRef(null);
   const drag = useRef(null);
   const pointers = useRef(new Map());
@@ -168,6 +169,11 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
         </g>;
       })}
     </> : <rect x={-plan.w / 2} y={-plan.d / 2} width={plan.w} height={plan.d} fill="#fff" fillOpacity=".2" stroke="#46554c" strokeWidth=".09" />}
+    {showRoomNames && plan.annotations?.rooms?.map(room => {
+      const [x, y] = roomLabelPoint(room.points);
+      return <text key={room.id} className="room-name-label plan-room-name" x={x - plan.w / 2} y={y - plan.d / 2}
+        textAnchor="middle" dominantBaseline="middle" fontSize=".4" pointerEvents="none">{room.name}</text>;
+    })}
     {items.filter(item => item.wallBacked !== true).map(item => <g key={item.id} role={preview ? undefined : "button"} tabIndex={preview ? undefined : 0} aria-label={preview ? item.name : `${item.name}を選択`} aria-pressed={preview ? undefined : selected === item.id}
       className="plan-furniture" transform={`translate(${item.x} ${item.z})`}
       onKeyDown={event => { if (preview) return; if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(item.id); } }}

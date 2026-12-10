@@ -18,7 +18,7 @@ export function paddleOcrAssets({modelDirectory=join(dirname(fileURLToPath(impor
       const result={};
       for(const model of roomNameModels){
         const bytes=await readFile(join(modelDirectory,model.name));
-        if(digest(bytes)!==model.sha256)throw Error(`室名OCRモデル ${model.name} のチェックサムが一致しません。`);
+        if(digest(bytes)!==model.sha256)throw Error(`部屋名OCRモデル ${model.name} のチェックサムが一致しません。`);
         result[model.name]=bytes;
       }
       const worker=(await readdir(join(sdk,'assets'))).filter(name=>/^worker-entry-.*\.js$/.test(name));

@@ -40,10 +40,20 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
       await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
       expect(await saved(page)).toBe(beforeSave);
       await right.hover(); await page.mouse.down();
-      // フォーカス移動によるblurに頼らず、押している最中のアンマウントを確認する。
+      // フォーカス移動によるblurに頼らず、押している最中の非表示化で停止する。
       await page.getByRole('button', { name: '平面図', exact: true }).evaluate(button => button.click());
-      await expect(canvas).toHaveCount(0); await page.mouse.up();
+      await expect(canvas).toBeHidden();
+      await expect(page.getByLabel('部屋の平面図', { exact: true })).toBeVisible();
+      await expect(page.getByRole('group', { name: '視点の平行移動', exact: true })).toHaveCount(0);
+      await waitForSceneToSettle(page);
+      await page.mouse.up();
       await page.getByRole('button', { name: '3D', exact: true }).click(); await waitForSceneToSettle(page);
+      await expect(canvas).toBeVisible();
+      const stopped = await canvas.screenshot();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await waitForSceneToSettle(page);
+      expect(stopped.equals(await canvas.screenshot()), '3Dへ戻っても長押し移動が再開しない').toBe(true);
+      expect(await saved(page)).toBe(beforeSave);
     });
   });
 }
