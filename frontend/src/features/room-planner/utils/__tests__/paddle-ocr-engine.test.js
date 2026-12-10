@@ -28,7 +28,7 @@ test('認識中に中止してもフレームを解放し、SDKの未完了Promi
 test('初期化の時間切れはWorkerと全ての待機を終了する',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});const init=defer(),f=fixture(t,{init:init.promise});const job=f.engine.initialize();const rejected=assert.rejects(job,/時間内/);await tick();t.mock.timers.tick(60_000);await rejected;assert.equal(f.workers[0].ended,1);
 });
-test('中止済みではエンジンを作らず、不正な応答を室名として扱わない',async t=>{
+test('中止済みではエンジンを作らず、不正な応答を部屋名として扱わない',async t=>{
  const f=fixture(t);f.engine.dispose();await assert.rejects(f.engine.initialize(),{name:'AbortError'});assert.equal(f.created,0);
  const g=fixture(t,{predict:()=>Promise.resolve([{image:{width:1,height:1},items:[]}])});await assert.rejects(g.engine.recognize(image,points),/応答が不正/);assert.equal(g.released,1);g.engine.dispose();
 });
