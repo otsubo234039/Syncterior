@@ -70,6 +70,6 @@ function FramePlan({ planKey, plan, active }) {
     controls.maxDistance = view.maxDistance;
     controls.maxPolarAngle = view.maxPolarAngle;
     controls.update(); invalidate();
-  }, [planKey, plan.w, plan.d, plan.h, camera.aspect, camera, controls, invalidate, active]);
+  }, [planKey, plan.w, plan.d, plan.h, camera, controls, invalidate, active]);
   return null;
 }
