@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isRoomLayout } from '../utils/room-state';
-import { findFurniturePosition, furnitureRectanglesOverlap } from '../utils/floor-plan-furniture';
+import { findFurniturePosition, furnitureRectanglesOverlap, hasFurnitureFlag, snapFurnitureToSurface, surfaceItems } from '../utils/floor-plan-furniture';
 import { plans } from '../data/plans';
 import { initialFurniture, uid } from '../utils/furniture';
 import { createRoomSession } from '../utils/room-session';
@@ -351,7 +351,10 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       : { ...before, ...operation.patch };
     const bounded = constrainFurnitureToRoom(next, room.customPlan ?? plans[room.planKey],
       operation.slideAlongWalls ? before : undefined);
-    const overlapping = bounded && room.items.some(other => furnitureRectanglesOverlap(bounded, other));
+    const snapped = bounded && hasFurnitureFlag(before, 'tabletop')
+      ? snapFurnitureToSurface(bounded, surfaceItems(room.items)) ?? bounded : bounded;
+    const context = snapped ? room.items.map(entry => entry.id === before.id ? snapped : entry) : room.items;
+    const overlapping = snapped && context.some(other => furnitureRectanglesOverlap(snapped, other, context));
     const accepted = dispatchRoomOperation(operation);
     const action = operation.type === 'rotate' ? '回転' : '移動';
     setPlacementError(!accepted ? '' : overlapping
@@ -449,6 +452,15 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     setWorkspaceMode('layout');
     return true;
   };
+  const enterLayout = () => {
+    if (savedDrawing && savedDrawingId === drawing.drawingId && !drawingDirty) {
+      if (!preserveDrawingItems && items.length > 0
+        && !window.confirm('保存済みの別図面を反映すると、現在の家具配置はリセットされます。続けますか？')) return false;
+      return generateFromDrawing(savedDrawing);
+    }
+    setWorkspaceMode('layout');
+    return true;
+  };
 
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
@@ -465,7 +477,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     furnitureImport, readFurnitureFile, updateFurnitureDraft, importFurniture, cancelFurnitureImport,
     furnitureGeneration,
     roomNameIndex, workspaceMode, setWorkspaceMode, drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, preserveDrawingItems,
-    replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing,
+    replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing, enterLayout,
     updateDrawing: (value, generation) => {
       if (collaboration.status === 'local') setDrawing(previous => previous.generation === generation
         ? { ...previous, plan: value, modified: true } : previous);

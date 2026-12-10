@@ -1,0 +1,249 @@
+// /rooms の Lambda(src/index.mjs)の自動テスト。
+// 本物の DynamoDB の代わりに、メモリの中の小さな「にせ DynamoDB」を使う。
+// AWS にはつながないので、何度実行してもお金もデータも動かない。
+//
+//   cd backend
+//   npm install   (初回だけ)
+//   npm test
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { makeHandler } from "../src/index.mjs";
+
+// ---- にせ DynamoDB(GetCommand / PutCommand と条件付き書き込みだけ) ----
+const makeFakeDb = () => {
+  const rows = new Map();
+  const conditionFailed = () => Object.assign(new Error("条件に合いません"), { name: "ConditionalCheckFailedException" });
+  const send = async (command) => {
+    const input = structuredClone(command.input);
+    const kind = command.constructor.name;
+    if (kind === "GetCommand") return { Item: structuredClone(rows.get(input.Key.id)) };
+    if (kind === "PutCommand") {
+      const current = rows.get(input.Item.id);
+      if (input.ConditionExpression === "attribute_not_exists(id)" && current) throw conditionFailed();
+      if (input.ConditionExpression === "revision = :r" && current?.revision !== input.ExpressionAttributeValues[":r"]) {
+        throw conditionFailed();
+      }
+      rows.set(input.Item.id, input.Item);
+      return {};
+    }
+    throw new Error(`にせ DB が知らない命令です: ${kind}`);
+  };
+  return { rows, send };
+};
+
+const setup = () => {
+  const db = makeFakeDb();
+  const handler = makeHandler(db.send);
+  const call = async (httpMethod, resource, { id, body, origin = "http://localhost:5173" } = {}) => {
+    const res = await handler({
+      httpMethod,
+      resource,
+      pathParameters: id === undefined ? null : { id },
+      headers: { origin },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    });
+    return { ...res, json: res.body ? JSON.parse(res.body) : undefined };
+  };
+  const create = (body) => call("POST", "/rooms", { body });
+  const get = (id) => call("GET", "/rooms/{id}", { id });
+  let n = 0;
+  const op = (id, operation, { planVersion = 0, opId = `op-${++n}` } = {}) =>
+    call("POST", "/rooms/{id}/operations", { id, body: { id: opId, planVersion, operation } });
+  return { db, call, create, get, op };
+};
+
+// フロントのカタログ(data/catalog.js)に合わせた家具
+const sofa = { id: "sofa-1", type: "sofa", name: "ソファ", w: 1.8, d: 0.85, h: 0.8, color: "#7b8a8b", x: -1, z: -1, rot: 0 };
+const table = { id: "table-1", type: "table", name: "テーブル", w: 1.0, d: 0.6, h: 0.45, color: "#a0785a", x: 1, z: 1, rot: 0 };
+const rug = { id: "rug-1", type: "rug", name: "ラグ", flat: true, w: 1.8, d: 1.2, h: 0.03, color: "#b7a184", x: -1, z: -1, rot: 0 };
+
+test("部屋を作ると 201 で、32 文字の ID・revision 0・空のメモが返る", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", items: [sofa] });
+  assert.equal(res.statusCode, 201);
+  assert.match(res.json.id, /^[a-zA-Z0-9_-]{32}$/);
+  assert.equal(res.json.revision, 0);
+  assert.equal(res.json.planVersion, 0);
+  assert.equal(res.json.memo, "");
+  assert.deepEqual(res.json.appliedOperationIds, []);
+});
+
+test("作った部屋を取得すると同じ中身が返る", async () => {
+  const { create, get } = setup();
+  const created = await create({ planKey: "1ldk", items: [sofa, table], memo: "搬入経路を確認" });
+  const res = await get(created.json.id);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(res.json, created.json);
+});
+
+test("ラグ(flat)は他の家具と重ねて置けて、flat も保存される", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", items: [sofa, rug] });
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.json.items.find((i) => i.id === "rug-1").flat, true);
+});
+
+test("ふつうの家具どうしが重なった部屋は 400 で断る", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", items: [sofa, { ...table, x: -1, z: -1 }] });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /家具の配置が不正です/);
+});
+
+test("図面で描いた間取り(custom)は 400 で、準備中と伝える", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "custom", items: [] });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /図面で描いた間取りの共有は準備中です/);
+});
+
+test("共有できない家具(仕切り壁)は 400 で断る", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", items: [{ ...table, id: "p-1", type: "partition" }] });
+  assert.equal(res.statusCode, 400);
+});
+
+test("知らない項目が付いた家具は黙って捨てずに 400 で断る", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", items: [{ ...sofa, secret: 1 }] });
+  assert.equal(res.statusCode, 400);
+});
+
+test("メモは 2000 文字まで受け付け、2001 文字は 400", async () => {
+  const { create } = setup();
+  assert.equal((await create({ planKey: "studio", items: [], memo: "あ".repeat(2000) })).statusCode, 201);
+  const res = await create({ planKey: "studio", items: [], memo: "あ".repeat(2001) });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /2000 文字以内/);
+});
+
+test("JSON が壊れていたら 400", async () => {
+  const { create } = setup();
+  const res = await create("{こわれた");
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /JSON/);
+});
+
+test("家具の追加・移動・回転・削除が反映され、revision が 1 ずつ増える", async () => {
+  const { create, op, get } = setup();
+  const { id } = (await create({ planKey: "family", items: [sofa] })).json;
+  assert.equal((await op(id, { type: "add", item: table })).statusCode, 200);
+  assert.equal((await op(id, { type: "update", id: "table-1", patch: { x: 2, z: 2 } })).statusCode, 200);
+  assert.equal((await op(id, { type: "rotate", id: "table-1" })).statusCode, 200);
+  assert.equal((await op(id, { type: "remove", id: "sofa-1" })).statusCode, 200);
+  const room = (await get(id)).json;
+  assert.equal(room.revision, 4);
+  assert.deepEqual(room.items.map((i) => i.id), ["table-1"]);
+  assert.equal(room.items[0].x, 2);
+  assert.notEqual(room.items[0].rot, 0);
+});
+
+test("サイズ変更(w / d / h)が保存される", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "family", items: [table] })).json;
+  const res = await op(id, { type: "update", id: "table-1", patch: { w: 2 } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json.items[0].w, 2);
+});
+
+test("set-memo でメモが変わり、取得しても残る", async () => {
+  const { create, op, get } = setup();
+  const { id } = (await create({ planKey: "studio", items: [] })).json;
+  assert.equal((await op(id, { type: "set-memo", memo: "カーテンを測る" })).statusCode, 200);
+  assert.equal((await get(id)).json.memo, "カーテンを測る");
+});
+
+test("重なる位置への移動は、フロントと同じく何もせずに確定する", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "family", items: [sofa, table] })).json;
+  const res = await op(id, { type: "update", id: "table-1", patch: { x: -1, z: -1 } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json.items.find((i) => i.id === "table-1").x, 1);
+  assert.equal(res.json.revision, 1);
+});
+
+test("同じ操作 ID を 2 回送っても 1 回しか適用しない(再送)", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "family", items: [table] })).json;
+  const first = await op(id, { type: "rotate", id: "table-1" }, { opId: "same" });
+  const again = await op(id, { type: "rotate", id: "table-1" }, { opId: "same" });
+  assert.equal(again.statusCode, 200);
+  assert.deepEqual(again.json, first.json);
+  assert.equal(again.json.revision, 1);
+});
+
+test("change-plan で間取りが変わり planVersion が上がる。古い planVersion の操作は 409", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "studio", items: [sofa] })).json;
+  const changed = await op(id, { type: "change-plan", planKey: "1ldk", items: [table] });
+  assert.equal(changed.statusCode, 200);
+  assert.equal(changed.json.planKey, "1ldk");
+  assert.equal(changed.json.planVersion, 1);
+  const stale = await op(id, { type: "remove", id: "table-1" }, { planVersion: 0 });
+  assert.equal(stale.statusCode, 409);
+  assert.equal(stale.json.snapshot.planVersion, 1);
+});
+
+test("change-plan で家具が重なる中身は 400", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "studio", items: [] })).json;
+  const res = await op(id, { type: "change-plan", planKey: "1ldk", items: [sofa, { ...table, x: -1, z: -1 }] });
+  assert.equal(res.statusCode, 400);
+});
+
+test("同時に書き込んで負けても、読み直して両方の変更が残る", async () => {
+  const { db, create, op, get } = setup();
+  const { id } = (await create({ planKey: "family", items: [sofa, table] })).json;
+  // 1 回目の書き込みの直前に、別の人の変更が割り込んだことにする
+  const original = db.send;
+  let interrupted = false;
+  const handlerWithRace = makeHandler(async (command) => {
+    if (!interrupted && command.constructor.name === "PutCommand") {
+      interrupted = true;
+      const row = db.rows.get(id);
+      db.rows.set(id, { ...row, revision: row.revision + 1, memo: "別の人のメモ", appliedOperationIds: [...row.appliedOperationIds, "other"] });
+    }
+    return original(command);
+  });
+  const res = await handlerWithRace({
+    httpMethod: "POST",
+    resource: "/rooms/{id}/operations",
+    pathParameters: { id },
+    headers: {},
+    body: JSON.stringify({ id: "mine", planVersion: 0, operation: { type: "rotate", id: "table-1" } }),
+  });
+  assert.equal(res.statusCode, 200);
+  const room = (await get(id)).json;
+  assert.equal(room.memo, "別の人のメモ");
+  assert.deepEqual(room.appliedOperationIds, ["other", "mine"]);
+  assert.equal(room.revision, 2);
+});
+
+test("memo がない古い部屋も、空のメモとして返す", async () => {
+  const { db, get } = setup();
+  const id = "a".repeat(32);
+  db.rows.set(id, { id, revision: 3, planVersion: 0, planKey: "studio", items: [], appliedOperationIds: [] });
+  const res = await get(id);
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json.memo, "");
+});
+
+test("ない部屋・形のおかしい ID は 404", async () => {
+  const { get } = setup();
+  assert.equal((await get("b".repeat(32))).statusCode, 404);
+  assert.equal((await get("short")).statusCode, 404);
+});
+
+test("CORS: 許可した画面には自分のオリジンを返し、OPTIONS は 204", async () => {
+  const { call } = setup();
+  const local = await call("OPTIONS", "/rooms", { origin: "http://localhost:5173" });
+  assert.equal(local.statusCode, 204);
+  assert.equal(local.headers["Access-Control-Allow-Origin"], "http://localhost:5173");
+  const other = await call("OPTIONS", "/rooms", { origin: "https://evil.example" });
+  assert.equal(other.headers["Access-Control-Allow-Origin"], "https://syncterior.vercel.app");
+});
+
+test("知らないパスは 404", async () => {
+  const { call } = setup();
+  assert.equal((await call("DELETE", "/rooms/{id}", { id: "c".repeat(32) })).statusCode, 404);
+});

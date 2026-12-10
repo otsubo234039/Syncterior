@@ -9,7 +9,7 @@ async function room(page, name = 'リビング') {
   await page.getByRole('button', { name: '部屋を登録', exact: true }).click();
   await page.getByRole('button', { name: '輪郭を描き直す', exact: true }).click();
   for (const p of [[1,1],[5,1],[5,4],[1,4]]) await pickEditPoint(page, p);
-  await page.getByLabel('室名', { exact: true }).fill(name);
+  await page.getByLabel('部屋名', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'この部屋を登録', exact: true }).click();
   await page.getByRole('button',{name:'選択・線や頂点を動かす',exact:true}).click();
   await page.getByRole('button', { name: `部屋1：${name}を選択`, exact: true }).press('Enter');
@@ -57,7 +57,7 @@ test('距離を測って点を調整・取消しても図面保存と家具配�
   expect(await saved(page)).toEqual(before);
 });
 
-test('室名・面積・斜めの寸法線を記録し表示切替・保存・JSON往復で復元できる', async ({ page }) => {
+test('部屋名・面積・斜めの寸法線を記録し表示切替・保存・JSON往復で復元できる', async ({ page }) => {
   await page.goto('/planner');
   await room(page); await dimension(page);
   await expect(editDrawing(page).getByText('リビング', { exact: true })).toBeVisible();
@@ -73,7 +73,7 @@ test('室名・面積・斜めの寸法線を記録し表示切替・保存・JS
   }
   expect(plan.floors[0].points).toEqual([[0,0],[8,0],[8,6],[0,6]]);
   expect(plan.walls).toEqual([]); expect(before.room).toBeNull();
-  for (const [label, text] of [['室名を表示','リビング'], ['部屋の面積を表示','12.00 m²'], ['寸法線を表示','5.00 m']]) {
+  for (const [label, text] of [['部屋名を表示','リビング'], ['部屋の面積を表示','12.00 m²'], ['寸法線を表示','5.00 m']]) {
     await page.getByLabel(label, { exact: true }).uncheck();
     await expect(editDrawing(page).getByText(text, { exact: true })).toHaveCount(0);
     await page.getByLabel(label, { exact: true }).check();
@@ -112,8 +112,8 @@ test('室名・面積・斜めの寸法線を記録し表示切替・保存・JS
 
 test('部屋名と輪郭・寸法の端点を編集し、ドラッグの取消・Undo・Redo・削除ができる', async ({ page }) => {
   await page.goto('/planner'); await room(page);
-  await page.getByLabel('選択した部屋の室名', { exact: true }).fill('寝室');
-  await page.getByRole('button', { name: '室名を更新', exact: true }).click();
+  await page.getByLabel('選択した部屋名', { exact: true }).fill('寝室');
+  await page.getByRole('button', { name: '部屋名を更新', exact: true }).click();
   await expect(editDrawing(page).getByText('寝室', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: '部屋の頂点1', exact: true }).focus(); await page.keyboard.press('Shift+ArrowLeft');
   await expect(editDrawing(page).getByText('12.15 m²', { exact: true })).toBeVisible();
@@ -136,7 +136,26 @@ test('部屋名と輪郭・寸法の端点を編集し、ドラッグの取消�
   await expect(editDrawing(page).getByText('寝室', { exact: true })).toHaveCount(0);
 });
 
-test('自己交差した部屋や空白の室名を記録せず、画像から変換した図面にも注釈を付けられる', async ({ page }) => {
+test('部屋名の登録・変更は10文字までに制限される', async ({ page }) => {
+  const name = '室'.repeat(10);
+  await page.goto('/planner');
+  await room(page, name);
+  const renameInput = page.getByLabel('選択した部屋名', { exact: true });
+  await expect(renameInput).toHaveAttribute('maxlength', '10');
+  await renameInput.fill('室'.repeat(11));
+  await expect(renameInput).toHaveValue(name);
+  await page.getByRole('button', { name: '部屋名を更新', exact: true }).click();
+  await expect(editDrawing(page).getByText(name, { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '図面を保存', exact: true }).click();
+  expect(JSON.parse((await saved(page)).drawing).plan.annotations.rooms[0].name).toBe(name);
+  await page.getByRole('button', { name: '部屋を登録', exact: true }).click();
+  const registrationInput = page.getByLabel('部屋名', { exact: true });
+  await expect(registrationInput).toHaveAttribute('maxlength', '10');
+  await registrationInput.fill('室'.repeat(11));
+  await expect(registrationInput).toHaveValue(name);
+});
+
+test('自己交差した部屋や空白の部屋名を記録せず、画像から変換した図面にも注釈を付けられる', async ({ page }) => {
   await page.goto('/planner'); await importDrawingImage(page);
   await page.getByRole('button', { name: '部屋を登録', exact: true }).click();
   await page.getByRole('button', { name: '輪郭を描き直す', exact: true }).click();
@@ -144,13 +163,13 @@ test('自己交差した部屋や空白の室名を記録せず、画像から�
   await expect(save).toBeDisabled();
   // 画像変換後も実寸8×6以内の点を使用する。
   for (const p of [[1,1],[3,3],[3,1],[1,3]]) await pickEditPoint(page, p);
-  await page.getByLabel('室名', { exact: true }).fill('居間');
+  await page.getByLabel('部屋名', { exact: true }).fill('居間');
   await expect(save).toBeDisabled();
   await expect(page.getByRole('status').filter({ hasText: '辺の交差や点の間隔' })).toBeVisible();
   await page.getByRole('button', { name: '輪郭を描き直す', exact: true }).click();
   for (const p of [[1,1],[3,1],[3,3],[1,3]]) await pickEditPoint(page, p);
-  await page.getByLabel('室名', { exact: true }).fill('  '); await expect(save).toBeDisabled();
-  await page.getByLabel('室名', { exact: true }).fill('居間'); await save.click();
+  await page.getByLabel('部屋名', { exact: true }).fill('  '); await expect(save).toBeDisabled();
+  await page.getByLabel('部屋名', { exact: true }).fill('居間'); await save.click();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   const before = await saved(page), data = JSON.parse(before.drawing);
   expect(data.plan.annotations.rooms[0].name).toBe('居間');

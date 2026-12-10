@@ -12,8 +12,10 @@ test('図上のクリック・タップとキーボードで部屋を選び、�
   await page.goto('/planner');await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   const first=page.getByRole('button',{name:'部屋候補1を選択',exact:true}), second=page.getByRole('button',{name:'部屋候補2を選択',exact:true});
   const select=page.getByRole('combobox',{name:'部屋候補',exact:true});
+  const roomName=page.getByLabel('部屋名',{exact:true});
   await expect(first).toBeVisible();
   if(info.project.name==='mobile')await first.tap();else await first.click();
+  await expect(roomName).toBeFocused();await expect(roomName).toHaveJSProperty('selectionStart',0);
   await expect(first).toHaveAttribute('aria-pressed','true');await expect(select).toHaveValue('candidate-0');
   await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(4);
   await second.focus();await second.press('Space');
@@ -63,7 +65,7 @@ test('未登録の点の追加・キー移動・ドラッグを共通Undoで戻�
   await pickEditPoint(page,[.8,2]);await expect(redo(page)).toBeDisabled();
   await undo(page).click();await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(4);
   expect(await page.evaluate(()=>localStorage.getItem('syncterior.drawing'))).toBe(before);
-  await page.getByLabel('室名',{exact:true}).fill('手動の部屋');await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
+  await page.getByLabel('部屋名',{exact:true}).fill('手動の部屋');await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await expect(editDrawing(page).getByText('手動の部屋',{exact:true})).toBeVisible();
   await undo(page).click();await expect(editDrawing(page).getByText('手動の部屋',{exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(0);
@@ -89,13 +91,13 @@ test('登録後も候補を開いたまま次室を登録でき、登録済み�
   const options=page.getByRole('combobox',{name:'部屋候補',exact:true}).locator('option');
   const shapes=page.locator('.drawing-room-candidate');
   await expect(shapes).toHaveCount(2);
-  await shapes.first().click();await page.getByLabel('室名',{exact:true}).fill('居間');
+  await shapes.first().click();await page.getByLabel('部屋名',{exact:true}).fill('居間');
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await expect(page.getByRole('button',{name:'部屋を登録',exact:true})).toHaveAttribute('aria-pressed','true');
-  await expect(page.getByLabel('室名',{exact:true})).toBeEmpty();
+  await expect(page.getByLabel('部屋名',{exact:true})).toBeEmpty();
   await expect(shapes).toHaveCount(1);await expect(options).toHaveCount(2);
   await expect(page.getByRole('button',{name:/^部屋指定点\d+$/})).toHaveCount(0);
-  await shapes.first().click();await page.getByLabel('室名',{exact:true}).fill('寝室');
+  await shapes.first().click();await page.getByLabel('部屋名',{exact:true}).fill('寝室');
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await expect(editDrawing(page).getByText('居間',{exact:true})).toBeVisible();
   await expect(editDrawing(page).getByText('寝室',{exact:true})).toBeVisible();await expect(shapes).toHaveCount(0);

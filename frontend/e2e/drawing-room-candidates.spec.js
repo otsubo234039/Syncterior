@@ -26,7 +26,7 @@ test('壁候補の検出・再実行・取消は保存を変えず、選択し�
   await detect(page);await candidateSelect(page).selectOption({index:1});
   await expect(page.getByRole('button',{name:'部屋指定点1',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'部屋指定点1',exact:true}).focus();await page.keyboard.press('ArrowRight');
-  await page.getByLabel('室名',{exact:true}).fill('居間');
+  await page.getByLabel('部屋名',{exact:true}).fill('居間');
   expect(await page.evaluate(()=>localStorage.getItem('syncterior.drawing'))).toEqual(before);
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await expect(editDrawing(page).getByText('居間',{exact:true})).toBeVisible();
@@ -47,7 +47,7 @@ test('壁候補の検出・再実行・取消は保存を変えず、選択し�
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   await page.getByRole('button',{name:'輪郭を描き直す',exact:true}).click();
   for(const p of [[1,1],[3,1],[3,3],[1,3]]) await pickEditPoint(page,p);
-  await page.getByLabel('室名',{exact:true}).fill('手動の部屋');
+  await page.getByLabel('部屋名',{exact:true}).fill('手動の部屋');
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await expect(editDrawing(page).getByText('手動の部屋',{exact:true})).toBeVisible();
 });

@@ -1,6 +1,12 @@
 import { wallPieces } from './floor-plan.js';
+import { catalog } from '../data/catalog.js';
 
 const EPS = 1e-8;
+// surface/tabletop等の種別フラグはカタログが正本。フラグ導入前の保存データには
+// フィールドが無いため、アイテム側の値またはカタログ定義のどちらかで判定する。
+const catalogFlags = new Map(catalog.map(entry => [entry.type, entry]));
+export const hasFurnitureFlag = (item, key) => item?.[key] === true || catalogFlags.get(item?.type)?.[key] === true;
+export const surfaceItems = items => (items ?? []).filter(item => hasFurnitureFlag(item, 'surface'));
 const cross = (a, b) => a[0] * b[1] - a[1] * b[0];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 function corners(x, z, w, d, rotation) {
@@ -46,16 +52,109 @@ function overlaps(a,b) {
     return Math.min(...pa)<Math.max(...pb)-EPS && Math.min(...pb)<Math.max(...pa)-EPS;
   });
 }
-export function furnitureRectanglesOverlap(a, b) {
+const validRect = item => item && ['x','z','w','d','rot'].every(key => Number.isFinite(item[key]))
+  && item.w > 0 && item.d > 0;
+
+// 天板（surface）の上に載る家具（tabletop）の支持面を返す。外形全体が天板の
+// w×d に収まるものだけを対象にし、床・別の天板・壁掛けは支持面にしない。
+export function furnitureSupport(item, surfaces) {
+  if (!hasFurnitureFlag(item, 'tabletop') || hasFurnitureFlag(item, 'wallMount') || item.wallBacked === true || !validRect(item)) return null;
+  const rect = corners(item.x, item.z, item.w, item.d, item.rot);
+  let support = null, area = Infinity;
+  for (const other of surfaces ?? []) {
+    if (!other || other === item || !hasFurnitureFlag(other, 'surface') || other.wallBacked === true
+      || hasFurnitureFlag(other, 'flat') || hasFurnitureFlag(other, 'wallMount') || !validRect(other)) continue;
+    const c = Math.cos(other.rot), s = Math.sin(other.rot);
+    const inside = rect.every(([x, z]) => {
+      const dx = x - other.x, dz = z - other.z;
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      return Math.abs(lx) <= other.w / 2 + EPS && Math.abs(lz) <= other.d / 2 + EPS;
+    });
+    if (inside && other.w * other.d < area) { support = other; area = other.w * other.d; }
+  }
+  return support;
+}
+
+// 天板の上へスナップする。自分の中心が天板の範囲（自分のはみ出し分を含む）に
+// あるとき、外形全体が収まる最寄りの位置へ補正する。収まらない天板は対象外。
+export function snapFurnitureToSurface(item, surfaces) {
+  if (!hasFurnitureFlag(item, 'tabletop') || !validRect(item)) return null;
+  const rel = item.rot;
+  let best = null, bestDistance = Infinity;
+  for (const surface of surfaces ?? []) {
+    if (!surface || surface === item || !hasFurnitureFlag(surface, 'surface') || surface.wallBacked === true
+      || hasFurnitureFlag(surface, 'flat') || hasFurnitureFlag(surface, 'wallMount') || !validRect(surface)) continue;
+    const sc = Math.cos(surface.rot), ss = Math.sin(surface.rot);
+    const dx = item.x - surface.x, dz = item.z - surface.z;
+    const lx = dx * sc - dz * ss, lz = dx * ss + dz * sc;
+    const delta = rel - surface.rot;
+    const dc = Math.cos(delta), ds = Math.sin(delta);
+    const ex = (item.w * Math.abs(dc) + item.d * Math.abs(ds)) / 2;
+    const ez = (item.w * Math.abs(ds) + item.d * Math.abs(dc)) / 2;
+    const limX = surface.w / 2 - ex, limZ = surface.d / 2 - ez;
+    if (limX < -EPS || limZ < -EPS) continue;
+    if (Math.abs(lx) > surface.w / 2 + ex + EPS || Math.abs(lz) > surface.d / 2 + ez + EPS) continue;
+    const cx = Math.min(Math.max(lx, -limX), limX);
+    const cz = Math.min(Math.max(lz, -limZ), limZ);
+    const distance = (cx - lx) ** 2 + (cz - lz) ** 2;
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      best = { x: surface.x + cx * sc + cz * ss, z: surface.z - cx * ss + cz * sc };
+    }
+  }
+  return best ? { ...item, ...best } : null;
+}
+
+// 家具の底面の高さ。天板に収まる卓上家具は支持面の天板高さ、それ以外は床の0。
+const itemBase = (item, surfaces) => furnitureSupport(item, surfaces)?.h ?? 0;
+const heightOverlap = (a, b, surfaces) => {
+  const aBase = itemBase(a, surfaces), bBase = itemBase(b, surfaces);
+  const aH = Number.isFinite(a.h) && a.h > 0 ? a.h : 0;
+  const bH = Number.isFinite(b.h) && b.h > 0 ? b.h : 0;
+  return Math.min(aBase + aH, bBase + bH) - Math.max(aBase, bBase) > EPS;
+};
+
+export function furnitureRectanglesOverlap(a, b, items = null) {
   if (a.id && b.id && a.id === b.id) return false;
   // 床に寝かせるラグ・床材と壁掛けの窓・額縁は、他の家具の下や壁面に重なってよい。
-  if (a.flat || b.flat || a.wallMount || b.wallMount) return false;
-  if (!['x','z','w','d','rot'].every(key => Number.isFinite(a[key]) && Number.isFinite(b[key]))
-    || a.w <= 0 || a.d <= 0 || b.w <= 0 || b.d <= 0) return false;
+  if (hasFurnitureFlag(a, 'flat') || hasFurnitureFlag(b, 'flat')
+    || hasFurnitureFlag(a, 'wallMount') || hasFurnitureFlag(b, 'wallMount')) return false;
+  if (!validRect(a) || !validRect(b)) return false;
+  if (items && !heightOverlap(a, b, surfaceItems(items))) return false;
   return overlaps(
     corners(a.x,a.z,a.w,a.d,a.rot),
     corners(b.x,b.z,b.w,b.d,b.rot),
   );
+}
+
+// 追加位置の探索では支持面と各家具の高さを一度だけ計算して使い回す。
+export function furnitureCollisionIndex(items) {
+  const list = items ?? [];
+  const surfaces = surfaceItems(list);
+  const entries = [];
+  for (const item of list) {
+    if (!validRect(item)) continue;
+    entries.push({ item, rect: corners(item.x, item.z, item.w, item.d, item.rot),
+      base: itemBase(item, surfaces) });
+  }
+  return { surfaces, entries };
+}
+
+function entryOverlap(a, b) {
+  if (a.item.id && b.item.id && a.item.id === b.item.id) return false;
+  if (hasFurnitureFlag(a.item, 'flat') || hasFurnitureFlag(b.item, 'flat')
+    || hasFurnitureFlag(a.item, 'wallMount') || hasFurnitureFlag(b.item, 'wallMount')) return false;
+  const aH = Number.isFinite(a.item.h) && a.item.h > 0 ? a.item.h : 0;
+  const bH = Number.isFinite(b.item.h) && b.item.h > 0 ? b.item.h : 0;
+  if (Math.min(a.base + aH, b.base + bH) - Math.max(a.base, b.base) <= EPS) return false;
+  return overlaps(a.rect, b.rect);
+}
+
+export function indexHasCollision(candidate, index) {
+  if (!validRect(candidate)) return false;
+  const entry = { item: candidate, rect: corners(candidate.x, candidate.z, candidate.w, candidate.d, candidate.rot),
+    base: itemBase(candidate, index.surfaces) };
+  return index.entries.some(other => entryOverlap(entry, other));
 }
 export function fitsFloorPlan(item,plan, pieces) {
   if (!['x','z','w','d','h','rot'].every(key=>Number.isFinite(item[key]))
@@ -72,14 +171,13 @@ export function fitsFloorPlan(item,plan, pieces) {
 // 追加時だけ空き位置を探す。移動・回転時に別の部屋へ飛ばす補正には使わない。
 export function findFurniturePosition(item,plan,occupied=[]) {
   const pieces=plan.walls.flatMap(wall=>wallPieces(wall,plan));
-  if (fitsFloorPlan(item,plan,pieces)
-    && !occupied.some(other=>furnitureRectanglesOverlap(item,other))) return item;
+  const index=furnitureCollisionIndex(occupied);
+  if (fitsFloorPlan(item,plan,pieces) && !indexHasCollision(item,index)) return item;
   const step=Math.max(.1,Math.max(plan.w,plan.d)/100);
   for (let z=-plan.d/2+item.d/2;z<=plan.d/2-item.d/2;z+=step) {
     for (let x=-plan.w/2+item.w/2;x<=plan.w/2-item.w/2;x+=step) {
       const candidate={...item,x,z};
-      if (fitsFloorPlan(candidate,plan,pieces)
-        && !occupied.some(other=>furnitureRectanglesOverlap(candidate,other))) return candidate;
+      if (fitsFloorPlan(candidate,plan,pieces) && !indexHasCollision(candidate,index)) return candidate;
     }
   }
   return null;

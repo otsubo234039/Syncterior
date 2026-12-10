@@ -1,35 +1,24 @@
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { readFile,writeFile,mkdir,rename,unlink,readdir } from 'node:fs/promises';
+import { readFile,readdir } from 'node:fs/promises';
 import { dirname,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// 配布元と内容を固定し、実行時の外部CDNへのフォールバックを使わない。
 export const roomNameModels=[
   {name:'det.tar',sha256:'781056046c9ed77a15c94681605db6a0f62317c2e9cce6931c71da2478d4bc30'},
   {name:'rec.tar',sha256:'f7e792bc836f36e7ef895ad47c426d75b0b75b1650caa6d63fe9418441ffba8c'},
-].map(model=>({...model,url:`https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_mobile_${model.name.slice(0,3)}_onnx_infer.tar`}));
+];
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-export function paddleOcrAssets({cacheDirectory}={}){
-  const require=createRequire(import.meta.url),id='\0room-name-ocr-assets';
+export function paddleOcrAssets({modelDirectory=join(dirname(fileURLToPath(import.meta.url)),'../src/features/room-planner/data/room-name-ocr-models')}={}){
+  const id='\0room-name-ocr-assets';
   const sdk=dirname(fileURLToPath(import.meta.resolve('@paddleocr/paddleocr-js')));
   const ort=join(dirname(fileURLToPath(import.meta.resolve('onnxruntime-web'))),'..');
-  const cache=cacheDirectory??join(dirname(require.resolve('vite/package.json')),'../.cache/syncterior-ocr');
   let filesPromise,command,base;
   async function files(){
     return filesPromise??=(async()=>{
-      await mkdir(cache,{recursive:true});const result={};
+      const result={};
       for(const model of roomNameModels){
-        const path=join(cache,model.sha256+'.tar');let bytes;
-        try{bytes=await readFile(path);if(digest(bytes)!==model.sha256)bytes=null;}catch{}
-        if(!bytes){
-          const response=await fetch(model.url,{signal:AbortSignal.timeout(120_000)});
-          if(!response.ok)throw Error(`室名OCRモデルの取得に失敗しました: HTTP ${response.status}`);
-          bytes=Buffer.from(await response.arrayBuffer());
-          if(digest(bytes)!==model.sha256)throw Error('室名OCRモデルのチェックサムが一致しません。');
-          const temporary=path+'.'+process.pid+'.tmp';
-          try{await writeFile(temporary,bytes);await rename(temporary,path);}finally{await unlink(temporary).catch(()=>{});}
-        }
+        const bytes=await readFile(join(modelDirectory,model.name));
+        if(digest(bytes)!==model.sha256)throw Error(`部屋名OCRモデル ${model.name} のチェックサムが一致しません。`);
         result[model.name]=bytes;
       }
       const worker=(await readdir(join(sdk,'assets'))).filter(name=>/^worker-entry-.*\.js$/.test(name));

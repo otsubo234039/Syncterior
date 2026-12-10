@@ -27,7 +27,7 @@ test('斜めの2点の実寸距離を測るだけでは元の形状・注釈を�
   }
 });
 
-test('部屋の範囲と寸法線は床・壁から独立し、室名と凹形の実面積を保持する', () => {
+test('部屋の範囲と寸法線は床・壁から独立し、部屋名と凹形の実面積を保持する', () => {
   const plan = annotated();
   assert.equal(isFloorPlan(plan), true);
   assert.equal(plan.annotations.rooms[0].name, '居間');
@@ -41,10 +41,11 @@ test('部屋の範囲と寸法線は床・壁から独立し、室名と凹形�
   assert.deepEqual(roomLabelPoint([[0,0],[6,0],[6,1],[1,1],[1,6],[0,6]]), [.5,3.5]);
 });
 
-test('室名と寸法線の端点を編集・削除し、同じ値や再削除を区別する', () => {
+test('部屋名と寸法線の端点を編集・削除し、同じ値や再削除を区別する', () => {
   const plan = annotated(), before = structuredClone(plan);
   const renamed = editFloorPlan(plan, { type: 'rename-room', kind: 'rooms', annotationId: 'room1', name: '寝室' });
   assert.equal(renamed.annotations.rooms[0].name, '寝室');
+  assert.equal(editFloorPlan(plan, { type: 'rename-room', kind: 'rooms', annotationId: 'room1', name: '室'.repeat(11) }), null);
   assert.equal(editFloorPlan(plan, { type: 'rename-room', kind: 'rooms', annotationId: 'room1', name: '居間' }), plan);
   assert.equal(editFloorPlan(plan, { type: 'add-room-annotation', id: 'room1', name: '居間', points: outline }), null);
   const moved = editFloorPlan(plan, { type: 'move-annotation-point', kind: 'dimensions', annotationId: 'dim1', side: 'end', point: [1,5] });
@@ -62,8 +63,8 @@ test('室名と寸法線の端点を編集・削除し、同じ値や再削除�
 });
 
 for (const [name, mutate] of [
-  ['空の室名', a => { a.rooms[0].name = ' '; }],
-  ['長すぎる室名', a => { a.rooms[0].name = '室'.repeat(81); }],
+  ['空の部屋名', a => { a.rooms[0].name = ' '; }],
+  ['11文字の部屋名', a => { a.rooms[0].name = '室'.repeat(11); }],
   ['部屋と寸法線の重複ID', a => { a.dimensions[0].id = a.rooms[0].id; }],
   ['床と注釈の重複ID', a => { a.rooms[0].id = 'floor'; }],
   ['部屋の自己交差', a => { a.rooms[0].points = [[0,0],[2,2],[2,0],[0,2]]; }],
@@ -81,11 +82,16 @@ for (const [name, mutate] of [
   assert.equal(isFloorPlan(plan), false); assert.throws(() => encodeDrawing(plan));
 });
 
-test('注釈の件数上限・室名80文字・図面の端を受け入れる', () => {
+test('注釈の件数上限・部屋名10文字・図面の端を受け入れる', () => {
   const plan = annotated();
-  plan.annotations.rooms = Array.from({ length: 100 }, (_, i) => ({ id: `room-${i}`, name: '室'.repeat(80), points: [[0,0],[8,0],[8,6],[0,6]] }));
+  plan.annotations.rooms = Array.from({ length: 100 }, (_, i) => ({ id: `room-${i}`, name: '室'.repeat(10), points: [[0,0],[8,0],[8,6],[0,6]] }));
   plan.annotations.dimensions = Array.from({ length: 200 }, (_, i) => ({ id: `dim-${i}`, start: [0,0], end: [8,6] }));
   assert.equal(isFloorPlan(plan), true);
+});
+
+test('部屋名の追加では10文字を超える名前を拒否する', () => {
+  const plan = annotated();
+  assert.equal(editFloorPlan(plan, { type: 'add-room-annotation', id: 'room2', name: '室'.repeat(11), points: outline }), null);
 });
 
 test('注釈を図面保存・JSON・個人配置で往復し、旧図面も変更せず読み込む', () => {

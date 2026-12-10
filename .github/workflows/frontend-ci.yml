@@ -30,10 +30,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - uses: actions/cache@v4
-        with:
-          path: frontend/node_modules/.cache/syncterior-ocr
-          key: ${{ runner.os }}-room-name-models-${{ hashFiles('frontend/scripts/paddle-ocr-assets.mjs') }}
       - run: npm run test:unit
       - run: npm run build
 
@@ -52,13 +48,9 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - uses: actions/cache@v4
-        with:
-          path: frontend/node_modules/.cache/syncterior-ocr
-          key: ${{ runner.os }}-room-name-models-${{ hashFiles('frontend/scripts/paddle-ocr-assets.mjs') }}
       - run: npm run test:e2e:install
       # UIと実WebGLで、3Dの読み込み・完了・中断・失敗、視点移動と停止、スマホのハンバーガーメニュー、平面図での家具追加・移動と3D閲覧専用、一人称方向ボタン、メモの個人保存・テストAPI内の共同編集同期、家具操作・保存・共有、名前付き配置の保存・2Dプレビュー・復元に加え、間取り画像の取り込み・補正・枠表示・部分評価を検証する。共同編集メモの実サーバー連携は未実装。
-      # 部屋の図上選択・共通Undo/Redo・壁のみの候補検出と、端末内OCRの先読み・保存後の再利用・読取中の手入力と室名候補のクリック入力も両画面幅で確認する。
+      # 部屋の図上選択・共通Undo/Redo・壁のみの候補検出と、端末内OCRの先読み・保存後の再利用・読取中の手入力と部屋名候補のクリック入力も両画面幅で確認する。
       - run: npm run test:e2e
       - run: npm run test:floor-plan
       - name: Upload browser report and failure traces
