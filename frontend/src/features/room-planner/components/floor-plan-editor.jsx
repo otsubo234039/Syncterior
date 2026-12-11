@@ -12,7 +12,7 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { DrawingAnnotations } from './drawing-annotations';
 
-export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview, inlineNotice = false, workspaceNotice = null }) {
+export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -266,11 +266,11 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     }
   }}>
     <aside className="drawing-tools" aria-label="作図ツール">
-    <details className="drawing-metadata-panel"><summary>図面情報：{draft.name} / 壁の高さ {draft.h} m</summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onSubmit={event => {
+    <details className="drawing-metadata-panel"><summary>図面情報：{draft.name} / 壁の高さ {draft.h} m</summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onChange={onMetadataChange} onSubmit={event => {
       event.preventDefault(); commitMetadata();
     }}>
-      <label>図面名<input name="name" defaultValue={draft.name} required maxLength={80} /></label>
-      <label>壁の高さ (m)<input name="height" type="number" defaultValue={draft.h} min=".5" max="10" step=".1" required /></label>
+      <label>図面名<input name="name" defaultValue={metadataDraft?.name ?? draft.name} required maxLength={80} /></label>
+      <label>壁の高さ (m)<input name="height" type="number" defaultValue={metadataDraft?.h ?? draft.h} min=".5" max="10" step=".1" required /></label>
       <button className="sharing-button" type="submit">図面情報を更新</button>
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>

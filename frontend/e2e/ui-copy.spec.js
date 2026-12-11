@@ -1,3 +1,4 @@
+import { generateDrawing } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 test('削除対象の説明を表示せず、図面編集・3D表示・共有の操作を残す', async ({ page }) => {
@@ -27,7 +28,7 @@ test('削除対象の説明を表示せず、図面編集・3D表示・共有の
   await expect(page.getByText(/^頂点\d+を編集$/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: /に頂点を追加$/ })).toBeVisible();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
   await expect(page.getByRole('button', { name: '図面の編集へ', exact: true })).toHaveCount(0);
   const workspaceModes = page.getByRole('navigation', { name: '作業モード' });

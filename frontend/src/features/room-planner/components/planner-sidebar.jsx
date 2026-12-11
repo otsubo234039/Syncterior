@@ -3,6 +3,7 @@ import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, Bri
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
 import { surfacePresets, wallModes } from '../data/surfaces';
+import { plans } from '../data/plans';
 const furnitureIcons = {
   sofa: Sofa,
   bed: BedDouble,
@@ -40,6 +41,8 @@ const furnitureIcons = {
 };
 export function PlannerSidebar({
   plan,
+  planKey,
+  changePlan,
   addItem,
   items,
   selected,
@@ -82,6 +85,11 @@ export function PlannerSidebar({
     tabDrag.current = null;
   };
   return <aside className={`sidebar${catalogOnly ? ' catalog-only' : ''}`}>
+    {changePlan && <label className="planner-plan-select">間取り<select aria-label="間取り" value={planKey} disabled={!editable}
+      onChange={event => { void changePlan(event.target.value); }}>
+      {planKey === 'custom' && <option value="custom">図面からの間取り</option>}
+      {Object.entries(plans).map(([key, value]) => <option key={key} value={key}>{value.name}</option>)}
+    </select></label>}
     {surfaces && <div className="surface-controls" role="group" aria-label="床・壁のテクスチャ">
       <div className="section-heading"><span className="step">01</span><div><h2>床・壁のテクスチャ</h2></div></div>
       <label>床<select disabled={!editable} value={surfaces.floor} onChange={event => changeSurface('floor', event.target.value)}>{Object.entries(surfacePresets.floor).filter(([key]) => key !== 'wood' && key !== 'stone').map(([key, preset]) => <option key={key} value={key}>{preset.name}</option>)}</select></label>

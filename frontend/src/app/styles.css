@@ -250,3 +250,11 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 .placed-furniture-label { min-width: 0; }
 .property-room-name { margin: 6px 0 0; font-size: 11px; color: #397661; overflow-wrap: anywhere; }
 .property-title > div { min-width: 0; }
+
+.change-confirmation{width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;border:1px solid #dfe3dc;border-radius:14px;padding:24px;background:#fbfcf8;color:#283e32;box-shadow:0 20px 70px #142b3840}
+.change-confirmation::backdrop{background:#142b3866}
+.change-confirmation h2{font-size:18px;margin:0 0 16px}
+.change-confirmation p{font-size:13px;line-height:1.8;margin:0 0 22px}
+.change-confirmation-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.planner-plan-select{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:16px}
+.planner-plan-select select{min-width:0;max-width:70%;padding:7px;border:1px solid #dfe3dc;border-radius:6px;background:#fff;color:inherit;font:inherit}

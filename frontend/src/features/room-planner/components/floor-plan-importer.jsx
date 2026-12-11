@@ -53,7 +53,11 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
       const nextImage = file ? await readFloorPlanImage(file) : image;
       if (controller.signal.aborted) return;
       if (file) {
-        if (onNewImage && !onNewImage(ticket)) { controller.abort(); setBusy(false); setMessage(''); return; }
+        if (onNewImage && !await onNewImage(ticket)) {
+          if (!controller.signal.aborted) { setBusy(false); setMessage(''); }
+          controller.abort(); return;
+        }
+        if (controller.signal.aborted) return;
         newDocument.current = !onNewImage;
         setImage(nextImage); setDraft(null); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null);
         setClosed(false);
@@ -217,10 +221,11 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
         </div>
       </div>
       <p>床は仮の長方形です。変換後に壁・床・扉・窓を確認・修正してください。</p>
-      <button className="sharing-button primary" onClick={event => {
-        if (convertToDrawing(draft, image, { newDocument: newDocument.current })) {
+      <button className="sharing-button primary" onClick={async event => {
+        const panel = event.currentTarget.closest('details');
+        if (await convertToDrawing(draft, image, { newDocument: newDocument.current })) {
           setError(''); setMessage('図面に変換しました。');
-          event.currentTarget.closest('details').open = false;
+          panel.open = false;
         }
       }}>図面へ変換</button>
     </fieldset>}

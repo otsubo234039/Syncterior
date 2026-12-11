@@ -1,4 +1,4 @@
-import { openDrawingTools } from './fixtures/workspace.js';
+import { acceptChange, generateDrawing, openDrawingTools } from './fixtures/workspace.js';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures/test.js';
 import { seedEditablePlan, editablePlan, pickEditPoint } from './fixtures/plan-edit.js';
@@ -8,7 +8,7 @@ const stored = page => page.evaluate(() => ({ drawing: JSON.parse(localStorage.g
 test('図面から3Dへの反映を元に戻しても図面と配置の識別を混同しない', async ({ page }) => {
   await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), editablePlan);
   await page.goto('/planner');
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect(page.getByRole('heading', { name: editablePlan.name, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
   const sidebar = page.locator('.sidebar');
@@ -78,7 +78,7 @@ test('図面ファイルを往復し、破損ファイルを拒否して現在�
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
 });
 
-test('未保存の図面はモード切替で維持し、別図面の読み込みでは確認なしで編集と履歴を置き換える', async ({ page }) => {
+test('未保存の図面はモード切替で維持し、別図面の読み込みでは確認後に編集と履歴を置き換える', async ({ page }) => {
   await page.goto('/planner');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
@@ -90,6 +90,7 @@ test('未保存の図面はモード切替で維持し、別図面の読み込�
   const dialogs = []; page.on('dialog', dialog => { dialogs.push(dialog.message()); void dialog.dismiss(); });
   await openDrawingTools(page);
   await page.getByRole('button', { name: '保存した図面を開く', exact: true }).click();
+  await acceptChange(page, '図面を置き換える');
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
   expect(await stored(page)).toEqual(before);
@@ -98,6 +99,7 @@ test('未保存の図面はモード切替で維持し、別図面の読み込�
   await openDrawingTools(page);
   await page.getByLabel('図面ファイルを開く', { exact: true }).setInputFiles({ name: 'next.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ version: 1, plan: { ...editablePlan, name: '新しく読み込む図面', walls: [] } })) });
+  await acceptChange(page, '図面を置き換える');
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toHaveCount(0);
   await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('新しく読み込む図面');
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
@@ -167,6 +169,7 @@ test('端点のドラッグ中に図面を読み込んでも古い編集の後�
   const plan = { ...editablePlan, name: '差し替えた図面', walls: [] };
   await page.getByLabel('図面ファイルを開く', { exact: true }).setInputFiles({ name: 'next.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, plan })) });
   await page.mouse.up();
+  await acceptChange(page, '図面を置き換える');
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   expect((await stored(page)).drawing.plan).toEqual(plan);

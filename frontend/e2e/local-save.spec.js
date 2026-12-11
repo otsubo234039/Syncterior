@@ -1,4 +1,4 @@
-import { addCatalogItem, openLayout, reloadLayout } from './fixtures/workspace.js';
+import { acceptChange, addCatalogItem, openLayout, reloadLayout } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
 const KEY = 'syncterior.personal-room';
@@ -34,6 +34,7 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
     await expect(count(tab)).toContainText('5');
   } finally { await tab.close(); }
   await page.getByRole('button', { name: '保存した個人配置を消去', exact: true }).click();
+  await acceptChange(page, '保存した個人配置を消去');
   expect(await saved(page)).toBe(null);
   await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('保存データを削除しました。画面の配置は残ります。');
@@ -76,6 +77,7 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
   await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('保存できませんでした');
   await page.getByRole('button', { name: '保存した個人配置を消去', exact: true }).click();
+  await acceptChange(page, '保存した個人配置を消去');
   await expect(saving(page)).toContainText('消去できませんでした');
   await expect(count(page)).toContainText('5');
   await page.evaluate(() => { window.__allowPersonalStorage = true; });
@@ -109,6 +111,7 @@ test('共有リンクは個人配置を送信せず、共有の確定・未確�
   await expect(page.locator('.sharing-summary')).toContainText('再接続中');
   expect(await saved(page)).toBe(personal);
   await page.getByRole('button', { name: '未送信の変更を破棄して退出' }).click();
+  await acceptChange(page, '変更を破棄して退出');
   await expect(page.getByRole('button', { name: '部屋を共有', exact: true })).toBeEnabled();
   await expect(page.locator('.sharing-summary')).toHaveCount(0);
   await expect(count(page)).toContainText('1');
