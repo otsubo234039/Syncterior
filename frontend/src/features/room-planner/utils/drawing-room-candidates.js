@@ -42,6 +42,24 @@ export function detectDrawingRooms(plan) {
   const walls = plan.walls.filter(w => [w.start,w.end].every(p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)) && distance(w.start,w.end) >= .02);
   const segments = walls.map(w => [w.start.slice(),w.end.slice()]);
   const originals = segments.slice();
+  // 画像抽出や手編集で同じ壁の中心線が重なりながらずれる場合がある。
+  // 約3度以内の平行な壁の端を、両方の壁厚の半分以内で相手の線分へ接続する。
+  // 壁端の前方延長とは分け、実際に重なる区間だけを候補用のグラフで補う。
+  for (const [i,[a,b]] of originals.entries()) for (const p of [a,b]) {
+    let nearest = null, best = Infinity;
+    for (const [j,[c,d]] of originals.entries()) {
+      if (i === j) continue;
+      const v = sub(b,a), edge = sub(d,c), length = Math.hypot(...edge);
+      if (Math.abs(cross(v,edge)) > Math.hypot(...v) * length * .05) continue;
+      const tolerance = Math.min(.15, (plan.wallThickness ?? .1)
+        * Math.min(walls[i].thicknessRatio ?? 1, walls[j].thicknessRatio ?? 1) / 2);
+      const t = sub(p,c).reduce((sum,n,k) => sum+n*edge[k],0) / (length*length);
+      if (t < 0 || t > 1) continue;
+      const q = at(c,edge,t), gap = distance(p,q);
+      if (gap > EPS && gap <= tolerance && gap < best) { nearest=q; best=gap; }
+    }
+    if (nearest) segments.push([p,nearest]);
+  }
   for (const [index, segment] of originals.entries()) for (const side of [0,1]) {
     const a = segment[side], v = sub(a,segment[1-side]), length = Math.hypot(...v), direction = v.map(n => n/length);
     let nearest = null, extension = null, best = 2.4 + EPS, connected = false;
@@ -108,13 +126,14 @@ export function detectDrawingRooms(plan) {
       visited.add(id); points.push(nodes.get(a));
       const next=ordered.get(b), c=next[(next.indexOf(a)+next.length-1)%next.length]; a=b;b=c;
     } while(a!==start || b!==end);
-    // 同一直線上の中間点と、行き止まりへの往復を除く。
+    // 同一直線上の中間点、行き止まりへの往復、交点のずれで生じた
+    // 注釈の最小辺長0.02m未満の辺を除く。簡略化後も床内・自己交差を検証する。
     let changed=true;
     while(changed && points.length>=3) {
       changed=false;
       for(let i=0;i<points.length;i++) {
         const p=points[(i+points.length-1)%points.length],q=points[i],r=points[(i+1)%points.length];
-        if(Math.abs(cross(sub(q,p),sub(r,q)))<EPS) { points.splice(i,1);changed=true;break; }
+        if(distance(q,r)<.02 || Math.abs(cross(sub(q,p),sub(r,q)))<EPS) { points.splice(i,1);changed=true;break; }
       }
     }
     const signed=points.reduce((sum,p,i)=>sum+cross(p,points[(i+1)%points.length]),0)/2;
