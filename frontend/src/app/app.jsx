@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppLayout } from '../components/layout/app-layout';
 import { MobileRoomPlanner, RoomPlanner } from '../features/room-planner';
 import { LandingPage } from './landing';
@@ -17,13 +17,17 @@ export function App() {
   const auth = useAuth();
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
+  const leaveGuard = useRef(null);
+  const registerLeaveGuard = useCallback(guard => { leaveGuard.current = guard; }, []);
   async function handleSignOut() {
     if (signingOut) return;
+    if (leaveGuard.current && !await leaveGuard.current.confirm()) return;
     setSignOutError('');
     setSigningOut(true);
     try {
       await auth.signOut();
     } catch (error) {
+      leaveGuard.current?.reset();
       setSignOutError(authErrorMessage(error));
       setSigningOut(false);
     }
@@ -54,12 +58,12 @@ export function App() {
   }, [isPlanner, isMobilePlanner, isLogin, isRegister, isPasswordHelp]);
   if (isPlanner) {
     return <AppLayout accountReady={auth.ready} user={auth.user} signingOut={signingOut}
-      signOutError={signOutError} onSignOut={handleSignOut}><RoomPlanner /></AppLayout>;
+      signOutError={signOutError} onSignOut={handleSignOut}><RoomPlanner onLeaveGuardChange={registerLeaveGuard} /></AppLayout>;
   }
   if (isMobilePlanner) {
     return <AppLayout mobilePlanner accountReady={auth.ready} user={auth.user} signingOut={signingOut}
       signOutError={signOutError} onSignOut={handleSignOut}>
-      {headerSlot => <MobileRoomPlanner headerSlot={headerSlot} />}
+      {headerSlot => <MobileRoomPlanner headerSlot={headerSlot} onLeaveGuardChange={registerLeaveGuard} />}
     </AppLayout>;
   }
   if (isLogin) {

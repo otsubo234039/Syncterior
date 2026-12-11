@@ -1,6 +1,6 @@
+import { acceptChange, addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
-import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 
 test('名前付き保存から読み込んだ家具を実WebGLへ反映し、選択できる', async ({ page }) => {
   await startWithEmptyRoom(page);
@@ -15,6 +15,7 @@ test('名前付き保存から読み込んだ家具を実WebGLへ反映し、選
   await page.getByRole('button', { name: '保存した配置を読み込む', exact: true }).click();
   await page.getByRole('radio', { name: /3Dの配置/ }).check();
   await page.getByRole('button', { name: '選択した配置を読み込む' }).click();
+  await acceptChange(page, '配置を置き換えて読み込む');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();

@@ -1,9 +1,9 @@
 import { test, expect } from './fixtures/test.js';
-import { openImageImport } from './fixtures/workspace.js';
+import { openImageImport, acceptChange } from './fixtures/workspace.js';
 import { editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
 import { trackRoomNameOcr,ocrCalls,replyRoomNameOcr } from './fixtures/room-name-ocr.js';
 
-async function importJapanesePlan(page, rotation = 0, convert = true) {
+async function importJapanesePlan(page, rotation = 0, convert = true, replacing = false) {
   const png = await page.evaluate(rotation => {
     const c = document.createElement('canvas'); c.width = 640; c.height = 400;
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,640,400);
@@ -15,6 +15,7 @@ async function importJapanesePlan(page, rotation = 0, convert = true) {
   }, rotation);
   await openImageImport(page);
   await page.getByLabel('間取り画像',{exact:true}).setInputFiles({name:'japanese.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  if (replacing) await acceptChange(page, '画像を切り替える');
   await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
   if (!convert) return;
   await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
@@ -118,7 +119,7 @@ test('画像差替え・3D切替・中止の後に古いWorker結果を混ぜず
   expect(await page.evaluate(()=>window.__roomOcr.workers[1].__ended)).toBe(true);
   await page.getByRole('button',{name:'図面モード',exact:true}).click();
   await expect.poll(()=>ocrCalls(page,'init')).toBe(3);await replyRoomNameOcr(page,'init',{index:2});await expect.poll(()=>ocrCalls(page,'predict')).toBe(1);
-  await importJapanesePlan(page);await expect.poll(()=>ocrCalls(page,'init')).toBe(4);
+  await importJapanesePlan(page,0,true,true);await expect.poll(()=>ocrCalls(page,'init')).toBe(4);
   await replyRoomNameOcr(page,'predict',{words:[{name:'寝室',x:.25,y:.4}]});await expect(page.getByRole('button',{name:'部屋名候補「寝室」を入力',exact:true})).toHaveCount(0);
   await replyRoomNameOcr(page,'init',{index:3});await expect.poll(()=>ocrCalls(page,'predict')).toBe(2);
   await replyRoomNameOcr(page,'predict',{index:1,words:[{name:'洋室',x:.25,y:.4},{name:'LDK',x:.75,y:.4}]});
@@ -131,7 +132,9 @@ test('画像差替え・3D切替・中止の後に古いWorker結果を混ぜず
 test('図面へ変換する前に3Dへ切り替えた画像は破棄し、戻っても先読みを再開しない',async({page})=>{
   await trackRoomNameOcr(page,{hold:true});await page.goto('/planner');await importJapanesePlan(page,0,false);
   await expect.poll(()=>ocrCalls(page,'init')).toBe(1);
-  await page.getByRole('button',{name:'3D・家具配置',exact:true}).click();await replyRoomNameOcr(page,'init');
+  await page.getByRole('button',{name:'3D・家具配置',exact:true}).click();
+  await acceptChange(page, '取り込みを中止して移動');
+  await replyRoomNameOcr(page,'init');
   expect(await page.evaluate(()=>window.__roomOcr.workers[0].__ended)).toBe(true);
   await page.getByRole('button',{name:'図面モード',exact:true}).click();
   await expect(page.getByRole('status').filter({hasText:'「図面へ変換」で編集を始められます。'})).toBeVisible();

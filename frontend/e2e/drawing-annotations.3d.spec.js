@@ -1,5 +1,5 @@
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
-import { addCatalogItem } from './fixtures/workspace.js';
+import { addCatalogItem, enterLayout } from './fixtures/workspace.js';
 import { editablePlan } from './fixtures/plan-edit.js';
 
 for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 390]]) {
@@ -8,8 +8,7 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
     await page.setViewportSize({ width, height: 950 });
     await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), plan);
     await page.goto('/planner');
-    page.on('dialog', dialog => { void dialog.accept(); });
-    await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
+    await enterLayout(page);
     await waitForSceneToSettle(page);
     const roomNames = page.getByRole('button', { name: '部屋名表示', exact: true });
     await expect(roomNames).toBeVisible();
@@ -25,12 +24,10 @@ test('別図面の反映で家具配置が失われる場合は確認し、取�
   const plan = { ...editablePlan, annotations: { rooms: [], dimensions: [] } };
   await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), plan);
   await page.goto('/planner');
-  const dialogPromise = page.waitForEvent('dialog');
-  const clickPromise = page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
-  const dialog = await dialogPromise;
-  expect(dialog.message()).toContain('家具配置');
-  await dialog.dismiss();
-  await clickPromise;
+  await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
+  const dialog = page.locator('.change-confirmation');
+  await expect(dialog).toContainText('家具配置がリセット');
+  await dialog.getByRole('button', { name: 'キャンセル', exact: true }).click();
   await expect(page.getByRole('button', { name: '図面モード', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: '壁を追加', exact: true })).toBeVisible();
 });
@@ -44,8 +41,7 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
     await page.setViewportSize({ width, height: 950 });
     await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), plan);
     await page.goto('/planner');
-    page.on('dialog', dialog => { void dialog.accept(); });
-    await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
+    await enterLayout(page);
     await waitForSceneToSettle(page);
     await expect(page.locator('.room-name-3d')).toHaveText('リビング');
     await expect(page.locator('.room-name-3d')).toBeVisible();

@@ -1,4 +1,4 @@
-import { enterLayout, openDrawingTools, openImageImport } from './fixtures/workspace.js';
+import { acceptChange, generateDrawing, enterLayout, openDrawingTools, openImageImport } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 import { seedEditablePlan, savedPlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
 
@@ -27,7 +27,7 @@ test('下絵を固定表示して壁を調整し、図面保存と3D配置への
   await page.locator('.drawing-editor').screenshot({ path: test.info().outputPath('underlay-editor.png') });
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   expect(await savedPlan(page)).toEqual(before);
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
   expect(JSON.stringify(await savedPlan(page))).not.toContain('data:image');
   await page.reload();
@@ -53,6 +53,7 @@ test('壁と開口を2点で追加し、取消・元に戻す・やり直すを�
   expect(await savedPlan(page)).toEqual(before);
   await openDrawingTools(page);
   await page.getByRole('button', { name: '保存した図面を開く', exact: true }).click();
+  await acceptChange(page, '図面を置き換える');
   await expect(page.getByRole('button', { name: '壁2を選択', exact: true })).toHaveCount(0);
 });
 
@@ -67,7 +68,7 @@ test('床の頂点を編集し、不正な形状を拒否してから有効な�
   await page.getByRole('button', { name: '辺1に頂点を追加', exact: true }).click();
   await expect(page.getByRole('button', { name: '床の頂点5', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.floors[0].points.length).toBe(5);
   expect((await savedPlan(page)).room.customPlan.floors[0].points[0]).toEqual([.1,0]);
 });
@@ -79,7 +80,7 @@ test('家具に重なる壁を適用せず家具と保存内容を維持する',
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [2,2]); await pickEditPoint(page, [2,4]);
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect(page.getByRole('alert')).toContainText('家具が新しい床や壁に収まりません');
   expect(await savedPlan(page)).toEqual(before);
 });
@@ -120,7 +121,7 @@ test('窓の開口を追加・端点編集・削除・復元し、位置と高�
   await page.getByRole('button', { name: '元に戻す', exact: true }).click();
   await expect(page.getByRole('button', { name: '窓1を選択', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.walls[0].openings.length).toBe(1);
   const opening = (await savedPlan(page)).room.customPlan.walls[0].openings[0];
   expect(opening.kind).toBe('window'); expect(opening.bottom).toBe(1); expect(opening.height).toBe(1);
@@ -159,7 +160,7 @@ test('グリッドを目安に壁の線を追加・削除し、元に戻して�
   expect(await savedPlan(page)).toEqual(before);
   await dialog.screenshot({ path: test.info().outputPath('grid-editor.png') });
   await dialog.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.walls.length).toBe(2);
   expect(JSON.stringify(await savedPlan(page))).not.toContain('showGrid');
   await page.getByRole('button', { name: '3D', exact: true }).click();

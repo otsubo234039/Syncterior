@@ -16,12 +16,37 @@ export async function enterLayout(page) {
     if (await mobileMenu.count()) await mobileMenu.click();
   }
   await layoutButton.click();
+  await finishDrawingPreview(page);
+}
+export async function acceptChange(page, name) {
+  const dialog = page.locator('.change-confirmation');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name, exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+export async function finishDrawingPreview(page) {
+  const dialog = page.locator('.change-confirmation');
+  const result = page.locator('.room-planner.layout-workspace, .mobile-room-planner:not(.is-drawing-mode), .drawing-notice [role="alert"]');
+  await expect(dialog.or(result).first()).toBeVisible();
+  if (await dialog.isVisible()) await acceptChange(page, '家具配置をリセットして反映');
+}
+export async function generateDrawing(page) {
+  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await finishDrawingPreview(page);
 }
 export async function openLayout(page, url = '/planner') {
   await page.goto(url); await enterLayout(page);
 }
 export async function reloadLayout(page) {
-  await page.reload(); await enterLayout(page);
+  await reloadPlanner(page); await enterLayout(page);
+}
+// 再読み込み後の復元を検証するケースでは、下絵などを失う標準確認を承認する。
+export async function reloadPlanner(page) {
+  const acceptUnload = dialog => {
+    if (dialog.type() === 'beforeunload') void dialog.accept();
+  };
+  page.on('dialog', acceptUnload);
+  try { await page.reload(); } finally { page.off('dialog', acceptUnload); }
 }
 export async function openDrawingTools(page) {
   const tools = page.locator('.drawing-source-tools');
@@ -35,10 +60,11 @@ export async function openImageImport(page) {
 }
 export async function previewDrawing(page) {
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
 }
-export async function convertAndPreview(page) {
+export async function convertAndPreview(page, { replaceDrawing = false } = {}) {
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
+  if (replaceDrawing) await acceptChange(page, '図面を置き換える');
   await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
   await previewDrawing(page);
 }

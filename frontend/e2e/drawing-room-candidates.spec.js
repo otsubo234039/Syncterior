@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures/test.js';
+import { acceptChange } from './fixtures/workspace.js';
 import { editablePlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
 
 const points=[[.5,.5],[7.5,.5],[7.5,5.5],[.5,5.5]];
@@ -110,6 +111,7 @@ test('取消・再実行・壁編集・別図面への切替で古いWorker結�
   await deliver();await expect(firstOption(page)).toHaveCount(0);
   await detect(page);await page.getByRole('button',{name:'新しい図面を作成',exact:true}).click();
   await page.getByRole('button',{name:'新規作成',exact:true}).click();
+  await acceptChange(page, '図面を置き換える');
   await deliver();await expect(firstOption(page)).toHaveCount(0);
 });
 
