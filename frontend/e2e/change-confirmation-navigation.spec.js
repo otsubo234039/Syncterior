@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures/test.js';
 import { addCatalogItem, enterLayout, openLayout, openImageImport, startWithEmptyRoom, acceptChange } from './fixtures/workspace.js';
 import { furnitureGlb } from '../src/features/room-planner/utils/__tests__/helpers/furniture-glb.js';
-import { pickEditPoint } from './fixtures/plan-edit.js';
+import { editablePlan, pickEditPoint } from './fixtures/plan-edit.js';
 
 test('入力途中の図面名と高さをモード切替で維持し、保存後のページ移動では警告しない', async ({ page }) => {
   await page.goto('/planner');
@@ -61,6 +61,45 @@ test('個人配置を保存できていない場合はページ移動と再読�
     window.dispatchEvent(event); return event.defaultPrevented;
   })).toBe(true);
 });
+
+for (const [kind, label, preset] of [['floor', '床', 'tatami'], ['wall', '壁', 'gray']]) {
+  test(`部屋ごとの${label}設定だけを変更して保存に失敗した場合も離脱を確認し、取消で設定を保持する`, async ({ page }) => {
+    const plan = { ...editablePlan, annotations: {
+      rooms: [{ id: 'living', name: 'リビング', points: [[1,1],[5,1],[5,4],[1,4]] }], dimensions: [],
+    } };
+    await page.addInitScript(plan => {
+      localStorage.setItem('syncterior.personal-room', JSON.stringify({ version: 2,
+        room: { planKey: 'custom', customPlan: plan, items: [] } }));
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === 'syncterior.personal-room' && window.denyLayoutSave) throw new DOMException('拒否', 'QuotaExceededError');
+        return write.call(this, key, value);
+      };
+    }, plan);
+    await openLayout(page);
+    const unloadPrevented = () => page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event); return event.defaultPrevented;
+    });
+    expect(await unloadPrevented()).toBe(false);
+    await page.evaluate(() => { window.denyLayoutSave = true; });
+    const controls = page.getByRole('group', { name: '床・壁のテクスチャ', exact: true });
+    await controls.getByRole('combobox', { name: '適用先', exact: true }).selectOption('living');
+    await controls.getByRole('combobox', { name: label, exact: true }).selectOption(preset);
+    await expect(page.getByRole('region', { name: '個人配置の保存' })).toContainText('保存できません');
+    expect(await unloadPrevented()).toBe(true);
+    await page.getByRole('link', { name: 'ランディングページへ移動' }).click();
+    await expect(page.locator('.change-confirmation')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(controls.getByRole('combobox', { name: label, exact: true })).toHaveValue(preset);
+    await page.getByLabel('間取り', { exact: true }).selectOption('studio');
+    await expect(page.locator('.change-confirmation')).toContainText('間取りを変更しますか');
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('間取り', { exact: true })).toHaveValue('custom');
+    await expect(controls.getByRole('combobox', { name: label, exact: true })).toHaveValue(preset);
+    expect(await page.evaluate(kind => JSON.parse(localStorage.getItem('syncterior.personal-room')).surfaces?.rooms?.living?.[kind], kind)).toBeUndefined();
+  });
+}
 
 test('図面へ変換する前の画像取り込みもモード変更の取消で補正入力を保持する', async ({ page }) => {
   await page.goto('/planner');

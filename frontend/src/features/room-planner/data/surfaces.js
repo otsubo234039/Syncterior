@@ -27,13 +27,71 @@ export const wallModes = { solid: '通常', ghost: '半透明', hidden: '透明'
 
 export const defaultSurfaces = { floor: 'natural', wall: 'white', wallMode: 'ghost' };
 
+// 部屋ごとの床に選べる素材。削除済みの床材（wood / stone）は新規に選べない。
+export const selectableFloorPresets = Object.keys(surfacePresets.floor).filter(key => key !== 'wood' && key !== 'stone');
+
+const ROOM_ID = /^[a-zA-Z0-9_-]{1,80}$/;
+const MAX_ROOM_SURFACES = 100;
+const ROOM_SURFACE_KINDS = ['floor', 'wall'];
+
+// 1部屋分の上書き設定。floor / wall のどちらか、または両方を持てる。
+function isRoomSurface(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const keys = Object.keys(value);
+  return keys.length >= 1 && keys.every(key => ROOM_SURFACE_KINDS.includes(key))
+    && (value.floor === undefined || selectableFloorPresets.includes(value.floor))
+    && (value.wall === undefined || Object.hasOwn(surfacePresets.wall, value.wall));
+}
+
+// rooms は図面モードで名前を付けた部屋のID（annotations.rooms[].id）をキーにした、部屋ごとの上書き設定。
+function isRoomSurfaces(rooms) {
+  if (!rooms || typeof rooms !== 'object' || Array.isArray(rooms)) return false;
+  const entries = Object.entries(rooms);
+  return entries.length >= 1 && entries.length <= MAX_ROOM_SURFACES
+    && entries.every(([id, value]) => ROOM_ID.test(id) && isRoomSurface(value));
+}
+
 export function isSurfaceSettings(value) {
   return Boolean(value
     && Object.hasOwn(surfacePresets.floor, value.floor)
     && Object.hasOwn(surfacePresets.wall, value.wall)
     && Object.hasOwn(wallModes, value.wallMode)
-    && Object.keys(value).every(key => ['floor', 'wall', 'wallMode'].includes(key)));
+    && Object.keys(value).every(key => ['floor', 'wall', 'wallMode', 'rooms'].includes(key))
+    && (value.rooms === undefined || isRoomSurfaces(value.rooms)));
 }
+
+// 部屋ごとの床テクスチャ。未設定なら undefined を返し、呼び出し側は全体の設定を使う。
+export function roomFloorPreset(surfaces, roomId) {
+  const rooms = surfaces?.rooms;
+  if (!rooms || !Object.hasOwn(rooms, roomId)) return undefined;
+  const preset = rooms[roomId]?.floor;
+  return selectableFloorPresets.includes(preset) ? preset : undefined;
+}
+
+// 部屋ごとの壁テクスチャ。未設定なら undefined を返し、呼び出し側は全体の設定を使う。
+export function roomWallPreset(surfaces, roomId) {
+  const rooms = surfaces?.rooms;
+  if (!rooms || !Object.hasOwn(rooms, roomId)) return undefined;
+  const preset = rooms[roomId]?.wall;
+  return Object.hasOwn(surfacePresets.wall, preset) ? preset : undefined;
+}
+
+// 部屋の床または壁のテクスチャを変えた新しい設定を返す（元の設定は変更しない）。
+// kind は 'floor' か 'wall'。preset が空なら「全体と同じ」に戻す。
+// roomIds にない部屋の設定は取り除く。
+export function withRoomSurface(surfaces, roomId, kind, preset, roomIds = [roomId]) {
+  const valid = new Set(roomIds);
+  const entries = Object.entries(surfaces.rooms ?? {}).filter(([id]) => id !== roomId && valid.has(id));
+  const current = { ...(surfaces.rooms?.[roomId] ?? {}) };
+  if (preset) current[kind] = preset; else delete current[kind];
+  if (Object.keys(current).length) entries.push([roomId, current]);
+  const { rooms: previous, ...rest } = surfaces;
+  return entries.length ? { ...rest, rooms: Object.fromEntries(entries) } : rest;
+}
+
+// 既存の呼び出し側との互換用。
+export const withRoomFloor = (surfaces, roomId, preset, roomIds) =>
+  withRoomSurface(surfaces, roomId, 'floor', preset, roomIds);
 
 export function migrateSurfaceSettings(value) {
   const legacyFloorPresets = { wood: 'natural', stone: 'concrete' };
