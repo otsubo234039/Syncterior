@@ -11,7 +11,7 @@ import { useSavedLayouts } from './use-saved-layouts';
 import { createLocalRoomStorage, createRoomDocument, parseRoomDocument } from '../utils/local-room-storage';
 import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea } from '../utils/floor-plan';
 import { createDrawingStorage, newDrawing, newDrawingId, legacyDrawingId } from '../utils/drawing-document';
-import { defaultSurfaces, isSurfaceSettings } from '../data/surfaces';
+import { defaultSurfaces, isSurfaceSettings, withRoomSurface } from '../data/surfaces';
 import { constrainFurnitureToRoom, findFurniturePositionInRoom } from '../utils/furniture-bounds';
 import { findWallItemPosition, floorPlanFromPreset, isWallBackedItem, syncWallItems } from '../utils/wall-items';
 import { findWallMountPosition } from '../utils/wall-mount';
@@ -407,6 +407,24 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     recordHistory(before);
     return true;
   };
+  // 図面モードで名前を付けた部屋ごとの床・壁テクスチャ。preset が空なら全体の設定に戻す。
+  const changeRoomSurface = (roomId, kind, preset) => {
+  if (collaboration.status !== 'local' || !customPlan || !['floor', 'wall'].includes(kind)) return false;
+  const roomIds = (customPlan.annotations?.rooms ?? []).map(room => room.id);
+  if (!roomIds.includes(roomId)) return false;
+  const next = withRoomSurface(surfacesRef.current, roomId, kind, preset, roomIds);
+  if (!isSurfaceSettings(next) || JSON.stringify(next) === JSON.stringify(surfacesRef.current)) return false;
+  finishColorHistory();
+  const before = captureEditorState();
+  surfacesRef.current = next;
+  setSurfaces(next);
+  setLocalSave({
+    ...local.storage.save(collaboration.room, sceneDrawingId.current, next),
+    message: `部屋ごとの${kind === 'wall' ? '壁' : '床'}テクスチャを個人配置に保存しました。`,
+  });
+  recordHistory(before);
+  return true;
+};
   const importFloorPlan = (value, preserveItems = false, historyBefore = null) => {
     if (collaboration.status !== 'local' || !isFloorPlan(value)) return false;
     const nextItems = preserveItems && customPlan ? syncWallItems(items, value) : [];
@@ -463,7 +481,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
 
   return {
-    planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface,
+    planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface, changeRoomSurface,
     beginColorChange, finishColorHistory,
     changePlan, addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,

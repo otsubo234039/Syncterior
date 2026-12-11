@@ -29,6 +29,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
     <PlannerSidebar plan={plan} addItem={addItem}
       editable={editable} canAdd={items.length < 200}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+      surfaceRooms={planner.customPlan?.annotations?.rooms ?? []}  changeRoomSurface={planner.changeRoomSurface}
       items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
       {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
       {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
