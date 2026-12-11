@@ -63,8 +63,7 @@ const memo = z.string().max(MAX_ROOM_MEMO_LENGTH, {
 const ItemSchema = z
   .object({
     id: itemId,
-    type: z.enum(["sofa", "bed", "table", "desk", "chair", "tv", "fridge", "lamp", "rug", "carpet", "window", "frame", "plant", "washing", "floor", "hallfloor", "outlet"]),
-    name: z.string().max(80),
+    type: z.enum(["sofa", "bed", "table", "desk", "chair", "tv", "fridge", "lamp", "rug", "carpet", "window", "frame", "plant", "washing", "floor", "hallfloor", "outlet", "tvstand", "tablelamp", "aircon", "vacuum", "fan", "humidifier", "microwave", "speaker", "books", "clock", "monitor", "laptop", "desktop", "keyboard"]),    name: z.string().max(80),
     w: positive,
     d: positive,
     h: positive,
@@ -75,6 +74,8 @@ const ItemSchema = z
     flat: z.boolean().optional(),
     wallMount: z.boolean().optional(),
     mountY: num.optional(),
+    surface: z.boolean().optional(),
+    tabletop: z.boolean().optional(),
   })
   // 知らない項目は黙って捨てずに断る(フロントが項目を足したら、ここにも足す)
   .strict();
