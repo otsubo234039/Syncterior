@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { defaultSurfaces, isSurfaceSettings, migrateSurfaceSettings, surfacePresets } from '../../data/surfaces.js';
+import { defaultSurfaces, isSurfaceSettings, migrateSurfaceSettings, roomWallPreset, surfacePresets, withRoomSurface } from '../../data/surfaces.js';
 
 test('床と壁のテクスチャプリセットと壁の表示モードだけを有効な設定として受理する', () => {
   assert.equal(isSurfaceSettings(defaultSurfaces), true);
@@ -62,4 +62,24 @@ test('削除した床材と壁紙は後継素材へ移行し、壁の表示モ�
   assert.deepEqual(migrateSurfaceSettings({ floor: 'stone', wall: 'sage' }), { floor: 'concrete', wall: 'gray', wallMode: 'ghost' });
   assert.deepEqual(migrateSurfaceSettings({ floor: 'natural', wall: 'concrete', wallMode: 'hidden' }), { floor: 'natural', wall: 'concrete', wallMode: 'hidden' });
   assert.deepEqual(migrateSurfaceSettings({ floor: 'natural', wall: 'concrete', wallMode: 'bogus' }), { floor: 'natural', wall: 'concrete', wallMode: 'ghost' });
+});
+
+test('部屋ごとの設定は床・壁のどちらか、または両方を受理する', () => {
+  const base = { floor: 'natural', wall: 'white', wallMode: 'ghost' };
+  for (const room of [{ floor: 'oak' }, { wall: 'gray' }, { floor: 'oak', wall: 'gray' }])
+    assert.equal(isSurfaceSettings({ ...base, rooms: { a: room } }), true);
+  for (const room of [{}, { wall: 'nope' }, { floor: 'wood' }, { wall: 'gray', extra: 1 }])
+    assert.equal(isSurfaceSettings({ ...base, rooms: { a: room } }), false);
+});
+
+test('部屋の壁テクスチャを設定・解除しても床の設定は残る', () => {
+  const base = { floor: 'natural', wall: 'white', wallMode: 'ghost' };
+  const withFloor = withRoomSurface(base, 'a', 'floor', 'oak', ['a']);
+  const both = withRoomSurface(withFloor, 'a', 'wall', 'gray', ['a']);
+  assert.deepEqual(both.rooms, { a: { floor: 'oak', wall: 'gray' } });
+  assert.equal(roomWallPreset(both, 'a'), 'gray');
+  assert.deepEqual(withRoomSurface(both, 'a', 'floor', '', ['a']).rooms, { a: { wall: 'gray' } });
+  assert.equal(withRoomSurface(withRoomSurface(both, 'a', 'floor', '', ['a']), 'a', 'wall', '', ['a']).rooms, undefined);
+  // 図面に存在しない部屋(roomIds にない)の設定は取り除かれる
+  assert.deepEqual(withRoomSurface(both, 'b', 'wall', 'beige', ['b']).rooms, { b: { wall: 'beige' } });
 });
