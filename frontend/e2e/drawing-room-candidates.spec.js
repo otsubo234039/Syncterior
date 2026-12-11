@@ -1,6 +1,7 @@
 import { test, expect } from './fixtures/test.js';
 import { acceptChange } from './fixtures/workspace.js';
 import { editablePlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
+import { readFileSync } from 'node:fs';
 
 const points=[[.5,.5],[7.5,.5],[7.5,5.5],[.5,5.5]];
 const plan={...editablePlan,walls:points.map((start,i)=>({id:`wall-${i}`,start,end:points[(i+1)%4],openings:[]}))};
@@ -12,6 +13,31 @@ const detect=async page=>{
 };
 const candidateSelect=page=>page.getByRole('combobox',{name:'部屋候補',exact:true});
 const firstOption=page=>candidateSelect(page).locator('option').nth(1);
+
+test('扉付きの報告図面でLDKの候補を選択・登録でき、壁と扉を保持する',async({page},info)=>{
+  const source=JSON.parse(readFileSync(new URL('./fixtures/floor-plans/issue-158-plan.json',import.meta.url),'utf8'));
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),source);
+  await page.goto('/planner');await detect(page);
+  await expect(candidateSelect(page)).toHaveAttribute('aria-busy','false');
+  const outlines=await editDrawing(page).getByRole('button',{name:/^部屋候補\d+を選択$/}).evaluateAll(nodes=>nodes.map(node=>({
+    label:node.getAttribute('aria-label'),
+    points:node.querySelector('polygon').getAttribute('points').split(' ').map(point=>point.split(',').map(Number)),
+  })));
+  const ldk=outlines.filter(candidate=>candidate.points.every(([,y])=>y>11.5));
+  expect(ldk).toHaveLength(1);
+  await pickEditPoint(page,[6,13]);
+  await expect(page.getByRole('button',{name:ldk[0].label,exact:true})).toHaveAttribute('aria-pressed','true');
+  await info.attach('報告図面のLDK候補',{body:await editDrawing(page).screenshot(),contentType:'image/png'});
+  await page.getByLabel('部屋名',{exact:true}).fill('LDK');
+  await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
+  await expect(editDrawing(page).getByText('LDK',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'図面を保存',exact:true}).click();
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.drawing')).plan);
+  expect(saved.walls).toEqual(source.walls);
+  expect(saved.floors).toEqual(source.floors);
+  expect(saved.annotations.rooms).toHaveLength(1);
+  expect(saved.annotations.rooms[0].points).toEqual(ldk[0].points);
+});
 
 test('壁候補の検出・再実行・取消は保存を変えず、選択した輪郭を修正・記録・Undoできる',async({page})=>{
   await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),plan);
