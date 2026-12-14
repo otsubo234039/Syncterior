@@ -1,0 +1,1090 @@
+{
+  "description": "中央75%の共通部分注釈の比較。図面全体の正解率ではありません。",
+  "measuredAt": "2026-12-14",
+  "rows": [
+    {
+      "project": "desktop",
+      "image": "monochrome",
+      "source": [
+        335,
+        448
+      ],
+      "crop": {
+        "x": 41,
+        "y": 56,
+        "width": 253,
+        "height": 336
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 13,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 36,
+        "cropped": 23
+      },
+      "inputs": [
+        {
+          "width": 335,
+          "height": 448,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 335,
+          "height": 448,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 253,
+          "height": 336,
+          "colored": 0,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.9620253164556962,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "coverage": 0.997078870496592,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.717948717948718,
+          1,
+          1,
+          0.5316455696202531,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.5
+        ],
+        "coverage": 0.9038149451976132,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "desktop",
+      "image": "colored",
+      "source": [
+        554,
+        554
+      ],
+      "crop": {
+        "x": 69,
+        "y": 69,
+        "width": 416,
+        "height": 416
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 19,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 54,
+        "cropped": 43
+      },
+      "inputs": [
+        {
+          "width": 554,
+          "height": 554,
+          "colored": 35255,
+          "hiddenColor": 0
+        },
+        {
+          "width": 554,
+          "height": 554,
+          "colored": 35255,
+          "hiddenColor": 0
+        },
+        {
+          "width": 416,
+          "height": 416,
+          "colored": 34191,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          1,
+          0.7411764705882353,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.9803921568627451,
+          0.625,
+          1
+        ],
+        "coverage": 0.9656088751289991,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          1,
+          0.9882352941176471,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.625,
+          0
+        ],
+        "coverage": 0.9270123839009288,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "desktop",
+      "image": "dark-background",
+      "source": [
+        386,
+        518
+      ],
+      "crop": {
+        "x": 48,
+        "y": 64,
+        "width": 290,
+        "height": 390
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 12,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 89,
+        "cropped": 50
+      },
+      "inputs": [
+        {
+          "width": 386,
+          "height": 518,
+          "colored": 883,
+          "hiddenColor": 0
+        },
+        {
+          "width": 386,
+          "height": 518,
+          "colored": 883,
+          "hiddenColor": 0
+        },
+        {
+          "width": 290,
+          "height": 390,
+          "colored": 37,
+          "hiddenColor": 0,
+          "background": 1762
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.6477272727272727,
+          1,
+          0.5833333333333334,
+          1,
+          1,
+          0.5930232558139535,
+          1,
+          0.84,
+          0.6744186046511628
+        ],
+        "coverage": 0.8615418722104767,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          0.9666666666666667,
+          1,
+          0.9852941176470589,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0.5581395348837209,
+          1,
+          0.84,
+          0.5930232558139535
+        ],
+        "coverage": 0.7452602979176167,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "desktop",
+      "image": "textured",
+      "source": [
+        434,
+        434
+      ],
+      "crop": {
+        "x": 54,
+        "y": 54,
+        "width": 326,
+        "height": 326
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 15,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 81,
+        "cropped": 60
+      },
+      "inputs": [
+        {
+          "width": 434,
+          "height": 434,
+          "colored": 44876,
+          "hiddenColor": 0
+        },
+        {
+          "width": 434,
+          "height": 434,
+          "colored": 44876,
+          "hiddenColor": 0
+        },
+        {
+          "width": 326,
+          "height": 326,
+          "colored": 40655,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          0.9700996677740864,
+          0.9667774086378738,
+          1,
+          0.983739837398374,
+          0.4426229508196721,
+          1,
+          1,
+          0.9666666666666667,
+          0.7851239669421488,
+          0.7333333333333333,
+          1,
+          1,
+          0.8888888888888888
+        ],
+        "coverage": 0.9158168480307363,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          1,
+          0.9601328903654485,
+          0.7873754152823921,
+          1,
+          0.8292682926829268,
+          0.21311475409836064,
+          1,
+          1,
+          0.9666666666666667,
+          0.5702479338842975,
+          0.7333333333333333,
+          1,
+          0,
+          0
+        ],
+        "coverage": 0.7373426190875617,
+        "nonWallLength": 8.5,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "desktop",
+      "image": "cottage",
+      "source": [
+        848,
+        903
+      ],
+      "crop": {
+        "x": 105,
+        "y": 112,
+        "width": 638,
+        "height": 679
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 10,
+      "colorFallback": {
+        "baseline": true,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 36,
+        "cropped": 1
+      },
+      "inputs": [
+        {
+          "width": 848,
+          "height": 903,
+          "colored": 57708,
+          "hiddenColor": 0
+        },
+        {
+          "width": 848,
+          "height": 903,
+          "colored": 57708,
+          "hiddenColor": 0
+        },
+        {
+          "width": 638,
+          "height": 679,
+          "colored": 18971,
+          "hiddenColor": 0,
+          "background": 411993
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.864,
+          1,
+          1,
+          1,
+          0,
+          1,
+          0
+        ],
+        "coverage": 0.7864,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "coverage": 0,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "desktop",
+      "image": "riverside",
+      "source": [
+        2625,
+        1608
+      ],
+      "crop": {
+        "x": 328,
+        "y": 201,
+        "width": 1969,
+        "height": 1206
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 13,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 133,
+        "cropped": 157
+      },
+      "inputs": [
+        {
+          "width": 1024,
+          "height": 627,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 1024,
+          "height": 627,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 1024,
+          "height": 627,
+          "colored": 0,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.6228571428571429,
+          0.2833333333333333,
+          1,
+          1,
+          0.9078014184397163,
+          0,
+          0,
+          0,
+          0,
+          0.8723404255319149
+        ],
+        "coverage": 0.5912563323201621,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          0.6866666666666666,
+          1,
+          0.6171428571428571,
+          1,
+          0.7548387096774194,
+          1,
+          0.7375886524822695,
+          0.7133333333333334,
+          0.12666666666666668,
+          0.37333333333333335,
+          1,
+          0.9645390070921985
+        ],
+        "coverage": 0.7672391712611343,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "mobile",
+      "image": "monochrome",
+      "source": [
+        335,
+        448
+      ],
+      "crop": {
+        "x": 41,
+        "y": 56,
+        "width": 253,
+        "height": 336
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 13,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 36,
+        "cropped": 23
+      },
+      "inputs": [
+        {
+          "width": 335,
+          "height": 448,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 335,
+          "height": 448,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 253,
+          "height": 336,
+          "colored": 0,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.9620253164556962,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        "coverage": 0.997078870496592,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.717948717948718,
+          1,
+          1,
+          0.5316455696202531,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.5
+        ],
+        "coverage": 0.9038149451976132,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "mobile",
+      "image": "colored",
+      "source": [
+        554,
+        554
+      ],
+      "crop": {
+        "x": 69,
+        "y": 69,
+        "width": 416,
+        "height": 416
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 19,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 54,
+        "cropped": 43
+      },
+      "inputs": [
+        {
+          "width": 554,
+          "height": 554,
+          "colored": 35255,
+          "hiddenColor": 0
+        },
+        {
+          "width": 554,
+          "height": 554,
+          "colored": 35255,
+          "hiddenColor": 0
+        },
+        {
+          "width": 416,
+          "height": 416,
+          "colored": 34191,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          1,
+          0.7411764705882353,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.9803921568627451,
+          0.625,
+          1
+        ],
+        "coverage": 0.9656088751289991,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          1,
+          0.9882352941176471,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          0.625,
+          0
+        ],
+        "coverage": 0.9270123839009288,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "mobile",
+      "image": "dark-background",
+      "source": [
+        386,
+        518
+      ],
+      "crop": {
+        "x": 48,
+        "y": 64,
+        "width": 290,
+        "height": 390
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 12,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 89,
+        "cropped": 50
+      },
+      "inputs": [
+        {
+          "width": 386,
+          "height": 518,
+          "colored": 883,
+          "hiddenColor": 0
+        },
+        {
+          "width": 386,
+          "height": 518,
+          "colored": 883,
+          "hiddenColor": 0
+        },
+        {
+          "width": 290,
+          "height": 390,
+          "colored": 37,
+          "hiddenColor": 0,
+          "background": 1762
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.6477272727272727,
+          1,
+          0.5833333333333334,
+          1,
+          1,
+          0.5930232558139535,
+          1,
+          0.84,
+          0.6744186046511628
+        ],
+        "coverage": 0.8615418722104767,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          0.9666666666666667,
+          1,
+          0.9852941176470589,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0.5581395348837209,
+          1,
+          0.84,
+          0.5930232558139535
+        ],
+        "coverage": 0.7452602979176167,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "mobile",
+      "image": "textured",
+      "source": [
+        434,
+        434
+      ],
+      "crop": {
+        "x": 54,
+        "y": 54,
+        "width": 326,
+        "height": 326
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 15,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 81,
+        "cropped": 60
+      },
+      "inputs": [
+        {
+          "width": 434,
+          "height": 434,
+          "colored": 44876,
+          "hiddenColor": 0
+        },
+        {
+          "width": 434,
+          "height": 434,
+          "colored": 44876,
+          "hiddenColor": 0
+        },
+        {
+          "width": 326,
+          "height": 326,
+          "colored": 40655,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          0.9700996677740864,
+          0.9667774086378738,
+          1,
+          0.983739837398374,
+          0.4426229508196721,
+          1,
+          1,
+          0.9666666666666667,
+          0.7851239669421488,
+          0.7333333333333333,
+          1,
+          1,
+          0.8888888888888888
+        ],
+        "coverage": 0.9158168480307363,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          1,
+          0.9601328903654485,
+          0.7873754152823921,
+          1,
+          0.8292682926829268,
+          0.21311475409836064,
+          1,
+          1,
+          0.9666666666666667,
+          0.5702479338842975,
+          0.7333333333333333,
+          1,
+          0,
+          0
+        ],
+        "coverage": 0.7373426190875617,
+        "nonWallLength": 8.5,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "mobile",
+      "image": "cottage",
+      "source": [
+        848,
+        903
+      ],
+      "crop": {
+        "x": 105,
+        "y": 112,
+        "width": 638,
+        "height": 679
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 10,
+      "colorFallback": {
+        "baseline": true,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 36,
+        "cropped": 1
+      },
+      "inputs": [
+        {
+          "width": 848,
+          "height": 903,
+          "colored": 57708,
+          "hiddenColor": 0
+        },
+        {
+          "width": 848,
+          "height": 903,
+          "colored": 57708,
+          "hiddenColor": 0
+        },
+        {
+          "width": 638,
+          "height": 679,
+          "colored": 18971,
+          "hiddenColor": 0,
+          "background": 411993
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.864,
+          1,
+          1,
+          1,
+          0,
+          1,
+          0
+        ],
+        "coverage": 0.7864,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "coverage": 0,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    },
+    {
+      "project": "mobile",
+      "image": "riverside",
+      "source": [
+        2625,
+        1608
+      ],
+      "crop": {
+        "x": 328,
+        "y": 201,
+        "width": 1969,
+        "height": 1206
+      },
+      "fullSelectionMatches": true,
+      "comparedWalls": 13,
+      "colorFallback": {
+        "baseline": false,
+        "cropped": false
+      },
+      "lines": {
+        "baseline": 133,
+        "cropped": 157
+      },
+      "inputs": [
+        {
+          "width": 1024,
+          "height": 627,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 1024,
+          "height": 627,
+          "colored": 0,
+          "hiddenColor": 0
+        },
+        {
+          "width": 1024,
+          "height": 627,
+          "colored": 0,
+          "hiddenColor": 0,
+          "background": 0
+        }
+      ],
+      "baseline": {
+        "coverageByWall": [
+          1,
+          1,
+          1,
+          0.6228571428571429,
+          0.2833333333333333,
+          1,
+          1,
+          0.9078014184397163,
+          0,
+          0,
+          0,
+          0,
+          0.8723404255319149
+        ],
+        "coverage": 0.5912563323201621,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      },
+      "cropped": {
+        "coverageByWall": [
+          1,
+          0.6866666666666666,
+          1,
+          0.6171428571428571,
+          1,
+          0.7548387096774194,
+          1,
+          0.7375886524822695,
+          0.7133333333333334,
+          0.12666666666666668,
+          0.37333333333333335,
+          1,
+          0.9645390070921985
+        ],
+        "coverage": 0.7672391712611343,
+        "nonWallLength": 0,
+        "blockedOpenings": 0,
+        "missingWallPoints": 0,
+        "unexpectedSolidPoints": 0
+      }
+    }
+  ]
+}

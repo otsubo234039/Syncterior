@@ -111,7 +111,7 @@ function findRoomCandidates(cv, mask, width, height, strokeWidth, lines, lineWid
   return candidates.sort((a, b) => b.area - a.area).slice(0, 64).map(candidate => candidate.points);
 }
 
-self.onmessage = async ({ data: { url, width, height, pixels, retainColor = false } }) => {
+self.onmessage = async ({ data: { url, width, height, pixels, backgroundMask, enhanceContrast, retainColor = false } }) => {
   const resources = [];
   const own = mat => { resources.push(mat); return mat; };
   try {
@@ -132,17 +132,20 @@ self.onmessage = async ({ data: { url, width, height, pixels, retainColor = fals
       for (let c = 0; c < 3; c++) rgba[at + c] = Math.round(rgba[at + c] * alpha / 255 + 255 - alpha);
       rgba[at + 3] = 255;
     }
-    const dark = new Uint8Array(count), outside = new Uint8Array(count), queue = new Int32Array(count);
+    const dark = new Uint8Array(count), outside = backgroundMask ? new Uint8Array(backgroundMask) : new Uint8Array(count), queue = new Int32Array(count);
+    if (outside.length !== count) throw new Error('背景マスクの大きさが一致しません。');
     for (let i = 0; i < count; i++) { const at = i * 4; dark[i] = Math.max(rgba[at], rgba[at + 1], rgba[at + 2]) < 40 ? 1 : 0; }
     let head = 0, tail = 0;
     const add = i => { if (dark[i] && !outside[i]) { outside[i] = 1; queue[tail++] = i; } };
-    for (let x = 0; x < width; x++) { add(x); add((height - 1) * width + x); }
-    for (let y = 0; y < height; y++) { add(y * width); add(y * width + width - 1); }
-    while (head < tail) {
-      const i = queue[head++], x = i % width;
-      if (x) add(i - 1); if (x + 1 < width) add(i + 1);
-      if (i >= width) add(i - width); if (i + width < count) add(i + width);
-    }
+    if (!backgroundMask) {
+      for (let x = 0; x < width; x++) { add(x); add((height - 1) * width + x); }
+      for (let y = 0; y < height; y++) { add(y * width); add(y * width + width - 1); }
+      while (head < tail) {
+        const i = queue[head++], x = i % width;
+        if (x) add(i - 1); if (x + 1 < width) add(i + 1);
+        if (i >= width) add(i - width); if (i + width < count) add(i + width);
+      }
+    } else for (const pixel of outside) tail += pixel;
     const source = own(cv.matFromArray(height, width, cv.CV_8UC4, rgba));
     const gray = own(new cv.Mat()), mask = own(new cv.Mat());
     cv.cvtColor(source, gray, cv.COLOR_RGBA2GRAY);
@@ -156,7 +159,7 @@ self.onmessage = async ({ data: { url, width, height, pixels, retainColor = fals
 
     // 外周につながる黒が画像の10%以上の不透明画像だけ補正する。
     // 一律のCLAHEは木目や薄い線のある図面で壁を欠落させる。
-    if (tail >= count * .1 && rgba.every((value, index) => index % 4 !== 3 || value === 255)) {
+    if (enhanceContrast ?? (tail >= count * .1 && rgba.every((value, index) => index % 4 !== 3 || value === 255))) {
       const enhanced = own(new cv.Mat()), clahe = own(new cv.CLAHE(2, new cv.Size(8, 8)));
       clahe.apply(gray, enhanced); enhanced.copyTo(gray);
     }
@@ -402,7 +405,7 @@ self.onmessage = async ({ data: { url, width, height, pixels, retainColor = fals
     if (!retainColor && lines.length === 0 && coloredPixels > 0) {
       for (const resource of resources.reverse()) resource.delete();
       resources.length = 0;
-      await self.onmessage({ data: { url, width, height, pixels, retainColor: true } });
+      await self.onmessage({ data: { url, width, height, pixels, backgroundMask, enhanceContrast, retainColor: true } });
       return;
     }
     const roomCandidates = findRoomCandidates(cv, mask, width, height, strokeWidth, lines, lineWidths, own);
