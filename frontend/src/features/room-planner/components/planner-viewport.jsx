@@ -1,14 +1,15 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Environment } from '@react-three/drei';
+import { Html, OrbitControls, Environment } from '@react-three/drei';
 import { initialCameraView } from '../utils/initial-camera-view';
+import { roomLabelPoint } from '../utils/drawing-annotations';
 import { Room } from './room';
 import { FirstPersonControls } from './first-person-controls';
 import { CameraPanControls } from './camera-pan-controls';
 import { MOUSE } from 'three';
 import { ViewportLoading } from './viewport-loading';
 
-export default function PlannerViewport({ pan, planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, walking, walkMove, world, walkStart, onExitWalking, onReadyChange, surfaces, showGrid }) {
+export default function PlannerViewport({ pan, planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, walking, walkMove, world, walkStart, onExitWalking, onReadyChange, surfaces, showGrid, showRoomNames, active = true }) {
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => { onReadyChange(ready); }, [ready, onReadyChange]);
   useLayoutEffect(() => () => onReadyChange(false), [onReadyChange]);
@@ -16,7 +17,7 @@ export default function PlannerViewport({ pan, planKey, plan, items, selected, s
       position: [8, 7, 9],
       fov: 42
     }} onPointerMissed={() => { if (!walking) setSelected(null); }}>
-      <Suspense fallback={null}><color attach="background" args={['#f1f0eb']} /><ambientLight intensity={1.4} /><directionalLight position={[5, 9, 4]} intensity={2.2} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} /><group><Room plan={plan} planKey={planKey} items={items} selected={selected} setSelected={walking ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={editable && !walking} surfaces={surfaces} showGrid={showGrid} /></group><FramePlan planKey={planKey} plan={plan} active={!walking} /><OrbitControls enableDamping={false} enabled={!walking} makeDefault target={[0, .5, 0]} minDistance={5} maxDistance={16} maxPolarAngle={Math.PI * .49} screenSpacePanning={false} mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} /><CameraPanControls request={pan} active={!walking} />{walking && <FirstPersonControls world={world} start={walkStart} moveInput={walkMove} onExit={onExitWalking} />}<EnvironmentBoundary><Environment preset="apartment" /></EnvironmentBoundary><SceneReady onReady={setReady} /></Suspense>
+      <Suspense fallback={null}><color attach="background" args={['#f1f0eb']} /><ambientLight intensity={1.4} /><directionalLight position={[5, 9, 4]} intensity={2.2} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} /><group><Room plan={plan} planKey={planKey} items={items} selected={active && !walking ? selected : null} setSelected={active && !walking ? setSelected : ignoreSelection} moveItem={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={active && editable && !walking} surfaces={surfaces} showGrid={showGrid} /></group><RoomNameLabels plan={plan} visible={showRoomNames && active && !walking} /><FramePlan planKey={planKey} plan={plan} active={active && !walking} /><OrbitControls enableDamping={false} enabled={active && !walking} makeDefault target={[0, .5, 0]} minDistance={5} maxDistance={16} maxPolarAngle={Math.PI * .49} screenSpacePanning={false} mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} /><CameraPanControls request={pan} active={active && !walking} />{walking && active && <FirstPersonControls world={world} start={walkStart} moveInput={walkMove} onExit={onExitWalking} />}<EnvironmentBoundary><Environment preset="apartment" /></EnvironmentBoundary><SceneReady onReady={setReady} /></Suspense>
     </Canvas></div>{!ready && <ViewportLoading />}</>;
 }
 
@@ -40,6 +41,16 @@ function SceneReady({ onReady }) {
   return null;
 }
 
+function RoomNameLabels({ plan, visible }) {
+  if (!visible || !plan.annotations?.rooms) return null;
+  return plan.annotations.rooms.map(room => {
+    const [x,z] = roomLabelPoint(room.points);
+    return <Html key={room.id} position={[x - plan.w / 2, .08, z - plan.d / 2]} center pointerEvents="none" zIndexRange={[10, 0]}>
+      <span className="room-name-label room-name-3d" title={room.name}>{room.name}</span>
+    </Html>;
+  });
+}
+
 const ignoreSelection = () => {};
 
 // 環境マップ(HDR)は外部CDNから取得するため、失敗時はライティング無しで3D自体は表示を続ける。
@@ -59,6 +70,6 @@ function FramePlan({ planKey, plan, active }) {
     controls.maxDistance = view.maxDistance;
     controls.maxPolarAngle = view.maxPolarAngle;
     controls.update(); invalidate();
-  }, [planKey, plan.w, plan.d, plan.h, camera.aspect, camera, controls, invalidate, active]);
+  }, [planKey, plan.w, plan.d, plan.h, camera, controls, invalidate, active]);
   return null;
 }

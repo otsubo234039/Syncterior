@@ -423,6 +423,10 @@
     height: 36px;
     border-radius: 9px;
   }
+  .mobile-room-planner .canvas-tools .room-name-toggle {
+    width: auto;
+    padding: 0 8px;
+  }
   .mobile-room-planner .workspace-bottom {
     display: grid;
     justify-content: stretch;

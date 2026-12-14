@@ -16,9 +16,11 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     if (panel) { panel.open = true; panel.querySelector('input')?.focus(); }
   };
   useEffect(() => () => { fileRequest.current++; }, []);
-  const replace = (plan, image = null, options) => {
-    fileRequest.current++;
-    setError(''); closeTools(); return replaceDrawing(plan, image, options);
+  const replace = async (plan, image = null, options) => {
+    const ticket = ++fileRequest.current;
+    const replaced = await replaceDrawing(plan, image, { ...options, isCurrent: () => ticket === fileRequest.current });
+    if (replaced) { setError(''); closeTools(); }
+    return replaced;
   };
   const exportFile = () => {
     try {
@@ -57,11 +59,11 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
       <button className="sharing-button" disabled={!drawing.plan} onClick={exportFile}>図面を書き出す</button>
     </div>
     <details className="drawing-new"><summary>新規作成</summary>
-      <form className="drawing-metadata" onSubmit={event => {
-        event.preventDefault(); const fields = new FormData(event.currentTarget);
+      <form className="drawing-metadata" onSubmit={async event => {
+        event.preventDefault(); const form = event.currentTarget; const fields = new FormData(form);
         const plan = newDrawing({ name: String(fields.get('name')).trim(), w: Number(fields.get('w')), d: Number(fields.get('d')), h: Number(fields.get('h')) });
         if (!plan) { setError('図面名と寸法を確認してください。'); return; }
-        if (replace(plan)) event.currentTarget.closest('details').open = false;
+        if (await replace(plan)) form.closest('details').open = false;
       }}>
         <label>図面名<input name="name" defaultValue="新しい図面" maxLength={80} required /></label>
         <label>図面の幅 (m)<input name="w" type="number" defaultValue="8" min="1" max="100" step="any" required /></label>
@@ -73,12 +75,13 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} convertToDrawing={replace}
       onImageRequest={() => ++fileRequest.current}
       onImageAnalyzed={planner.roomNameIndex.start}
-      onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(); }} />
+      onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(() => ticket === fileRequest.current); }} />
     </div></details>
     {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">
       {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
     </div>}
     {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} ocr={planner.roomNameIndex}
+      onMetadataChange={planner.markDrawingMetadataDirty} metadataDraft={drawing.metadataDraft}
       inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
       onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}

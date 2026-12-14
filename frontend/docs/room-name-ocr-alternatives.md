@@ -1,4 +1,4 @@
-# 室名OCRの既存実装・ライブラリ比較（#130）
+# 部屋名OCRの既存実装・ライブラリ比較（#130）
 
 選択後の待ち時間を考慮した追加比較と、全図の先読み・Worker再利用・v6比較の結論は[UXの追加調査](room-name-ocr-ux-research.md)を参照してください。以下は最初の方式選定時の調査です。
 
@@ -10,7 +10,7 @@
 | [公式PaddleOCR.js SDK](https://github.com/PaddlePaddle/PaddleOCR/tree/main/paddleocr-js) | ONNX Runtime WebとOpenCV。文字検出→切り出し→認識、WASM/WebGPU、Worker。PP-OCRv5 mobileの日本語を実測 | Apache-2.0。モデル・ORT WASMもローカル配布が必要。SDK単体のnpm unpackedSizeは23,798,562 bytesで、モデル・依存WASMは別 | 全図の日本語認識改善の有力候補。今回の登録用の切り出しでは取り逃がしもあり、製品のエンジンは置換しない |
 | [Guten OCR](https://github.com/gutenye/ocr) | PaddleOCRとONNX RuntimeのJS/TS実装。ブラウザ対応、独自モデルと辞書を指定できる | MIT。日本語用のモデル・文字辞書と配布経路の組合せ確認が必要 | 公式SDKと同じ系統。今回の実測は公式SDKへ集中 |
 | [Namida OCR](https://github.com/Leapward-Koex/Namida-OCR) | 日本語向けブラウザ拡張。Tesseractと実験的PaddleOCRの使い分けを参照できる | GPL-3.0。実装の参照にとどめ、コードは取り込んでいない | 日本語OCRの画面・局所画像・推論エンジンを分離する事例 |
-| [Scribe.js](https://github.com/scribeocr/scribe.js/blob/master/docs/scribe_vs_tesseract.md) | Tesseractの複数認識系を組み合わせる文書OCR | AGPL-3.0または商用ライセンス。文書全体の処理を主眼とする | 小さい室名の局所認識への改善を未実証。今回は採用しない |
+| [Scribe.js](https://github.com/scribeocr/scribe.js/blob/master/docs/scribe_vs_tesseract.md) | Tesseractの複数認識系を組み合わせる文書OCR | AGPL-3.0または商用ライセンス。文書全体の処理を主眼とする | 小さい部屋名の局所認識への改善を未実証。今回は採用しない |
 
 PaddleOCRの日本語モデルをONNXへ変換してブラウザ利用する公開例には[ppocrv5-mobile-web-onnx](https://huggingface.co/nakamura196/ppocrv5-mobile-web-onnx/blob/main/README.md)と、そこで紹介されている[IIIF Kasane](https://kasane.ldas.jp/)もあります。モデルだけを持ち込む方式でも、文字検出・回転・座標復元・キャンセルはアプリ側で必要です。図面の壁候補を文字認識マスクに置き換えることとは別の処理です。
 
@@ -46,7 +46,7 @@ node frontend/scripts/room-registration/ocr-alternatives.mjs --packages=/tmp/syn
 
 ## 部屋の輪郭候補を作る既存方式
 
-室名OCRに加えて、現在の図面の壁から部屋を作る部分も調べました。部屋登録では背景画像を根拠にしないという要件のため、画像からの学習モデルを登録候補へ追加する方式は採用しません。
+部屋名OCRに加えて、現在の図面の壁から部屋を作る部分も調べました。部屋登録では背景画像を根拠にしないという要件のため、画像からの学習モデルを登録候補へ追加する方式は採用しません。
 
 | 候補・実例 | 対象と前提 | 今回の判断 |
 | --- | --- | --- |

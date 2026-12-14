@@ -1,5 +1,6 @@
 // 取込画像に依存しない実寸モデル。座標と長さはメートル、表示倍率は含めない。
 export const CUSTOM_PLAN_KEY = 'custom';
+export const ROOM_NAME_MAX_LENGTH = 10;
 const EPSILON = 1e-7;
 const finite = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
 const fields = (value, keys) => value && typeof value === 'object' && Object.keys(value).every(key => keys.includes(key));
@@ -57,7 +58,7 @@ export function isFloorPlan(plan) {
     if (!fields(a, ['rooms', 'dimensions']) || !Array.isArray(a.rooms) || a.rooms.length > 100
       || !Array.isArray(a.dimensions) || a.dimensions.length > 200
       || !a.rooms.every(room => fields(room, ['id', 'name', 'points']) && unique(room.id)
-        && typeof room.name === 'string' && room.name.trim().length > 0 && room.name.length <= 80
+        && typeof room.name === 'string' && room.name.trim().length > 0 && room.name.length <= ROOM_NAME_MAX_LENGTH
         && isSimplePolygon(room.points) && room.points.every(point))
       || !a.dimensions.every(line => fields(line, ['id', 'start', 'end']) && unique(line.id)
         && point(line.start) && point(line.end) && wallLength(line) >= .02)) return false;

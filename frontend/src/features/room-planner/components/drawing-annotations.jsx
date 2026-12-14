@@ -20,7 +20,7 @@ export function DrawingAnnotations({ plan, visible, selected, onSelect, interact
       return <g key={room.id} {...props('rooms', room.id, `部屋${i + 1}：${room.name}を選択`)}>
         <polygon points={room.points.map(p => p.join(',')).join(' ')} fill="#5b8f78" fillOpacity=".09"
           stroke={selected?.annotationId === room.id ? '#b85320' : '#5b8f78'} strokeWidth="1.5" strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
-        <text strokeWidth={fontSize * .18} className="drawing-annotation-label" x={x} y={y} fontSize={fontSize} textAnchor="middle" pointerEvents="none">
+        <text strokeWidth={fontSize * .18} className="drawing-annotation-label room-name-label" x={x} y={y} fontSize={fontSize} textAnchor="middle" pointerEvents="none">
           {visible.names && <tspan x={x}>{room.name.length > 16 ? `${room.name.slice(0, 16)}…` : room.name}</tspan>}
           {visible.areas && <tspan x={x} dy={visible.names ? '1.3em' : 0}>{polygonArea(room.points).toFixed(2)} m²</tspan>}
         </text>

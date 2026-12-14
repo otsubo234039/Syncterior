@@ -1,5 +1,5 @@
+import { acceptChange, openLayout, reloadLayout } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
-import { openLayout, reloadLayout } from './fixtures/workspace.js';
 import { furnitureGlb } from '../src/features/room-planner/utils/__tests__/helpers/furniture-glb.js';
 
 const saved=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.personal-room')));
@@ -61,7 +61,8 @@ for (const custom of [false,true]) test(`${custom?'図面からの間取り':'�
   await page.getByRole('button',{name:'選択を削除'}).click();
   if (!custom) {
     await expect.poll(async()=> (await saved(page)).version).toBe(3);
-    await page.getByRole('button',{name:'同じモデルの別の机を選択',exact:true}).click();
+    // 平面図の端にある家具がツールバーの下でも、配置一覧から選択して削除できる。
+    await page.getByRole('region',{name:'配置中の家具'}).getByRole('button',{name:/^同じモデルの別の机を選択 \(\d+\)$/}).click();
     await page.getByRole('button',{name:'選択を削除'}).click();
   }
   await expect.poll(async()=> (await saved(page)).version).toBe(custom?2:1);
@@ -83,6 +84,7 @@ test('外部参照を拒否し、収まらない寸法や取消・モード切�
   await upload(page);
   await expect(page.getByLabel('家具の名前',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'図面モード',exact:true}).click();
+  await acceptChange(page, '入力を破棄して図面へ移動');
   await page.getByRole('button',{name:'3D・家具配置',exact:true}).click();
   expect(await saved(page)).toEqual(previous);
   await expect(page.getByRole('button',{name:'この家具を配置'})).toHaveCount(0);

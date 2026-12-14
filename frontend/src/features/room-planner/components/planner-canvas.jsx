@@ -2,13 +2,14 @@ import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRe
 import { walkingWorld, walkingStart } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
 import { planGridStep } from '../utils/plan-grid';
+import { outletReachExceeded } from '../utils/outlet-reach';
 import { initialPlanView, MAX_PLAN_ZOOM, MIN_PLAN_ZOOM, zoomPlanView } from '../utils/plan-view-zoom';
 import { PlanView } from './plan-view';
 import { CameraPanButtons } from './camera-pan-buttons';
 import { FirstPersonTouchControls } from './first-person-touch-controls';
 import { ViewportLoading } from './viewport-loading';
 import { ViewportErrorBoundary } from './viewport-error-boundary';
-import { Grid3X3, Maximize2, Minimize2, Redo2, Ruler, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Grid3X3, Maximize2, Minimize2, Redo2, Ruler, Tag, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 const PlannerViewport = lazy(() => import('./planner-viewport'));
 const ignoreSelection = () => {};
 export function PlannerCanvas({
@@ -39,9 +40,11 @@ export function PlannerCanvas({
   surfaces
 }) {
   const [view, setView] = useState(initialView);
+  const [viewportMounted, setViewportMounted] = useState(initialView !== 'plan');
   const [walkMove, setWalkMove] = useState({ forward: 0, right: 0 });
   const [previewReady, setPreviewReady] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
+  const [showRoomNames, setShowRoomNames] = useState(true);
   const [planView, setPlanView] = useState(initialPlanView);
   const [zoomAnchor, setZoomAnchor] = useState([0.5, 0.5]);
   const wrapRef = useRef(null);
@@ -82,6 +85,12 @@ export function PlannerCanvas({
   const [pan, setPan] = useState({ direction: null, revision: 0, holding: false });
   const panCamera = useCallback((direction, holding) => setPan(previous => ({ direction, holding, revision: previous.revision + 1 })), []);
   const stopPan = useCallback(() => setPan(previous => previous.holding ? { ...previous, holding: false } : previous), []);
+  const selectedItem = items.find(entry => entry.id === selected);
+  const outletWarning = selectedItem && outletReachExceeded(selectedItem, items)
+    ? items.some(entry => entry.type === 'outlet')
+      ? 'コンセントから離れているため、電源を接続できない可能性があります。'
+      : 'コンセントがないため、電源を接続できない可能性があります。'
+    : null;
   const world = useMemo(() => walkingWorld(planKey, plan, items), [planKey,plan,items]);
   const start = useMemo(() => view === 'walk' ? walkingStart(world) : null, [world,view]);
   const exitWalking = useCallback(() => {
@@ -91,6 +100,7 @@ export function PlannerCanvas({
   useEffect(() => { onViewChange?.(view); }, [onViewChange, view]);
   const selectView = nextView => {
     if (nextView !== 'walk') setWalkMove({ forward: 0, right: 0 });
+    if (nextView !== 'plan') setViewportMounted(true);
     setView(nextView);
   };
   const viewReadOnly = readOnly || (readOnly3d && view !== 'plan');
@@ -101,12 +111,15 @@ export function PlannerCanvas({
     <button aria-pressed={view === 'plan'} onClick={() => selectView('plan')}>平面図</button>
     <button aria-pressed={view === '3d'} onClick={() => selectView('3d')}>3D</button>
     <button aria-pressed={view === 'walk'} onClick={() => selectView('walk')}>一人称</button>
-  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className={`canvas-wrap${fullscreen ? ' canvas-expanded' : ''}`} ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>{view === 'plan' ? <PlanView planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} showGrid={showGrid} zoom={enablePlanZoom ? planView.zoom : 1} zoomFocus={enablePlanZoom ? [planView.focusX, planView.focusY] : undefined} onZoomAnchorChange={enablePlanZoom ? setZoomAnchor : undefined} onViewChange={enablePlanZoom ? setPlanView : undefined} /> : <ViewportErrorBoundary onContinue={() => selectView('plan')}><Suspense fallback={<ViewportLoading />}>
-      <PlannerViewport onReadyChange={setPreviewReady} pan={pan} planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} walking={view === 'walk' && Boolean(start)} walkMove={walkMove} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} />
-    </Suspense></ViewportErrorBoundary>}
+  </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className={`canvas-wrap${fullscreen ? ' canvas-expanded' : ''}`} ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>
+    {view === 'plan' && <PlanView planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} showGrid={showGrid} showRoomNames={showRoomNames} zoom={enablePlanZoom ? planView.zoom : 1} zoomFocus={enablePlanZoom ? [planView.focusX, planView.focusY] : undefined} onZoomAnchorChange={enablePlanZoom ? setZoomAnchor : undefined} onViewChange={enablePlanZoom ? setPlanView : undefined} />}
+    {viewportMounted && <div className={`viewport-layer${view === 'plan' ? ' hidden' : ''}`} aria-hidden={view === 'plan'} aria-busy={!previewReady}><ViewportErrorBoundary onContinue={() => selectView('plan')}><Suspense fallback={<ViewportLoading />}>
+      <PlannerViewport onReadyChange={setPreviewReady} active={view !== 'plan'} pan={pan} planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} walking={view === 'walk' && Boolean(start)} walkMove={walkMove} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} showRoomNames={showRoomNames && view === '3d'} />
+    </Suspense></ViewportErrorBoundary></div>}
     <div className="canvas-status">
       <div className="canvas-label"><span className="live-dot" /> {view === 'plan' ? `平面図・1目盛 ${planGridStep(plan)} m` : view === 'walk' ? viewReadOnly ? '方向ボタンで移動・画面ドラッグで見回す' : '画面を選択 → WASD／矢印で移動・ドラッグで見回す・Escで終了' : '3D・ドラッグで視点を変更'}</div>
       {placementError && <p className="canvas-placement-error" role="alert">{placementError}</p>}
+      {outletWarning && <p className="canvas-placement-error canvas-outlet-warning" role="status">{outletWarning}</p>}
     </div>
     <div className="canvas-tools">
       {!viewReadOnly && <>
@@ -115,6 +128,7 @@ export function PlannerCanvas({
       </>}
       <button title="寸法表示" aria-label="寸法表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showSizes} className={showSizes ? 'tool active' : 'tool'} onClick={toggleSizes}><Ruler size={17} /></button>
       <button title="マス目表示" aria-label="マス目表示" disabled={view !== 'plan' && !previewReady} aria-pressed={showGrid} className={showGrid ? 'tool active' : 'tool'} onClick={toggleGrid}><Grid3X3 size={17} /></button>
+      {planKey === 'custom' && <button title="部屋名表示" aria-label="部屋名表示" aria-pressed={showRoomNames} className={`tool room-name-toggle${showRoomNames ? ' active' : ''}`} onClick={() => setShowRoomNames(visible => !visible)}><Tag size={15} />部屋名</button>}
       {!viewReadOnly && <button title="選択を削除" aria-label="選択を削除" disabled={!editable || !selected || (view !== 'plan' && !previewReady)} className="tool" onClick={removeSelected}><Trash2 size={17} /></button>}
       {enablePlanZoom && view === 'plan' && <>
         <button title="タップ位置を中心に平面図を縮小" aria-label="平面図を縮小" disabled={planView.zoom <= MIN_PLAN_ZOOM} className="tool" onClick={() => changePlanZoom(1 / 1.25)}><ZoomOut size={17} /></button>

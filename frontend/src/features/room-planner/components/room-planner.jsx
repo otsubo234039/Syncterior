@@ -10,25 +10,28 @@ import { FurnitureImporter } from './furniture-importer';
 import { FurnitureGenerator } from './furniture-generator';
 import { RoomMemo } from './room-memo';
 import { hasImportedFurniture } from '../utils/imported-furniture';
+import { ChangeConfirmation } from './change-confirmation';
 
-export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = null }) {
-  const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository });
+export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = null, onLeaveGuardChange = null }) {
+  const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository, onLeaveGuardChange });
   const { plan, items, planKey, changePlan, addItem, active, rotate, update, removeItem, editable,
     collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
   const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
   return <div className={`room-planner ${drawingMode ? 'drawing-mode' : 'layout-workspace'}`}>
+    <ChangeConfirmation confirmation={planner.confirmation} />
     <nav className="workspace-modes" aria-label="作業モード">
-      <button className="workspace-mode-button" aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={() => planner.setWorkspaceMode('drawing')}>図面モード</button>
-      <button className="workspace-mode-button" aria-pressed={!drawingMode} onClick={() => planner.setWorkspaceMode('layout')}>3D・家具配置</button>
+      <button className="workspace-mode-button" aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={planner.enterDrawing}>図面モード</button>
+      <button className="workspace-mode-button" aria-pressed={!drawingMode} onClick={planner.enterLayout}>3D・家具配置</button>
       {!drawingMode && <RoomSharing collaboration={collaboration} shareRoom={shareRoom} shareUrl={shareUrl}
         reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />}
     </nav>
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
-    <PlannerSidebar plan={plan} addItem={addItem}
+    <PlannerSidebar plan={plan} planKey={planKey} changePlan={changePlan} addItem={addItem}
       editable={editable} canAdd={items.length < 200}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+      surfaceRooms={planner.customPlan?.annotations?.rooms ?? []}  changeRoomSurface={planner.changeRoomSurface}
       items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
       {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
       {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
@@ -55,7 +58,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
             <div><span>家具数</span><strong>{items.length}<small> 点</small></strong></div>
           </div>
         </div>
-        <PlannerCanvas {...planner} />
+        <PlannerCanvas {...planner} enablePlanZoom />
         <div className="workspace-bottom">
           <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
           {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">
@@ -66,7 +69,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       </>}
       </div>
       {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
-        <FurnitureProperties active={active} plan={plan} rotate={rotate} update={update}
+        <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
         <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />

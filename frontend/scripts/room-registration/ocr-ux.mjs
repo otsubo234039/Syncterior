@@ -36,7 +36,7 @@ try{
   }
   server=await createServer({configFile:false,root,resolve:{alias:{'@paddleocr/paddleocr-js':join(directory,'node_modules/@paddleocr/paddleocr-js/dist/index.mjs')}},optimizeDeps:{include:['@paddleocr/paddleocr-js']},server:{host:'127.0.0.1',port:4199,strictPort:true,fs:{allow:[root,directory]}},plugins:[{name:'ux-assets',configureServer(server){server.middlewares.use(async(req,res,next)=>{
     const path=new URL(req.url,'http://localhost').pathname;let file,type='application/octet-stream';
-    if(path==='/ocr-ux.html'){res.setHeader('Content-Type','text/html');res.end('<input aria-label="室名"><button>登録</button><script type="module" src="/scripts/room-registration/ocr-ux-browser.js"></script>');return;}
+    if(path==='/ocr-ux.html'){res.setHeader('Content-Type','text/html');res.end('<input aria-label="部屋名"><button>登録</button><script type="module" src="/scripts/room-registration/ocr-ux-browser.js"></script>');return;}
     if(path==='/ux-paddle-worker.js'){file=join(directory,'node_modules/@paddleocr/paddleocr-js/dist/assets/worker-entry-C9UNuyOJ.js');type='text/javascript';}
     if(path.startsWith('/ux-images/'))file=join(root,'e2e/fixtures/floor-plans',path.slice(11));
     if(path.startsWith('/ux-models/'))file=join(directory,'models',path.slice(11));
@@ -65,7 +65,7 @@ try{
       if(worker){
         for(let repeat=0;repeat<3;repeat++){const result=await paddlePage.evaluate(()=>window.probe('paddle','colored.jpg'));runs.push({phase:'paddle-worker-repeat',repeat,...result});await save();}
         // OCR完了後の選択は、文字の位置と輪郭の照合のみ。
-        const cache=await paddlePage.evaluate(points=>{const words=Array.from({length:100},(_,i)=>({center:[i/100,i/100],name:'室名'}));const start=performance.now();for(let i=0;i<1000;i++)words.filter(word=>points.reduce((a,p,j)=>{const q=points[(j+1)%points.length],[x,y]=word.center;return(p[1]>y)!==(q[1]>y)&&x<(q[0]-p[0])*(y-p[1])/(q[1]-p[1])+p[0]?!a:a;},false));return{iterations:1000,words:100,ms:performance.now()-start};},references[0].points);runs.push({phase:'cached-selection',...cache});await save();
+        const cache=await paddlePage.evaluate(points=>{const words=Array.from({length:100},(_,i)=>({center:[i/100,i/100],name:'部屋名'}));const start=performance.now();for(let i=0;i<1000;i++)words.filter(word=>points.reduce((a,p,j)=>{const q=points[(j+1)%points.length],[x,y]=word.center;return(p[1]>y)!==(q[1]>y)&&x<(q[0]-p[0])*(y-p[1])/(q[1]-p[1])+p[0]?!a:a;},false));return{iterations:1000,words:100,ms:performance.now()-start};},references[0].points);runs.push({phase:'cached-selection',...cache});await save();
       }
       await paddlePage.evaluate(()=>window.dispose());
     }catch(error){errors.push({worker,message:error.message});await save();console.log('paddle-error',worker,error.message);}

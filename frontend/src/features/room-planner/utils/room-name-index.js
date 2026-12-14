@@ -47,7 +47,7 @@ export function createRoomNameIndex(createEngine){
     }catch(error){
       if(!current(version))return;
       engine?.dispose();engine=null;blocked=true;
-      publish({busy:false,phase:'error',message:'室名候補を読み取れませんでした。'});
+      publish({busy:false,phase:'error',message:'部屋名候補を読み取れませんでした。'});
     }finally{
       if(version===epoch){running=false;if(canRun()&&full&&needsLocal())void pump();}
     }

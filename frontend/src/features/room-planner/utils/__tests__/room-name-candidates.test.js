@@ -7,7 +7,7 @@ const plan = { w: 10, d: 8, floors: [{ points: [[0,0],[10,0],[10,8],[0,8]] }] };
 const line = (text, bbox = { x0: 20, y0: 20, x1: 40, y1: 30 }, confidence = 90) => ({ text, bbox, confidence });
 const blocks = (...lines) => [{ paragraphs: [{ lines }] }];
 
-test('日本語・全角英字の室名だけを抽出し、帖数・寸法・低信頼度・不正範囲を除く', () => {
+test('日本語・全角英字の部屋名だけを抽出し、帖数・寸法・低信頼度・不正範囲を除く', () => {
   const words = extractRoomWords(blocks(line('洋 室 6.5帖'),line('ＬＤＫ 12畳'),line('浴室'),line('4500 mm'),line('和室',undefined,20),line('寝室',{x0:NaN,y0:0,x1:3,y1:3})),100,100);
   assert.deepEqual(words.map(w=>w.name), ['洋室','LDK','浴室']);
   assert.deepEqual(words[0].center,[.3,.25]);
@@ -15,7 +15,7 @@ test('日本語・全角英字の室名だけを抽出し、帖数・寸法・�
   assert.deepEqual(extractRoomWords(blocks(line('洋室 和室')),100,100), []);
 });
 
-test('90度回転した文字位置を原画像へ戻し、隣室の室名を混ぜず複数候補と重複を扱う', () => {
+test('90度回転した文字位置を原画像へ戻し、隣室の部屋名を混ぜず複数候補と重複を扱う', () => {
   const rotated = extractRoomWords(blocks(line('洋室')),100,100,90);
   assert.deepEqual(rotated[0].center,[.25,.7]);
   assert.deepEqual(extractRoomWords(blocks(line('洋室')),100,100,180)[0].center,[.7,.75]);

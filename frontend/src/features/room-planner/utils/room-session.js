@@ -155,7 +155,7 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
       }
       if (state.status !== 'connected' || state.changingPlan) return false;
       if (operation.item?.type === 'model' || operation.item?.assetId || operation.items?.some(item => item.type === 'model' || item.assetId)
-        || operation.patch && Object.keys(operation.patch).some(key => !['x', 'z', 'color'].includes(key))) return false;
+        || operation.patch && Object.keys(operation.patch).some(key => !['x', 'z', 'color', 'variant'].includes(key))) return false;
       if (operation.customPlan || operation.planKey === CUSTOM_PLAN_KEY) return false;
       // Coalesce queued drag coordinates while preserving the in-flight command.
       const tail = pending.at(-1);

@@ -1,11 +1,33 @@
 import React from 'react';
+import { ROOM_NAME_MAX_LENGTH } from '../utils/floor-plan';
 import { isRoomOutline } from '../utils/drawing-annotations';
 import { sameSketch } from '../utils/drawing-edit-history';
 import { roomNamesInOutline } from '../utils/room-name-candidates';
 
-export function DrawingRoomRegistration({ plan, image, sketch, name, onName, candidates, ocr, onOcrCancel, manual, onSelect, onUseCandidates, onReset, onSubmit, onCancel }) {
+export function DrawingRoomRegistration({ plan, image, sketch, name, focusNameRequest, onName, candidates, ocr, onOcrCancel, manual, onSelect, onUseCandidates, onReset, onSubmit, onCancel }) {
+  const roomNameInput = React.useRef(null);
+  const focusNameAfterUpdate = React.useRef(false);
+  const previousFocusRequest = React.useRef(focusNameRequest);
   const selected = candidates.candidates.find(candidate => sameSketch(candidate.points, sketch));
-  const names = roomNamesInOutline(ocr.words, sketch, plan);
+  const names = roomNamesInOutline(ocr.words, sketch, plan).filter(suggestion => suggestion.length <= ROOM_NAME_MAX_LENGTH);
+  React.useLayoutEffect(() => {
+    const candidateSelected = focusNameRequest !== previousFocusRequest.current;
+    previousFocusRequest.current = focusNameRequest;
+    if (!focusNameAfterUpdate.current && !candidateSelected) return;
+    focusNameAfterUpdate.current = false;
+    const input = roomNameInput.current;
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }, [focusNameRequest, name]);
+  const chooseSuggestion = suggestion => {
+    focusNameAfterUpdate.current = name !== suggestion;
+    onName(suggestion);
+    if (name === suggestion) {
+      const input = roomNameInput.current;
+      input?.focus();
+      input?.setSelectionRange(input.value.length, input.value.length);
+    }
+  };
   return <form className="drawing-room-registration" aria-label="部屋の登録" onSubmit={event => { event.preventDefault(); onSubmit(); }}>
     <fieldset><legend>部屋の輪郭</legend>
       <label>部屋候補<select value={selected?.id ?? ''} aria-busy={candidates.busy} disabled={candidates.busy || !candidates.candidates.length} onChange={event => {
@@ -23,13 +45,14 @@ export function DrawingRoomRegistration({ plan, image, sketch, name, onName, can
       {sketch.length > 0 && <output aria-label="部屋の頂点数">{sketch.length}点</output>}
       {sketch.length >= 3 && !isRoomOutline(plan, sketch) && <p role="status">辺の交差や点の間隔を確認してください。</p>}
     </fieldset>
-    <fieldset><legend>室名</legend>
-      <label>室名<input value={name} onChange={event => onName(event.target.value)} maxLength={80} required aria-busy={ocr.busy && !names.length} placeholder={ocr.busy && !names.length ? '読み取り中…' : ''} /></label>
-      {image?.pixels && <div className="room-name-suggestions" role="group" aria-label="室名候補" aria-live="polite" aria-busy={ocr.busy && !names.length}>
+    <fieldset><legend>部屋名</legend>
+      <label>部屋名<input ref={roomNameInput} value={name} onChange={event => onName(event.target.value)} maxLength={ROOM_NAME_MAX_LENGTH} required aria-busy={ocr.busy && !names.length} placeholder={ocr.busy && !names.length ? '読み取り中…' : ''} /></label>
+      <small>10文字以内</small>
+      {image?.pixels && <div className="room-name-suggestions" role="group" aria-label="部屋名候補" aria-live="polite" aria-busy={ocr.busy && !names.length}>
         {names.length > 0 ? <><span>候補</span>{names.map(suggestion => <button key={suggestion} type="button" className="sharing-button"
-          aria-label={`室名候補「${suggestion}」を入力`} onClick={() => onName(suggestion)}>{suggestion}</button>)}</>
+          aria-label={`部屋名候補「${suggestion}」を入力`} onClick={() => chooseSuggestion(suggestion)}>{suggestion}</button>)}</>
           : <span role="status">{ocr.busy ? '候補を準備中…' : ocr.message || (sketch.length >= 3 && ocr.phase === 'ready' ? '候補がありません。' : '')}</span>}
-        {ocr.busy && <button type="button" className="sharing-text-button" aria-label="室名の読み取りを中止" onClick={onOcrCancel}>中止</button>}
+        {ocr.busy && <button type="button" className="sharing-text-button" aria-label="部屋名の読み取りを中止" onClick={onOcrCancel}>中止</button>}
       </div>}
     </fieldset>
     <div className="floor-toolbar">

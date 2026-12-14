@@ -1,4 +1,4 @@
-import { openLayout } from './fixtures/workspace.js';
+import { generateDrawing, openLayout } from './fixtures/workspace.js';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 import { seedEditablePlan, editDrawing } from './fixtures/plan-edit.js';
 
@@ -17,7 +17,7 @@ test('図面の端点ドラッグをキャンセルでき、適用した壁の�
   await endpoint.focus(); for (let i = 0; i < 10; i++) await page.keyboard.press('Shift+ArrowDown');
   await editDrawing(page).screenshot({ path: test.info().outputPath('edit-plan.png') });
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await waitForSceneToSettle(page);
   const after = await page.locator('canvas').screenshot();
   expect(before.equals(after)).toBe(false);

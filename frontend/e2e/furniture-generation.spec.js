@@ -1,6 +1,6 @@
+import { acceptChange, openLayout } from './fixtures/workspace.js';
 import { readFileSync } from 'node:fs';
 import { test, expect } from './fixtures/test.js';
-import { openLayout } from './fixtures/workspace.js';
 
 const bytes = readFileSync(new URL('./fixtures/floor-plans/colored.jpg', import.meta.url));
 const photo = (name = '正面.jpg') => ({ name, mimeType: 'image/jpeg', buffer: bytes });
@@ -35,6 +35,7 @@ test('写真と家具名だけで作成を開始でき、接続失敗を表示�
   expect(requests).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
+  await acceptChange(page, '入力を破棄して図面へ移動');
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
   await panel(page).locator('summary').click();
   await expect(panel(page).getByRole('img')).toHaveCount(0);
@@ -85,5 +86,6 @@ test('写真の差し替え後は遅い画像の結果を無視し、取消・�
   await expect(form.getByRole('img')).toHaveCount(1);
   await expect(page.getByLabel('作成する家具の名前', { exact: true })).toHaveValue('新しい写真');
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
+  await acceptChange(page, '入力を破棄して図面へ移動');
   await expect.poll(() => page.evaluate(() => window.photoUrls.every(url => window.revokedPhotoUrls.includes(url)))).toBe(true);
 });

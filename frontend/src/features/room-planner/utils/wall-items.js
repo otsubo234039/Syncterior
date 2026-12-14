@@ -137,7 +137,7 @@ export function findWallItemPosition(item, plan, occupied = []) {
     for (const { x, z } of candidates) {
       const candidate = { ...item, x, z, rot: rotation };
       if (wallSegmentFits(candidate, plan)
-        && !furniture.some(other => furnitureRectanglesOverlap(candidate, other))) {
+        && !furniture.some(other => furnitureRectanglesOverlap(candidate, other, [...furniture, candidate]))) {
         return { x, z, rot: rotation };
       }
     }
