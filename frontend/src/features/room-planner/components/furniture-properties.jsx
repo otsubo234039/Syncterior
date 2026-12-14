@@ -1,6 +1,7 @@
 import React from 'react';
 import { RotateCw } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
+import { outletVariants } from '../data/catalog';
 import { mountHeight } from '../utils/furniture';
 import { furnitureSupport, hasFurnitureFlag, surfaceItems } from '../utils/floor-plan-furniture';
 
@@ -49,6 +50,10 @@ export function FurnitureProperties({
         {active.wallMount && <label>取付高さ<div className="value-box"><input type="number" step=".05" min="0.2" max={plan.h - .1} value={mountHeight(active).toFixed(2)} onChange={e => update(active.id, {
             mountY: Math.max(.2, Math.min(plan.h - .1, Number(e.target.value)))
           })} /><small>m</small></div></label>}
+        {active.type === 'outlet' && <label>種類<div className="value-box"><select aria-label="コンセントの種類"
+            value={active.variant ?? '2'}
+            onChange={e => update(active.id, { variant: e.target.value })}>{outletVariants.map(option =>
+              <option key={option.id} value={option.id}>{option.label}</option>)}</select></div></label>}
         {!active.wallBacked && <label>{active.type === 'model' ? '色味（白で元の色）' : '色'}<div className="value-box color-box"><input aria-label="家具の色" type="color" value={active.color} onFocus={() => beginColorChange(active.id)} onBlur={finishColorChange} onChange={e => update(active.id, {
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}

@@ -304,6 +304,7 @@ var catalog = [{
   name: "コンセント",
   category: "造作",
   wallMount: true,
+  variant: "2",
   w: 0.14,
   d: 0.05,
   h: 0.14,

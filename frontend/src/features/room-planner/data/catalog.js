@@ -1,5 +1,24 @@
 export const categories = ['リビング・インテリア', '寝室', '家電', '造作'];
 
+// コンセントの種類。アイテムの variant フィールドに保存する。
+// std はプラグ形状の規格、stack は上下に連結したモジュール数（1=単品）。
+// 規格: jp=JIS、us=NEMA 5-15、eu=Type F(Schuko)、uk=BS 1363(Type G)、au=Type I。
+export const outletVariants = [
+  { id: '2', label: '日本 2口', std: 'jp2', stack: 1 },
+  { id: '3', label: '日本 3口', std: 'jp3', stack: 1 },
+  { id: 'usb', label: '日本 USB付き', std: 'jpUsb', stack: 1 },
+  { id: '2ren', label: '日本 2連', std: 'jp2', stack: 2 },
+  { id: '3ren', label: '日本 3連', std: 'jp2', stack: 3 },
+  { id: 'us', label: 'アメリカ 2口', std: 'us', stack: 1 },
+  { id: 'us2', label: 'アメリカ 2連', std: 'us', stack: 2 },
+  { id: 'eu', label: 'ヨーロッパ 2口', std: 'eu', stack: 1 },
+  { id: 'eu2', label: 'ヨーロッパ 2連', std: 'eu', stack: 2 },
+  { id: 'uk', label: 'イギリス 3口', std: 'uk', stack: 1 },
+  { id: 'uk2', label: 'イギリス 2連', std: 'uk', stack: 2 },
+  { id: 'au', label: 'オーストラリア 2口', std: 'au', stack: 1 },
+  { id: 'au2', label: 'オーストラリア 2連', std: 'au', stack: 2 }
+];
+
 export const catalog = [{
   type: 'sofa',
   name: '2人掛けソファ',
@@ -179,6 +198,7 @@ export const catalog = [{
   name: 'コンセント',
   category: '造作',
   wallMount: true,
+  variant: '2',
   w: .14,
   d: .05,
   h: .14,

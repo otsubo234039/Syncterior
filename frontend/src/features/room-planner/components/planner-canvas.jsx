@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRe
 import { walkingWorld, walkingStart } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
 import { planGridStep } from '../utils/plan-grid';
+import { outletReachExceeded } from '../utils/outlet-reach';
 import { initialPlanView, MAX_PLAN_ZOOM, MIN_PLAN_ZOOM, zoomPlanView } from '../utils/plan-view-zoom';
 import { PlanView } from './plan-view';
 import { CameraPanButtons } from './camera-pan-buttons';
@@ -84,6 +85,12 @@ export function PlannerCanvas({
   const [pan, setPan] = useState({ direction: null, revision: 0, holding: false });
   const panCamera = useCallback((direction, holding) => setPan(previous => ({ direction, holding, revision: previous.revision + 1 })), []);
   const stopPan = useCallback(() => setPan(previous => previous.holding ? { ...previous, holding: false } : previous), []);
+  const selectedItem = items.find(entry => entry.id === selected);
+  const outletWarning = selectedItem && outletReachExceeded(selectedItem, items)
+    ? items.some(entry => entry.type === 'outlet')
+      ? 'コンセントから離れているため、電源を接続できない可能性があります。'
+      : 'コンセントがないため、電源を接続できない可能性があります。'
+    : null;
   const world = useMemo(() => walkingWorld(planKey, plan, items), [planKey,plan,items]);
   const start = useMemo(() => view === 'walk' ? walkingStart(world) : null, [world,view]);
   const exitWalking = useCallback(() => {
@@ -112,6 +119,7 @@ export function PlannerCanvas({
     <div className="canvas-status">
       <div className="canvas-label"><span className="live-dot" /> {view === 'plan' ? `平面図・1目盛 ${planGridStep(plan)} m` : view === 'walk' ? viewReadOnly ? '方向ボタンで移動・画面ドラッグで見回す' : '画面を選択 → WASD／矢印で移動・ドラッグで見回す・Escで終了' : '3D・ドラッグで視点を変更'}</div>
       {placementError && <p className="canvas-placement-error" role="alert">{placementError}</p>}
+      {outletWarning && <p className="canvas-placement-error canvas-outlet-warning" role="status">{outletWarning}</p>}
     </div>
     <div className="canvas-tools">
       {!viewReadOnly && <>
