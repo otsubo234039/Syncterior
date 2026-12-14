@@ -84,19 +84,38 @@ test('PC版でも部屋メモを表示して共有メモと同期し、スマホ
 });
 
 test('送信失敗時は編集を停止し、再接続後に未確定の操作を再送する', async ({ page }) => {
+  let blockOperations = false;
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      if (blockOperations) {
+        try {
+          const parsed = JSON.parse(String(message));
+          if (parsed.action === 'sendOperation') {
+            ws.close();
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      server.send(message);
+    });
+  });
+
   await openLayout(page, '/planner');
   await addCatalogItem(page, 'デスク');
   await share(page);
   await page.getByRole('button', { name: '共有ダイアログを閉じる' }).click();
-  const operations = '**/api/rooms/*/operations';
-  await page.route(operations, route => route.abort('failed'));
+
+  blockOperations = true;
   await page.getByLabel('家具の色').fill('#abcdef');
   await expect(page.locator('.sharing-summary')).toContainText('再接続中');
   await expect(page.locator('.catalog').getByRole('button', { name: /^デスク/ })).toBeDisabled();
   await expect(page.getByLabel('家具の色')).toBeDisabled();
-  await page.unroute(operations);
-  // The client reconnects automatically. Its button may disappear before a click.
 
+  blockOperations = false;
+  // The client reconnects automatically. Its button may disappear before a click.
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
   await expect(page.getByLabel('家具の色')).toHaveValue('#abcdef');
   await expect(page.getByLabel('家具の色')).toBeEnabled();
@@ -113,9 +132,25 @@ test('存在しない部屋を案内し、初期配置を送信せずに個人�
   await addCatalogItem(page, 'デスク');
   await expect(count(page)).toContainText('5');
 });
-
 test('リンクの作成失敗時も配置を保持し、再試行できる', async ({ page }) => {
-  await page.route('**/api/rooms', route => route.fulfill({ status: 503, json: { error: '共有を開始できませんでした。' } }));
+  await page.routeWebSocket(/\/api/, ws => {
+    ws.onMessage(message => {
+      try {
+        const parsed = JSON.parse(String(message));
+        if (parsed.action === 'createRoom') {
+          ws.send(JSON.stringify({
+            type: 'error',
+            requestId: parsed.requestId,
+            status: 503,
+            error: '共有を開始できませんでした。',
+          }));
+        }
+      } catch {
+        // ignore
+      }
+    });
+  });
+
   await openLayout(page, '/planner');
   await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();

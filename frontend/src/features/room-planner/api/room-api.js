@@ -11,20 +11,46 @@ export function setAuthTokenProvider(provider) {
   authTokenProvider = provider;
 }
 
+const CONNECT_TIMEOUT_MS = 10_000;
 const REQUEST_TIMEOUT_MS = 10_000;
 const PING_INTERVAL_MS = 5 * 60 * 1000; // 5分おきに ping（API Gateway の10分切断対策）
+const RECONNECT_BASE_MS = 1_000;
+const RECONNECT_MAX_MS = 30_000;
 
-export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, getAuthToken } = {}) {
-  const base = baseUrl?.replace(/\/$/, '');
+function toWebSocketUrl(rawUrl) {
+  if (!rawUrl) return rawUrl;
+  const trimmed = rawUrl.replace(/\/$/, '');
+  if (trimmed.startsWith('ws://') || trimmed.startsWith('wss://')) return trimmed;
+  if (trimmed.startsWith('http://')) return `ws://${trimmed.slice(7)}`;
+  if (trimmed.startsWith('https://')) return `wss://${trimmed.slice(8)}`;
+  if (trimmed.startsWith('/') && globalThis.location?.host) {
+    const protocol = globalThis.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${protocol}//${globalThis.location.host}${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function createRoomApi(
+  baseUrl,
+  {
+    WebSocketClass = globalThis.WebSocket,
+    getAuthToken,
+    connectTimeoutMs = CONNECT_TIMEOUT_MS,
+    reconnectBaseMs = RECONNECT_BASE_MS,
+  } = {},
+) {
+  const base = toWebSocketUrl(baseUrl);
 
   let ws = null;
   let connectingPromise = null;
   let pingTimer = null;
+  let reconnectTimer = null;
+  let reconnectAttempt = 0;
   let reqCounter = 0;
 
   // requestId ごとの Promise 待ち合わせマップ
   const pendingRequests = new Map();
-  // 現在購読中のハンドラ（roomId -> handlers）
+  // 現在購読中のハンドラ（{ id, handlers }）
   let activeSub = null;
 
   function clearPing() {
@@ -34,12 +60,45 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
     }
   }
 
+  function clearReconnect() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  }
+
   function rejectAllPending(message, status = 0) {
     for (const [id, entry] of pendingRequests.entries()) {
       clearTimeout(entry.timer);
       entry.reject(new RoomApiError(message, status));
       pendingRequests.delete(id);
     }
+  }
+
+  function scheduleReconnect() {
+    if (!activeSub || reconnectTimer) return;
+    const delay = Math.min(reconnectBaseMs * (2 ** reconnectAttempt), RECONNECT_MAX_MS);
+    reconnectAttempt += 1;
+
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      const sub = activeSub;
+      if (!sub) return;
+
+      ensureConnected()
+        .then((socket) => {
+          if (activeSub?.id === sub.id && socket.readyState === WebSocketClass.OPEN) {
+            // 再接続時に joinRoom を送り直して配信を復帰させる
+            socket.send(JSON.stringify({ action: 'joinRoom', roomId: sub.id }));
+          }
+        })
+        .catch(() => {
+          if (activeSub?.id === sub.id) {
+            sub.handlers.disconnected?.();
+            scheduleReconnect();
+          }
+        });
+    }, delay);
   }
 
   async function ensureConnected() {
@@ -60,6 +119,7 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
       const url = token ? `${base}?token=${encodeURIComponent(token)}` : base;
 
       return new Promise((resolve, reject) => {
+        let settled = false;
         let socket;
         try {
           socket = new WebSocketClass(url);
@@ -68,8 +128,24 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
           return;
         }
 
+        const connectTimer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          try {
+            socket.close();
+          } catch {
+            // ignore
+          }
+          reject(new RoomApiError('共有サーバーへの接続がタイムアウトしました。', 504));
+        }, connectTimeoutMs);
+
         const onOpen = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(connectTimer);
           ws = socket;
+          reconnectAttempt = 0;
+          clearReconnect();
           clearPing();
           pingTimer = setInterval(() => {
             if (ws?.readyState === WebSocketClass.OPEN) {
@@ -80,6 +156,9 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
         };
 
         const onError = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(connectTimer);
           if (ws !== socket) {
             reject(new RoomApiError('共有サーバーに接続できません。接続を確認してください。', 0));
           }
@@ -132,10 +211,14 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
         });
 
         socket.addEventListener('close', () => {
+          clearTimeout(connectTimer);
           clearPing();
           if (ws === socket) ws = null;
           rejectAllPending('共有サーバーとの接続が切れました。', 0);
-          activeSub?.handlers.disconnected?.();
+          if (activeSub) {
+            activeSub.handlers.disconnected?.();
+            scheduleReconnect();
+          }
         });
       });
     })();
@@ -169,6 +252,8 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
     send: (id, command) => sendRequest('sendOperation', { roomId: id, command }),
     subscribe(id, handlers) {
       activeSub = { id, handlers };
+      clearReconnect();
+      reconnectAttempt = 0;
 
       // 既に接続済みでも joinRoom を投げて最新 state と presence を確実に受け取る
       ensureConnected()
@@ -178,11 +263,15 @@ export function createRoomApi(baseUrl, { WebSocketClass = globalThis.WebSocket, 
           }
         })
         .catch(() => {
-          if (activeSub?.id === id) handlers.disconnected();
+          if (activeSub?.id === id) {
+            handlers.disconnected();
+            scheduleReconnect();
+          }
         });
 
       return () => {
         if (activeSub?.id === id) activeSub = null;
+        clearReconnect();
         clearPing();
         if (ws) {
           ws.close();
