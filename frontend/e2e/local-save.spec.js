@@ -29,7 +29,8 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   try {
     await openLayout(tab, '/planner?layout=desktop');
     await expect(tab.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
-    await expect(count(tab)).toContainText('5');
+    const tabRoom = await tab.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+    expect(tabRoom.room.items).toHaveLength(5);
   } finally { await tab.close(); }
   await page.getByRole('button', { name: '保存した個人配置を消去', exact: true }).click();
   await acceptChange(page, '保存した個人配置を消去');

@@ -21,7 +21,6 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
   const menuToggle = useRef(null);
   const memoInput = useRef(null);
   const { plan, items, editable, collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
-  const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
   useEffect(() => {
@@ -124,7 +123,6 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
         <div className="workspace-top">
           <div className="mobile-room-title">
             <h1>{plan.name}</h1>
-            <span className="mobile-room-area"><span>面積</span>{totalArea}<small>m²</small></span>
           </div>
         </div>
         <PlannerCanvas {...planner} readOnly3d initialView="plan" enablePlanZoom onViewChange={setCanvasView} />

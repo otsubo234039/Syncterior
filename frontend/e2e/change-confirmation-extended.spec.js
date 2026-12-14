@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const modal = page => page.locator('.change-confirmation');
 const personal = page => page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
 
-test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }) => {
+test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await startWithEmptyRoom(page); await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '名前を付けて配置を保存', exact: true }).click();

@@ -2,7 +2,8 @@ import { acceptChange, addCatalogItem, openLayout, startWithEmptyRoom } from './
 import { PerspectiveCamera, Vector3 } from 'three';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 
-test('名前付き保存から読み込んだ家具を実WebGLへ反映し、選択できる', async ({ page }) => {
+test('名前付き保存から読み込んだ家具を実WebGLへ反映し、選択できる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await startWithEmptyRoom(page);
   await openLayout(page);
   await addCatalogItem(page, 'デスク');

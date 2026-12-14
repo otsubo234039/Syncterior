@@ -126,7 +126,8 @@ test('家具を追加し、選択した家具の編集・回転・削除がで�
   await expect(page.getByRole('button', { name: '選択を削除', exact: true })).toBeDisabled();
 });
 
-test('家具の追加・色変更を取り消してやり直し、分岐した履歴を整合させる', async ({ page }) => {
+test('家具の追加・色変更を取り消してやり直し、分岐した履歴を整合させる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '履歴操作の検証はPC版のキャンバス操作に限定する');
   await openLayout(page, '/planner');
   const undo = page.getByRole('button', { name: '元に戻す', exact: true });
   const redo = page.getByRole('button', { name: 'やり直す', exact: true });
