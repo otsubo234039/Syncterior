@@ -130,7 +130,7 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
         <PlannerCanvas {...planner} readOnly3d initialView="plan" enablePlanZoom onViewChange={setCanvasView} />
         {canvasView === 'plan' && <>
           {planner.active && <section className="mobile-furniture-properties" aria-label="選択中の家具">
-            <FurnitureProperties active={planner.active} plan={plan} rotate={planner.rotate} update={planner.update}
+            <FurnitureProperties active={planner.active} items={items} plan={plan} rotate={planner.rotate} update={planner.update}
               beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
               editable={editable} canResize={collaboration.status === 'local'} />
           </section>}

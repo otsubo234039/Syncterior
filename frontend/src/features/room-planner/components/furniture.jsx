@@ -4,7 +4,34 @@ import { ImportedFurnitureModel } from './imported-furniture-model';
 import { mountHeight } from '../utils/furniture';
 import { furnitureSupport, surfaceItems } from '../utils/floor-plan-furniture';
 import { isWallBackedItem } from '../utils/wall-items';
-import { catalog } from '../data/catalog';
+import { catalog, outletVariants } from '../data/catalog';
+
+// コンセントの差し込み口レイアウト（1モジュール分）。fx/fy は本体サイズに対する割合、w/h はメートル、rot はZ回転。
+const outletHole = (fx, fy, w, h, extra = {}) => ({ fx, fy, w, h, ...extra });
+const outletStandards = {
+  jp2: [outletHole(-.18, .14, .018, .03), outletHole(.18, .14, .018, .03)],
+  jp3: [outletHole(-.26, .14, .018, .03), outletHole(0, .14, .018, .03), outletHole(.26, .14, .018, .03)],
+  jpUsb: [outletHole(-.18, .14, .018, .03), outletHole(.18, .14, .018, .03),
+    outletHole(-.3, -.2, .014, .02, { color: '#4a5568' }), outletHole(.3, -.2, .014, .02, { color: '#4a5568' })],
+  us: [outletHole(-.16, .12, .014, .042), outletHole(.16, .12, .014, .032), outletHole(0, -.18, .013, .013)],
+  eu: [outletHole(-.17, .08, .02, .02), outletHole(.17, .08, .02, .02),
+    outletHole(-.44, .02, .007, .034), outletHole(.44, .02, .007, .034)],
+  uk: [outletHole(-.16, -.06, .014, .034), outletHole(.16, -.06, .014, .034), outletHole(0, .26, .04, .012)],
+  au: [outletHole(-.17, .12, .032, .011, { rot: .4 }), outletHole(.17, .12, .032, .011, { rot: -.4 }), outletHole(0, -.18, .011, .028)]
+};
+
+// 連結コンセントはモジュールを上下に積む。fy はモジュール高に合わせて圧縮し、cy は本体高に対する中心位置。
+const stackOutletModules = (holes, count) => {
+  if (count <= 1) return [{ cy: 0, ph: .55, holes }];
+  const ph = count === 2 ? .4 : .28;
+  const step = count === 2 ? .56 : .3;
+  const squash = ph / .7;
+  return Array.from({ length: count }, (_, index) => {
+    const cy = (index - (count - 1) / 2) * step;
+    return { cy, ph, holes: holes.map(hole => ({ ...hole, fy: cy + hole.fy * squash })) };
+  });
+};
+
 export function Furniture({
   item,
   items = [],
@@ -62,7 +89,14 @@ export function Furniture({
     if (shape === 'tablelamp') return <><mesh position={[0, .025, 0]}><cylinderGeometry args={[.09, .11, .05, 16]} />{mats(color)}</mesh><mesh position={[0, .22, 0]}><cylinderGeometry args={[.015, .02, .32, 8]} />{mats('#77736a')}</mesh><mesh position={[0, .42, 0]}><coneGeometry args={[.1, .16, 16]} /><meshStandardMaterial color="#f2dfae" roughness={.9} emissive="#ffdf9e" emissiveIntensity={.35} /></mesh></>;
     if (shape === 'washing') return <><mesh position={[0, dimensions.h / 2, 0]}><boxGeometry args={[dimensions.w, dimensions.h, dimensions.d]} />{mats(color)}</mesh><mesh position={[0, dimensions.h * .58, dimensions.d / 2 + .006]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.2, .2, .02, 24]} /><meshStandardMaterial color="#c3ccd0" roughness={.4} /></mesh><mesh position={[0, dimensions.h - .04, 0]}><boxGeometry args={[dimensions.w * .9, .05, dimensions.d * .9]} />{mats('#d4dade')}</mesh></>;
     if (shape === 'floor' || shape === 'hallfloor') return <mesh position={[0, .011, 0]}><boxGeometry args={[dimensions.w, .022, dimensions.d]} />{mats(color)}</mesh>;
-    if (shape === 'outlet') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .004]}><boxGeometry args={[item.w * .7, item.h * .55, .012]} /><meshStandardMaterial color="#9aa0a4" roughness={.6} /></mesh><mesh position={[-item.w * .18, mountY + item.h * .14, item.d / 2 + .012]}><boxGeometry args={[.018, .03, .008]} />{mats('#6f7478')}</mesh><mesh position={[item.w * .18, mountY + item.h * .14, item.d / 2 + .012]}><boxGeometry args={[.018, .03, .008]} />{mats('#6f7478')}</mesh></>;
+    if (shape === 'outlet') {
+      const spec = outletVariants.find(option => option.id === (item.variant ?? '2')) ?? outletVariants[0];
+      const modules = stackOutletModules(outletStandards[spec.std], spec.stack);
+      const holeZ = item.d / 2 + .012;
+      return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh>
+        {modules.map((module, index) => <mesh key={index} position={[0, mountY + module.cy * item.h, item.d / 2 + .004]}><boxGeometry args={[item.w * .7, item.h * module.ph, .012]} /><meshStandardMaterial color="#9aa0a4" roughness={.6} /></mesh>)}
+        {modules.flatMap((module, moduleIndex) => module.holes.map((hole, index) => <mesh key={`${moduleIndex}-${index}`} position={[hole.fx * item.w, mountY + hole.fy * item.h, holeZ]} rotation={hole.rot ? [0, 0, hole.rot] : undefined}><boxGeometry args={[hole.w, hole.h, .008]} />{mats(hole.color ?? '#6f7478')}</mesh>))}</>;
+    }
     if (shape === 'aircon') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .01]}><boxGeometry args={[item.w * .84, item.h * .5, .02]} /><meshStandardMaterial color="#9aa4a8" roughness={.5} /></mesh>{[-.09, 0, .09].map((offset, i) => <mesh key={i} position={[0, mountY + offset * item.h, item.d / 2 + .025]}><boxGeometry args={[item.w * .68, .014, .012]} />{mats('#6f7478')}</mesh>)}</>;
     if (shape === 'vacuum') return <><mesh position={[0, .3, 0]}><cylinderGeometry args={[.13, .15, .6, 16]} />{mats(color)}</mesh><mesh position={[0, .66, 0]}><cylinderGeometry args={[.07, .1, .12, 16]} />{mats(color)}</mesh><mesh position={[.16, .5, 0]} rotation={[0, 0, -.6]}><boxGeometry args={[.03, .42, .05]} />{mats('#77736a')}</mesh><mesh position={[-.14, .05, .14]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.045, .045, .32, 10]} />{mats('#8a6a4d')}</mesh></>;
     if (shape === 'fan') return <><mesh position={[0, .03, 0]}><cylinderGeometry args={[.21, .23, .06, 20]} />{mats(color)}</mesh><mesh position={[0, .37, 0]}><cylinderGeometry args={[.025, .03, .64, 8]} />{mats('#8a8f94')}</mesh><mesh position={[0, .74, .03]}><boxGeometry args={[.38, .3, .13]} />{mats(color)}</mesh><mesh position={[0, .74, .1]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[.115, .115, .02, 20]} /><meshStandardMaterial color="#aeb6ba" roughness={.4} /></mesh><mesh position={[0, .97, .03]}><boxGeometry args={[.05, .08, .05]} />{mats(color)}</mesh></>;
