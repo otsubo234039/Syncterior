@@ -170,17 +170,3 @@ test('共同編集を開始しても画面内に残る未保存の図面を離�
   })).toBe(true);
   await page.getByRole('button', { name: '共有ダイアログを閉じる', exact: true }).click();
 });
-test('共同編集を開始しても画面内に残る未保存の図面を離脱警告で保護する', async ({ page }) => {
-  await page.goto('/planner');
-  await page.getByRole('button', { name: '壁を追加', exact: true }).click();
-  await pickEditPoint(page, [1, 1]); await pickEditPoint(page, [7, 1]);
-  await enterLayout(page);
-  await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
-  await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
-  await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
-  expect(await page.evaluate(() => {
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event); return event.defaultPrevented;
-  })).toBe(true);
-  await page.getByRole('button', { name: '共有ダイアログを閉じる', exact: true }).click();
-});
