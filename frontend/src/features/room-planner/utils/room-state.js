@@ -59,6 +59,17 @@ export function applyRoomOperation(room, operation) {
     }
     case 'update':
     case 'rotate': {
+      // 色・種類だけの変更は配置に影響しない。卓上家具のスナップ再評価で
+      // 衝突扱いになり色変更が拒否されるのを防ぐため、そのまま適用する。
+      if (operation.type === 'update') {
+        const patch = operation.patch ?? {};
+        if (Object.keys(patch).length > 0
+          && Object.keys(patch).every(key => key === 'color' || key === 'variant')
+          && room.items.some(item => item.id === operation.id)) {
+          return { ...room, items: room.items.map(item =>
+            item.id === operation.id ? { ...item, ...patch } : item) };
+        }
+      }
       const wallUpdates = new Map();
       const layoutPlan = room.planKey === CUSTOM_PLAN_KEY ? room.customPlan : plans[room.planKey];
       const items = room.items.map(item => {

@@ -447,7 +447,8 @@ var shelfTierInfo = (surface) => {
   };
 };
 var shelfSupportBase = (surface, shelf, item) => {
-  const level = Number.isInteger(item.shelfLevel) && item.shelfLevel >= 0 && item.shelfLevel < shelf.tiers && item.h <= shelf.gap - 0.02 ? item.shelfLevel : -1;
+  const requested = item.shelfLevel === void 0 ? 0 : item.shelfLevel;
+  const level = Number.isInteger(requested) && requested >= 0 && requested < shelf.tiers && item.h <= shelf.gap - 0.02 ? requested : -1;
   return {
     base: level >= 0 ? shelf.levelYs[level] : surface.h,
     tierIndex: level >= 0 ? level : null,
@@ -879,6 +880,12 @@ function applyRoomOperation(room, operation) {
     }
     case "update":
     case "rotate": {
+      if (operation.type === "update") {
+        const patch = operation.patch ?? {};
+        if (Object.keys(patch).length > 0 && Object.keys(patch).every((key) => key === "color" || key === "variant") && room.items.some((item) => item.id === operation.id)) {
+          return { ...room, items: room.items.map((item) => item.id === operation.id ? { ...item, ...patch } : item) };
+        }
+      }
       const wallUpdates = /* @__PURE__ */ new Map();
       const layoutPlan = room.planKey === CUSTOM_PLAN_KEY ? room.customPlan : plans[room.planKey];
       const items = room.items.map((item) => {
