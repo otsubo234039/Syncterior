@@ -19,9 +19,11 @@ function overlaps(first, second) {
   return normals.every(([axis, edgeLength]) => Math.abs(dot([first.x - second.x, first.z - second.z], axis))
     < radius(first, a, axis) + radius(second, b, axis) - 1e-8 / edgeLength);
 }
+
 function acceptPlacement(candidate, previous, items) {
   return items.some(other => other.id !== candidate.id && overlaps(candidate, other)) ? previous : candidate;
 }
+
 // テストAPI側でも四隅から独立に境界を求め、確定通知で補正を取り消さない。
 function constrain(item, planKey, previous) {
   if (![item.w, item.d, item.rot, item.x, item.z].every(Number.isFinite) || item.w <= 0 || item.d <= 0) return previous;
@@ -35,6 +37,11 @@ function constrain(item, planKey, previous) {
   const x = Math.max(0, limitX);
   const z = Math.max(0, limitZ);
   return { ...item, x: Math.max(-x, Math.min(x, item.x)), z: Math.max(-z, Math.min(z, item.z)) };
+}
+
+function json(response, status, body) {
+  response.writeHead(status, { 'Content-Type': 'application/json' });
+  response.end(JSON.stringify(body));
 }
 
 function sendJson(ws, payload) {
@@ -69,26 +76,107 @@ function leaveAllRooms(ws, joinedRooms) {
   joinedRooms.clear();
 }
 
-const server = createServer((request, response) => {
-  if (request.url === '/health') {
-    response.writeHead(200, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify({ ok: true }));
-    return;
+function createRoomSnapshot(body = {}) {
+  const memo = body.memo ?? '';
+  if (!isRoomMemo(memo)) {
+    return { status: 400, error: 'メモは2000文字以内で入力してください。' };
   }
-  const match = /^\/api\/rooms\/([\w-]+)$/.exec(request.url);
-  if (match && request.method === 'GET') {
-    const room = rooms.get(match[1]);
-    if (!room) {
-      response.writeHead(404, { 'Content-Type': 'application/json' });
-      response.end(JSON.stringify({ error: '共有された部屋が見つかりません。' }));
-      return;
+  const snapshot = {
+    id: randomBytes(24).toString('base64url'),
+    revision: 0,
+    planVersion: 0,
+    appliedOperationIds: [],
+    planKey: body.planKey,
+    items: body.items ?? [],
+    memo,
+  };
+  rooms.set(snapshot.id, snapshot);
+  return { status: 201, data: snapshot };
+}
+
+function applyRoomOperation(roomId, body = {}) {
+  const room = rooms.get(roomId);
+  if (!room) {
+    return { status: 404, error: '共有された部屋が見つかりません。' };
+  }
+  if (room.appliedOperationIds.includes(body.id)) {
+    return { status: 200, data: room };
+  }
+  if (body.planVersion !== room.planVersion) {
+    return { status: 409, error: '間取りが変更されました。', snapshot: room };
+  }
+  const operation = body.operation || {};
+  switch (operation.type) {
+    case 'add':
+      if (!room.items.some(item => item.id === operation.item.id)
+        && acceptPlacement(operation.item, null, room.items)) room.items.push(operation.item);
+      break;
+    case 'remove':
+      room.items = room.items.filter(item => item.id !== operation.id);
+      break;
+    case 'update':
+      room.items = room.items.map(item => item.id === operation.id
+        ? acceptPlacement(constrain({ ...item, ...operation.patch }, room.planKey, item), item, room.items) : item);
+      break;
+    case 'rotate':
+      room.items = room.items.map(item => item.id === operation.id
+        ? acceptPlacement(constrain({ ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }, room.planKey, item), item, room.items) : item);
+      break;
+    case 'change-plan':
+      room.planKey = operation.planKey;
+      room.items = operation.items;
+      room.planVersion++;
+      break;
+    case 'set-memo':
+      if (typeof operation.memo !== 'string' || operation.memo.length > 2000) {
+        return { status: 400, error: 'メモは2000文字以内で入力してください。' };
+      }
+      room.memo = operation.memo;
+      break;
+    default:
+      return { status: 400, error: '不正な操作です。' };
+  }
+  room.revision++;
+  room.appliedOperationIds.push(body.id);
+  subscribers.get(room.id)?.forEach(client => sendJson(client, { type: 'state', data: room }));
+  return { status: 200, data: room };
+}
+
+const server = createServer(async (request, response) => {
+  try {
+    if (request.url === '/health') return json(response, 200, { ok: true });
+    const match = /^\/api\/rooms(?:\/([\w-]+)(?:\/(operations))?)?$/.exec(request.url);
+    if (!match) return json(response, 404, { error: '見つかりません。' });
+    const [, id, action] = match;
+
+    let body;
+    if (request.method === 'POST') {
+      let text = '';
+      for await (const chunk of request) text += chunk;
+      body = JSON.parse(text);
     }
-    response.writeHead(200, { 'Content-Type': 'application/json' });
-    response.end(JSON.stringify(room));
-    return;
+
+    if (!id && request.method === 'POST') {
+      const result = createRoomSnapshot(body);
+      return result.error
+        ? json(response, result.status, { error: result.error })
+        : json(response, result.status, result.data);
+    }
+    if (id && !action && request.method === 'GET') {
+      const room = rooms.get(id);
+      if (!room) return json(response, 404, { error: '共有された部屋が見つかりません。' });
+      return json(response, 200, room);
+    }
+    if (id && action === 'operations' && request.method === 'POST') {
+      const result = applyRoomOperation(id, body);
+      return result.error
+        ? json(response, result.status, { error: result.error, ...(result.snapshot ? { snapshot: result.snapshot } : {}) })
+        : json(response, result.status, result.data);
+    }
+    return json(response, 405, { error: '対応していないメソッドです。' });
+  } catch {
+    return json(response, 400, { error: '不正なリクエストです。' });
   }
-  response.writeHead(404, { 'Content-Type': 'application/json' });
-  response.end(JSON.stringify({ error: '見つかりません。' }));
 });
 
 const wss = new WebSocketServer({ server });
@@ -107,22 +195,9 @@ wss.on('connection', ws => {
     const { action, requestId } = msg;
 
     if (action === 'createRoom') {
-      const body = msg.room || {};
-      const memo = body.memo ?? '';
-      if (!isRoomMemo(memo)) {
-        return sendError(ws, requestId, 400, 'メモは2000文字以内で入力してください。');
-      }
-      const snapshot = {
-        id: randomBytes(24).toString('base64url'),
-        revision: 0,
-        planVersion: 0,
-        appliedOperationIds: [],
-        planKey: body.planKey,
-        items: body.items ?? [],
-        memo,
-      };
-      rooms.set(snapshot.id, snapshot);
-      return sendJson(ws, { requestId, data: snapshot });
+      const result = createRoomSnapshot(msg.room);
+      if (result.error) return sendError(ws, requestId, result.status, result.error);
+      return sendJson(ws, { requestId, data: result.data });
     }
 
     if (action === 'joinRoom') {
@@ -143,52 +218,9 @@ wss.on('connection', ws => {
     }
 
     if (action === 'sendOperation') {
-      const room = rooms.get(msg.roomId);
-      if (!room) {
-        return sendError(ws, requestId, 404, '共有された部屋が見つかりません。');
-      }
-      const body = msg.command || {};
-      if (room.appliedOperationIds.includes(body.id)) {
-        return sendJson(ws, { requestId, data: room });
-      }
-      if (body.planVersion !== room.planVersion) {
-        return sendError(ws, requestId, 409, '間取りが変更されました。', room);
-      }
-      const operation = body.operation || {};
-      switch (operation.type) {
-        case 'add':
-          if (!room.items.some(item => item.id === operation.item.id)
-            && acceptPlacement(operation.item, null, room.items)) room.items.push(operation.item);
-          break;
-        case 'remove':
-          room.items = room.items.filter(item => item.id !== operation.id);
-          break;
-        case 'update':
-          room.items = room.items.map(item => item.id === operation.id
-            ? acceptPlacement(constrain({ ...item, ...operation.patch }, room.planKey, item), item, room.items) : item);
-          break;
-        case 'rotate':
-          room.items = room.items.map(item => item.id === operation.id
-            ? acceptPlacement(constrain({ ...item, rot: (item.rot + Math.PI / 2) % (Math.PI * 2) }, room.planKey, item), item, room.items) : item);
-          break;
-        case 'change-plan':
-          room.planKey = operation.planKey;
-          room.items = operation.items;
-          room.planVersion++;
-          break;
-        case 'set-memo':
-          if (typeof operation.memo !== 'string' || operation.memo.length > 2000) {
-            return sendError(ws, requestId, 400, 'メモは2000文字以内で入力してください。');
-          }
-          room.memo = operation.memo;
-          break;
-        default:
-          return sendError(ws, requestId, 400, '不正な操作です。');
-      }
-      room.revision++;
-      room.appliedOperationIds.push(body.id);
-      subscribers.get(room.id)?.forEach(client => sendJson(client, { type: 'state', data: room }));
-      return sendJson(ws, { requestId, data: room });
+      const result = applyRoomOperation(msg.roomId, msg.command);
+      if (result.error) return sendError(ws, requestId, result.status, result.error, result.snapshot);
+      return sendJson(ws, { requestId, data: result.data });
     }
 
     sendError(ws, requestId, 400, '不正なアクションです。');

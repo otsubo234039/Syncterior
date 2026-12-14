@@ -87,26 +87,46 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
   expect(JSON.parse(await saved(page)).room.items).toHaveLength(6);
 });
 
+
 test('共有リンクは個人配置を送信せず、共有の確定・未確定操作と退出でも個人保存を上書きしない', async ({ page, request }) => {
+  let blockOperations = false;
+  const sentActions = [];
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      try {
+        const parsed = JSON.parse(String(message));
+        if (parsed.action === 'createRoom' || parsed.action === 'sendOperation') {
+          sentActions.push(parsed.action);
+        }
+        if (blockOperations && parsed.action === 'sendOperation') {
+          ws.close();
+          return;
+        }
+      } catch {
+        // ignore
+      }
+      server.send(message);
+    });
+  });
+
   await openLayout(page, '/planner');
   await addCatalogItem(page, 'デスク');
   const personal = await saved(page);
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });
   expect(response.ok()).toBe(true);
   const shared = await response.json();
-  const posts = [];
-  page.on('request', request => { if (request.method() === 'POST') posts.push(request.url()); });
   await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   await expect(count(page)).toContainText('0');
   await expect(saving(page)).toHaveCount(0);
-  expect(posts).toEqual([]);
+  expect(sentActions).toEqual([]);
   expect(await saved(page)).toBe(personal);
   await addCatalogItem(page, 'デスク');
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
   await expect(count(page)).toContainText('1');
   expect(await saved(page)).toBe(personal);
-  await page.route('**/api/rooms/*/operations', route => route.abort('failed'));
+  blockOperations = true;
   await page.getByLabel('左右位置 (X)').fill('0.5');
   await expect(page.locator('.sharing-summary')).toContainText('再接続中');
   expect(await saved(page)).toBe(personal);
