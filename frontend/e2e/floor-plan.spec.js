@@ -1,4 +1,4 @@
-import { reloadLayout, openImageImport, convertAndPreview } from './fixtures/workspace.js';
+import { generateDrawing, reloadLayout, openImageImport, convertAndPreview } from './fixtures/workspace.js';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { isFloorPlan, wallLength } from '../src/features/room-planner/utils/floor-plan.js';
@@ -51,7 +51,7 @@ test('部屋の帖数で縦横比を保って概算補正し、再適用・換�
   expect(saved.plan.w).toBeCloseTo(first.w, 8);
   expect(saved.plan.d).toBeCloseTo(first.d, 8);
   expect(await storage(page)).toBeNull();
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   expect((await storage(page)).room.customPlan).toEqual(saved.plan);
   await reloadLayout(page);
   expect((await storage(page)).room.customPlan).toEqual(saved.plan);

@@ -247,3 +247,38 @@ test("知らないパスは 404", async () => {
   const { call } = setup();
   assert.equal((await call("DELETE", "/rooms/{id}", { id: "c".repeat(32) })).statusCode, 404);
 });
+
+// ---- 2026-12-10: 卓上家具(#155・#156)----
+const lowTable = { id: "table-2", type: "table", name: "ローテーブル", surface: true, w: 1, d: 0.55, h: 0.38, color: "#b88b62", x: 0, z: 0, rot: 0 };
+const tableLamp = { id: "lamp-1", type: "tablelamp", name: "卓上ランプ", tabletop: true, w: 0.18, d: 0.18, h: 0.42, color: "#d9b380", x: 0.2, z: 0, rot: 0 };
+const monitor = { id: "monitor-1", type: "monitor", name: "モニター", tabletop: true, w: 0.55, d: 0.2, h: 0.45, color: "#2c2f33", x: 2, z: 2, rot: 0 };
+
+test("新しい家具の種類(モニターなど)と surface / tabletop を受け付けて保存する", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "family", items: [lowTable, monitor] });
+  assert.equal(res.statusCode, 201);
+  assert.equal(res.json.items.find((i) => i.id === "table-2").surface, true);
+  assert.equal(res.json.items.find((i) => i.id === "monitor-1").tabletop, true);
+});
+
+test("卓上ランプはテーブルの天板の上に置ける(重なっても断らない)", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "family", items: [lowTable, tableLamp] });
+  assert.equal(res.statusCode, 201);
+});
+
+test("卓上ランプをテーブルの上へ動かすと天板の上に乗る", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "family", items: [lowTable, { ...tableLamp, x: 2, z: 2 }] })).json;
+  const res = await op(id, { type: "update", id: "lamp-1", patch: { x: 0.3, z: 0.1 } });
+  assert.equal(res.statusCode, 200);
+  const lamp = res.json.items.find((i) => i.id === "lamp-1");
+  assert.equal(lamp.x, 0.3);
+  assert.equal(lamp.z, 0.1);
+});
+
+test("卓上家具でないもの(ソファ)はテーブルと重ねて置けない", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "family", items: [lowTable, { ...sofa, x: 0, z: 0 }] });
+  assert.equal(res.statusCode, 400);
+});

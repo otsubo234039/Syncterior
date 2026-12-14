@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserLayoutRepository, layoutName, validateSavedLayout } from '../utils/saved-layouts';
 
-export function useSavedLayouts({ repository, room, surfaces, mode, status, createDocument, applyDocument }) {
+export function useSavedLayouts({ repository, room, surfaces, mode, status, createDocument, applyDocument, confirmLoad }) {
   const [browserRepository] = useState(() => createBrowserLayoutRepository());
   const source = repository ?? browserRepository;
   const [state, setState] = useState({ mode: null, busy: false, layouts: [], error: '', message: '' });
   const request = useRef(null);
-  const cancel = () => { request.current?.abort(); request.current = null; };
+  const generation = useRef(0);
+  const cancel = () => { generation.current++; request.current?.abort(); request.current = null; };
   useEffect(() => {
     cancel();
     setState(previous => previous.busy || previous.mode
@@ -52,13 +53,18 @@ export function useSavedLayouts({ repository, room, surfaces, mode, status, crea
     const result = await source.create({ name: layoutName(name), document: createDocument() }, { signal });
     return validateSavedLayout(result);
   }, result => setState(previous => ({ ...previous, busy: false, mode: null, message: `「${result.name}」を保存しました。` })));
-  const load = id => run(async signal => {
-    const result = validateSavedLayout(await source.get(id, { signal }));
-    if (result.id !== id) throw new Error('選択した配置と取得した配置が一致しません。');
-    return result;
-  }, result => {
-    if (!applyDocument(result.document)) throw new Error('現在のモードでは配置を読み込めません。');
-    setState(previous => ({ ...previous, busy: false, mode: null, message: `「${result.name}」を読み込みました。` }));
-  });
+  const load = async id => {
+    const ticket = generation.current;
+    if (confirmLoad && !await confirmLoad()) return;
+    if (ticket !== generation.current) return;
+    return run(async signal => {
+      const result = validateSavedLayout(await source.get(id, { signal }));
+      if (result.id !== id) throw new Error('選択した配置と取得した配置が一致しません。');
+      return result;
+    }, result => {
+      if (!applyDocument(result.document)) throw new Error('現在のモードでは配置を読み込めません。');
+      setState(previous => ({ ...previous, busy: false, mode: null, message: `「${result.name}」を読み込みました。` }));
+    });
+  };
   return { ...state, label: source.label ?? '保存先', open, close, save, load };
 }

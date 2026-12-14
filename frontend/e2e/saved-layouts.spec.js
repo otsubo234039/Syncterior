@@ -1,5 +1,5 @@
+import { acceptChange, generateDrawing, addCatalogItem, openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
-import { addCatalogItem, openLayout, reloadLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 
 const KEY = 'syncterior.saved-layouts';
 async function saveAs(page, name) {
@@ -34,6 +34,7 @@ test('名前付き配置を複数保存し2Dプレビューから家具の位置
   await page.screenshot({ path: `/tmp/saved-layouts-${testInfo.project.name}.png` });
   await dialog.getByRole('radio', { name: /作業部屋 A/ }).check();
   await dialog.getByRole('button', { name: '選択した配置を読み込む' }).click();
+  await acceptChange(page, '配置を置き換えて読み込む');
   await expect(dialog).toHaveCount(0);
   await expect(page.getByRole('status').filter({ hasText: '「作業部屋 A」を読み込みました。' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: '床', exact: true })).toHaveValue('carpet');
@@ -97,6 +98,7 @@ test('一覧表示後に保存データが不正になると現在の配置を�
     localStorage.setItem(key, JSON.stringify(data));
   }, KEY);
   await page.getByRole('button', { name: '選択した配置を読み込む' }).click();
+  await acceptChange(page, '配置を置き換えて読み込む');
   await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).toBe(before);
   await page.getByRole('button', { name: '閉じる', exact: true }).click();
@@ -113,9 +115,10 @@ test('図面の形状を含む配置を復元し、図面の再反映でも家�
   await expect(page.getByRole('img', { name: '図面の配置の2Dプレビュー' }).locator('polygon')).toHaveCount(1);
   await page.getByRole('radio', { name: /図面の配置/ }).check();
   await page.getByRole('button', { name: '選択した配置を読み込む' }).click();
+  await acceptChange(page, '配置を置き換えて読み込む');
   await expect(page.getByRole('heading', { name: '保存用の部屋', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('保存用の部屋');
-  await page.getByRole('button', { name: '図面から3Dを表示', exact: true }).click();
+  await generateDrawing(page);
   await expect(page.getByRole('button', { name: 'デスクを選択 (1)', exact: true })).toBeVisible();
 });

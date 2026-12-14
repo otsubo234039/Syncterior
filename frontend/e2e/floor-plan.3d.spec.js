@@ -52,7 +52,7 @@ for (const [name, file] of [['白黒図面', 'monochrome'], ['着色図面', 'co
     const draws = await drawCalls(page);
     await openImageImport(page);
     const beforeSize = await calibrateDrawing(page);
-    await convertAndPreview(page);
+    await convertAndPreview(page, { replaceDrawing: true });
     await expect.poll(() => drawCalls(page)).toBeGreaterThan(draws);
     await waitForSceneToSettle(page);
     await canvas.scrollIntoViewIfNeeded();

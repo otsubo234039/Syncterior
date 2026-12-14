@@ -9,10 +9,11 @@ import { DrawingWorkspace } from './drawing-workspace';
 import { RoomSharing } from './room-sharing';
 import { RoomMemo } from './room-memo';
 import { hasImportedFurniture } from '../utils/imported-furniture';
+import { ChangeConfirmation } from './change-confirmation';
 import './mobile-room-planner.css';
 
-export function MobileRoomPlanner({ generateFurnitureModel = null, layoutRepository = null, headerSlot = null }) {
-  const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository, initialWorkspaceMode: 'layout' });
+export function MobileRoomPlanner({ generateFurnitureModel = null, layoutRepository = null, headerSlot = null, onLeaveGuardChange = null }) {
+  const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository, onLeaveGuardChange, initialWorkspaceMode: 'layout' });
   const [canvasView, setCanvasView] = useState('plan');
   const [menuOpen, setMenuOpen] = useState(false);
   const [memoOpen, setMemoOpen] = useState(false);
@@ -53,10 +54,8 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [memoOpen]);
 
-  function selectWorkspaceMode(mode) {
-    let changed = true;
-    if (mode === 'layout') changed = planner.enterLayout();
-    else planner.setWorkspaceMode(mode);
+  async function selectWorkspaceMode(mode) {
+    const changed = await (mode === 'layout' ? planner.enterLayout() : planner.enterDrawing());
     if (changed) setMenuOpen(false);
   }
 
@@ -66,6 +65,7 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
   }
 
   return <div className={`mobile-room-planner${drawingMode ? ' is-drawing-mode' : ''}`}>
+    <ChangeConfirmation confirmation={planner.confirmation} />
     {headerSlot && createPortal(<nav className="mobile-planner-toolbar" aria-label="スマホ版メニュー">
       <div className="mobile-planner-current">
         <strong>{drawingMode ? '図面モード' : '家具配置'}</strong>
@@ -134,7 +134,7 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
               beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
               editable={editable} canResize={collaboration.status === 'local'} />
           </section>}
-          <PlannerSidebar catalogOnly planKey={planner.planKey} addItem={planner.addItem} items={items}
+          <PlannerSidebar catalogOnly planKey={planner.planKey} changePlan={planner.changePlan} addItem={planner.addItem} items={items}
             selected={planner.selected} setSelected={planner.setSelected} removeItem={planner.removeItem}
             editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
             surfaces={planner.surfaces} changeSurface={planner.changeSurface}
