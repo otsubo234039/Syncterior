@@ -30,6 +30,14 @@ test('薄い内壁をすり抜けず、扉の開口は通れる', () => {
   position=[0,1.6,1]; for(let i=0;i<30;i++) position=walkingStep(door,position,0,1,0,.05);
   assert.ok(position[2]<-.5);
 });
+test('ラグや壁掛け家具の上は歩けるが、通常の家具は歩行を妨げる', () => {
+  const rugOnly=walkingWorld('studio',plan,[{x:0,z:0,w:4,d:4,h:.04,rot:0,type:'rug'}]);
+  assert.equal(canWalk(rugOnly,0,0),true);
+  const windowOnly=walkingWorld('studio',plan,[{x:0,z:0,w:2,d:.06,h:1.2,rot:0,type:'window',wallMount:true}]);
+  assert.equal(canWalk(windowOnly,0,0),true);
+  const sofa=walkingWorld('studio',plan,[{x:0,z:0,w:2,d:1,h:.8,rot:0,type:'sofa'}]);
+  assert.equal(canWalk(sofa,0,0),false);
+});
 test('凹形の床の外へ出ず、立てる場所がない場合は開始しない', () => {
   const world=walkingWorld('custom',{...custom,walls:[],floors:[{points:[[0,0],[5,0],[5,2],[2,2],[2,5],[0,5]]}]});
   assert.equal(canWalk(world,0,0),false); assert.ok(walkingStart(world));

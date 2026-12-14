@@ -383,7 +383,8 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const addItem = catalogItem => {
     if (items.length >= 200) return;
-    const { category, ...fields } = catalogItem;
+    // 棚の段数・内法はカタログ定義なので配置データには含めない。
+    const { category, shelfTiers, shelfInsetX, shelfInsetZ, ...fields } = catalogItem;
     const initial = { ...fields, id: uid(), x: 0, z: 0, rot: 0 };
     let wallPlan = customPlan;
     if (fields.wallBacked && !customPlan) {

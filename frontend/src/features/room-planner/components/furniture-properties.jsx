@@ -54,11 +54,17 @@ export function FurnitureProperties({
             value={active.variant ?? '2'}
             onChange={e => update(active.id, { variant: e.target.value })}>{outletVariants.map(option =>
               <option key={option.id} value={option.id}>{option.label}</option>)}</select></div></label>}
+        {support?.shelfTiers > 0 && <label>段<div className="value-box"><select aria-label="棚の段"
+            value={support.tierIndex != null ? String(support.tierIndex) : 'top'}
+            onChange={e => update(active.id, { shelfLevel: e.target.value === 'top' ? -1 : Number(e.target.value) })}>
+            <option value="top">天板</option>
+            {Array.from({ length: support.shelfTiers }, (_, i) => <option key={i} value={i}>{i + 1}段目</option>)}
+          </select></div></label>}
         {!active.wallBacked && <label>{active.type === 'model' ? '色味（白で元の色）' : '色'}<div className="value-box color-box"><input aria-label="家具の色" type="color" value={active.color} onFocus={() => beginColorChange(active.id)} onBlur={finishColorChange} onChange={e => update(active.id, {
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}
       </fieldset> : <div className="empty-property">カタログから追加するか、画面内の家具を選択してください。</div>}
-      {active && support && <p className="property-note">設置面：{support.name}の天板（はみ出すと床に戻ります）</p>}
+      {active && support && <p className="property-note">設置面：{support.name}の{support.tierIndex != null ? `${support.tierIndex + 1}段目` : '天板'}（はみ出すと床に戻ります）</p>}
       {active && !canResize && <p className="property-note">家具のサイズ変更は個人編集で利用できます。共有中は変更できません。</p>}
     </div>;
 }

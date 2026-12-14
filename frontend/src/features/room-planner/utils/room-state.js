@@ -133,6 +133,7 @@ export function isRoomLayout(value) {
         'tvstand',
         'aircon', 'vacuum', 'fan', 'humidifier', 'microwave', 'speaker',
         'books', 'clock', 'monitor', 'laptop', 'desktop', 'keyboard',
+        'shelf',
         'floor', 'hallfloor', 'outlet'].includes(item.type)
         ? !['assetId', 'modelUp', 'modelFront'].some(key => Object.hasOwn(item, key))
           && item.wallBacked !== true && item.wallId === undefined
@@ -144,6 +145,7 @@ export function isRoomLayout(value) {
       && item.w > 0 && item.d > 0 && item.h > 0
       && typeof item.color === 'string' && /^#[\da-f]{6}$/i.test(item.color)
       && (item.mountY === undefined || (Number.isFinite(item.mountY) && item.mountY > 0 && item.mountY < 100))
+      && (item.shelfLevel === undefined || (Number.isInteger(item.shelfLevel) && item.shelfLevel >= -1 && item.shelfLevel <= 20))
       && (value.planKey !== CUSTOM_PLAN_KEY || isWallBackedItem(item) || (() => {
         const bounded = constrainFurnitureToRoom(item, value.customPlan);
         return bounded && Math.abs(bounded.x-item.x)<1e-9 && Math.abs(bounded.z-item.z)<1e-9;

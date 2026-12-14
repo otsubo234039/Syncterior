@@ -139,8 +139,8 @@ test('境界に接する家具は重なりとせず、わずかでも重なる�
 
 
 test('接触している家具の移動・回転を拒否しても、後続の有効な移動と確定snapshotは一致する', () => {
-  const desk = { ...catalog[3], id: 'desk', x: 0, z: 0, rot: 0 };
-  const chair = { ...catalog[4], id: 'chair', x: .84, z: 0, rot: 0 };
+  const desk = { ...catalog.find(entry => entry.type === 'desk'), id: 'desk', x: 0, z: 0, rot: 0 };
+  const chair = { ...catalog.find(entry => entry.type === 'chair'), id: 'chair', x: .84, z: 0, rot: 0 };
   const original = { ...room(desk), items: [desk, chair] };
   const operations = [
     { type: 'update', id: chair.id, patch: { x: 0 } },
