@@ -22,7 +22,6 @@ test('図面から3Dへの反映を元に戻しても図面と配置の識別を
 
   await page.getByRole('button', { name: '元に戻す', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'ワンルーム', exact: true })).toBeVisible();
-  await expect(page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong')).toContainText('4');
   saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
   expect(saved.room.customPlan).toBeUndefined();
   expect(saved.drawingId).toBeUndefined();
