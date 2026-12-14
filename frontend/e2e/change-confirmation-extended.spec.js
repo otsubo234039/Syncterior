@@ -40,9 +40,11 @@ test('共同編集の間取り変更は全員への影響を確認し、取消�
   await page.keyboard.press('Escape');
   expect(posts).toHaveLength(0);
   await selector.selectOption('family');
-  const updated = await request.post(`/api/rooms/${shared.id}/operations`, { data: {
-    id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
-  } });
+  const updated = await request.post(`/api/rooms/${shared.id}/operations`, {
+    data: {
+      id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
+    }
+  });
   expect(updated.ok()).toBe(true);
   await expect(page.locator('textarea')).toHaveValue('確認中に他の参加者が編集');
   await acceptChange(page, '初期化して変更');

@@ -110,9 +110,15 @@ test('一覧表示後に保存データが不正になると現在の配置を�
 
 test('図面の形状を含む配置を復元し、図面の再反映でも家具を維持する', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
-  await page.addInitScript(() => localStorage.setItem('syncterior.personal-room', JSON.stringify({ version: 2,
-    room: { planKey: 'custom', items: [], customPlan: { version: 1, name: '保存用の部屋', w: 6, d: 5, h: 2.5,
-      wallThickness: .1, floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [6, 0], [6, 5], [0, 5]] }], walls: [] } } })));
+  await page.addInitScript(() => localStorage.setItem('syncterior.personal-room', JSON.stringify({
+    version: 2,
+    room: {
+      planKey: 'custom', items: [], customPlan: {
+        version: 1, name: '保存用の部屋', w: 6, d: 5, h: 2.5,
+        wallThickness: .1, floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [6, 0], [6, 5], [0, 5]] }], walls: []
+      }
+    }
+  })));
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await saveAs(page, '図面の配置');
