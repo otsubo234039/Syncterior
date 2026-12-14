@@ -76,6 +76,7 @@ const ItemSchema = z
     mountY: num.optional(),
     surface: z.boolean().optional(),
     tabletop: z.boolean().optional(),
+    variant: z.string().max(40).optional(),
   })
   // 知らない項目は黙って捨てずに断る(フロントが項目を足したら、ここにも足す)
   .strict();
@@ -106,6 +107,7 @@ const OperationSchema = z.discriminatedUnion("type", [
         d: positive.optional(),
         h: positive.optional(),
         mountY: num.optional(),
+        variant: z.string().max(40).optional(),
       })
       .strict()
       .refine((p) => Object.keys(p).length > 0, { message: "変更する項目がありません" }),
