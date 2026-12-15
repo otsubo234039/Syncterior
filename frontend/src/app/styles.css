@@ -1634,6 +1634,8 @@ header .header-auth-action:focus-visible {
   font-size: 10px
 }
 
+.tripo-test-page{grid-column:1/-1;width:min(760px,100%);margin:0 auto;padding:40px 24px}.tripo-test-page h1{margin:22px 0 8px;font-size:24px}.tripo-test-page>p{font-size:13px;line-height:1.7;color:#68766d}.tripo-test-back{color:#466c53;font-size:12px}.tripo-test-file{display:grid;gap:8px;margin-top:24px;font-size:12px;font-weight:600}.tripo-test-file input{max-width:100%;padding:12px;border:1px solid #dce2db;border-radius:7px;background:#fff}.tripo-test-filename{overflow-wrap:anywhere}.tripo-test-actions{display:flex;gap:8px;margin-top:16px}.tripo-test-actions button{padding:9px 14px;border:1px solid #cddccc;border-radius:6px;background:#345e4e;color:#fff;font:inherit;font-size:12px;cursor:pointer}.tripo-test-actions button+button{background:#fff;color:#46654f}.tripo-test-status{margin-top:22px;padding:12px;border-radius:7px;background:#f0f2ec}.tripo-test-result{display:grid;gap:8px;padding:12px;border-radius:7px;background:#e8f3e8;color:#386a4b;font-size:12px}.tripo-test-result span{overflow-wrap:anywhere;font-size:10px;color:#68766d}.tripo-test-error{padding:12px;border-radius:7px;background:#fff0eb;color:#9a3e32;font-size:12px}
+@media(max-width:720px){.tripo-test-page{padding:26px 16px}.tripo-test-page h1{font-size:20px}}
 @media(max-width:720px) {
   .workspace-modes>.sharing-bar {
     flex-basis: 100%;
