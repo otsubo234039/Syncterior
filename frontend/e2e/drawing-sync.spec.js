@@ -65,7 +65,14 @@ test('部屋の登録Undo後に再検出でき、登録済みの部屋を一覧�
   await page.getByRole('button', { name: '候補を再検出', exact: true }).click(); await expect(candidate).toBeVisible();
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   const room = (await savedPlan(page)).room.customPlan.annotations.rooms[0];
-  await page.getByRole('combobox', { name: '登録した部屋', exact: true }).selectOption(room.id);
+  const registeredRoom = page.getByRole('combobox', { name: '登録した部屋', exact: true });
+  await expect(registeredRoom).toBeVisible();
+  const selectionBox = await registeredRoom.boundingBox();
+  const panelBox = await registeredRoom.locator('..').boundingBox();
+  expect(selectionBox.height).toBeGreaterThanOrEqual(40);
+  expect(selectionBox.x).toBeGreaterThanOrEqual(panelBox.x);
+  expect(selectionBox.x + selectionBox.width).toBeLessThanOrEqual(panelBox.x + panelBox.width + 1);
+  await registeredRoom.selectOption(room.id);
   await page.getByLabel('選択した部屋名', { exact: true }).fill('寝室');
   await page.getByRole('button', { name: '部屋名を更新', exact: true }).click();
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.annotations.rooms[0].name).toBe('寝室');

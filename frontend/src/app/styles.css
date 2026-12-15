@@ -2806,8 +2806,15 @@ header .header-auth-action:focus-visible {
   min-width: 0
 }
 
+.drawing-room-selection label {
+  display: grid;
+  width: 100%;
+  gap: 6px
+}
+
 .drawing-room-registration input,
-.drawing-room-registration select {
+.drawing-room-registration select,
+.drawing-room-selection select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;

@@ -337,11 +337,11 @@ export function FloorPlanEditor({ plan, image, imageImporting = false, ocr, onAp
           setAnnotationVisibility(value => ({ ...value, names: true, areas: true }));
         }
       }} />}
-    {(draft.annotations?.rooms?.length ?? 0) > 0 && <label>登録した部屋<select aria-label="登録した部屋" value={selected?.kind === 'rooms' ? selected.annotationId : ''}
+    {(draft.annotations?.rooms?.length ?? 0) > 0 && <div className="drawing-annotation-tools drawing-room-selection"><label>登録した部屋<select aria-label="登録した部屋" value={selected?.kind === 'rooms' ? selected.annotationId : ''}
       onChange={event => {
         finishDrag(true); discardSketch(); setMode('select'); setPending(null);
         setSelected(event.target.value ? { kind: 'rooms', annotationId: event.target.value } : null);
-      }}><option value="">部屋を選択</option>{draft.annotations.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>}
+      }}><option value="">部屋を選択</option>{draft.annotations.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label></div>}
     {mode === 'select' && annotation && selected.kind === 'rooms' && <form className="drawing-annotation-tools" key={annotation.id + annotation.name}
       onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('roomName')).trim(); change({ type: 'rename-room', ...selected, name }); }}>
       <label>選択した部屋名<input name="roomName" defaultValue={annotation.name} maxLength={ROOM_NAME_MAX_LENGTH} required /></label>
