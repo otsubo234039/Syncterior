@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const modal = page => page.locator('.change-confirmation');
 const personal = page => page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
 
-test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }) => {
+test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await startWithEmptyRoom(page); await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '名前を付けて配置を保存', exact: true }).click();
@@ -39,9 +40,11 @@ test('共同編集の間取り変更は全員への影響を確認し、取消�
   await page.keyboard.press('Escape');
   expect(posts).toHaveLength(0);
   await selector.selectOption('family');
-  const updated = await request.post(`/api/rooms/${shared.id}/operations`, { data: {
-    id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
-  } });
+  const updated = await request.post(`/api/rooms/${shared.id}/operations`, {
+    data: {
+      id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
+    }
+  });
   expect(updated.ok()).toBe(true);
   await expect(page.locator('textarea')).toHaveValue('確認中に他の参加者が編集');
   await acceptChange(page, '初期化して変更');
