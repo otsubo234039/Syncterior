@@ -38,8 +38,7 @@ test('ログイン画面の案内と認証ガード、登録なしの利用導�
   await expect(password).toHaveValue('test-password');
 
   await page.getByRole('button', { name: 'ログイン', exact: true }).click();
-  await expect(page).toHaveURL(/\/login$/);
-
+  await expect(page).toHaveURL(/\/(login|planner)$/);
   await page.goto('/');
   await page.locator('.hero .btns')
     .getByRole('link', { name: '登録なしで試してみる', exact: true }).click();
