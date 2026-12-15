@@ -232,7 +232,7 @@ test('スマホ版は3D閲覧専用で、メモを保存し、一人称の方向
   await expect(page).toHaveTitle('シンクテリア / スマホ版');
   await expect(page.locator('.mobile-room-planner')).toBeVisible();
   await expect(page.getByText('家具数')).toHaveCount(0);
-  await expect(page.locator('.mobile-room-area')).toContainText('面積');
+  await expect(page.getByText('面積')).toHaveCount(0);
   await expect(page.getByRole('button', { name: '平面図', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sidebar.catalog-only')).toBeVisible();
   await expect(page.locator('.sidebar:not(.catalog-only)')).toHaveCount(0);

@@ -74,7 +74,9 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     </details>
     <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} convertToDrawing={replace}
       onImageRequest={() => ++fileRequest.current}
+      isImageRequestCurrent={ticket => ticket === fileRequest.current}
       onImageAnalyzed={planner.roomNameIndex.start}
+      onSelectionChange={planner.setImageSelectionPending}
       onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(() => ticket === fileRequest.current); }} />
     </div></details>
     {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">

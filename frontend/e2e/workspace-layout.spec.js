@@ -19,10 +19,26 @@ test('左サイドバーをスクロールしても3D画面とページの位置
   await sidebar.evaluate(node => { node.scrollTop = node.scrollHeight; });
   await expect.poll(() => sidebar.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   await expect.poll(() => preview.boundingBox()).toEqual(before);
-  await expect.poll(() => page.evaluate(() => ({ x: window.scrollX, y: window.scrollY,
-    overflow: document.documentElement.scrollHeight > innerHeight }))).toEqual({ x: 0, y: 0, overflow: false });
+  await expect.poll(() => page.evaluate(() => ({
+    x: window.scrollX, y: window.scrollY,
+    overflow: document.documentElement.scrollHeight > innerHeight
+  }))).toEqual({ x: 0, y: 0, overflow: false });
   await expect(preview).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: '保存した個人配置を消去' })).toBeAttached();
+});
+
+test('保存・読み込み操作は家具カタログと分離した上部ツールバーに表示する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', 'PC版の上部ツールバーはモバイル版と構成が異なる');
+  await openLayout(page);
+  await expect(page.locator('.room-metrics')).toHaveCount(0);
+  const save = page.getByRole('button', { name: '名前を付けて配置を保存', exact: true });
+  const load = page.getByRole('button', { name: '保存した配置を読み込む', exact: true });
+  const sidebar = page.locator('.sidebar');
+  await expect(save).toBeInViewport();
+  await expect(load).toBeInViewport();
+  const toolbar = await save.locator('xpath=ancestor::div[contains(@class,"workspace-top-actions")]').boundingBox();
+  const sidebarBox = await sidebar.boundingBox();
+  expect(toolbar.x).toBeGreaterThan(sidebarBox.x + sidebarBox.width);
 });
 
 test('家具の編集欄を右側またはモバイルの下側に表示してサイズを変更する', async ({ page }, testInfo) => {
@@ -57,8 +73,10 @@ test('ヘッダーにアカウント操作、モード切替の右側に共有�
 for (const mode of ['未対応', '拒否']) {
   test(`全画面APIが${mode}でも画面内で拡大し、終了ボタンとEscで戻れる`, async ({ page }) => {
     await page.addInitScript(mode => {
-      Object.defineProperty(Element.prototype, 'requestFullscreen', { configurable: true,
-        value: mode === '未対応' ? undefined : () => Promise.reject(new Error('denied')) });
+      Object.defineProperty(Element.prototype, 'requestFullscreen', {
+        configurable: true,
+        value: mode === '未対応' ? undefined : () => Promise.reject(new Error('denied'))
+      });
     }, mode);
     await openLayout(page);
     const preview = page.getByRole('region', { name: '部屋の3Dプレビュー' });

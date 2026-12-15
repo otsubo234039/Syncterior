@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { FolderOpen, Save } from 'lucide-react';
 import { PlanView } from './plan-view';
 import { plans } from '../data/plans';
 
@@ -54,8 +55,8 @@ function LayoutDialog({ library }) {
 export function SavedLayouts({ library }) {
   return <section className="saved-layouts" aria-label="名前付き配置の保存と読み込み">
     <div className="saved-layout-actions">
-      <button className="sharing-button" onClick={() => library.open('save')}>名前を付けて配置を保存</button>
-      <button className="sharing-button" onClick={() => library.open('load')}>保存した配置を読み込む</button>
+      <button className="sharing-button" onClick={() => library.open('save')}><Save size={15} aria-hidden="true" /><span>名前を付けて配置を保存</span></button>
+      <button className="sharing-button" onClick={() => library.open('load')}><FolderOpen size={15} aria-hidden="true" /><span>保存した配置を読み込む</span></button>
     </div>
     {library.message && <p role="status">{library.message}</p>}
     {library.mode && <LayoutDialog key={library.mode} library={library} />}

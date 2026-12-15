@@ -2,7 +2,6 @@ import { acceptChange, addCatalogItem, openLayout, reloadLayout } from './fixtur
 import { test, expect } from './fixtures/test.js';
 
 const KEY = 'syncterior.personal-room';
-const count = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
 const saving = page => page.getByRole('region', { name: '個人配置の保存' });
 const saved = page => page.evaluate(key => localStorage.getItem(key), KEY);
 
@@ -23,7 +22,6 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   expect(desk).toMatchObject({ x: .7, z: 1.5, color: '#123456', rot: Math.PI / 2 });
   await reloadLayout(page);
   await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
-  await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('復元しました');
   await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
   expect(await saved(page)).toBe(raw);
@@ -31,16 +29,15 @@ test('個人編集を再読み込みと別タブで復元し、保存だけを�
   try {
     await openLayout(tab, '/planner?layout=desktop');
     await expect(tab.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
-    await expect(count(tab)).toContainText('5');
+    const tabRoom = await tab.evaluate(key => JSON.parse(localStorage.getItem(key)), KEY);
+    expect(tabRoom.room.items).toHaveLength(5);
   } finally { await tab.close(); }
   await page.getByRole('button', { name: '保存した個人配置を消去', exact: true }).click();
   await acceptChange(page, '保存した個人配置を消去');
   expect(await saved(page)).toBe(null);
-  await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('保存データを削除しました。画面の配置は残ります。');
   await reloadLayout(page);
   await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
-  await expect(count(page)).toContainText('4');
   expect(await saved(page)).toBe(null);
   await addCatalogItem(page, 'デスク');
   await expect(saving(page)).toContainText('保存しました');
@@ -52,12 +49,10 @@ test('破損した個人保存は案内して初期配置を表示し、編集�
   await page.evaluate(key => localStorage.setItem(key, '{broken'), KEY);
   await reloadLayout(page);
   await expect(saving(page)).toContainText('読み込めませんでした');
-  await expect(count(page)).toContainText('4');
   expect(await saved(page)).toBe('{broken');
   await addCatalogItem(page, 'デスク');
   await expect(saving(page)).toContainText('保存しました');
   await reloadLayout(page);
-  await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('復元しました');
 });
 
@@ -74,15 +69,12 @@ test('保存領域の読み書き・消去が拒否されても編集を続け�
   await openLayout(page, '/planner');
   await expect(saving(page)).toContainText('読み込めませんでした');
   await addCatalogItem(page, 'デスク');
-  await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('保存できませんでした');
   await page.getByRole('button', { name: '保存した個人配置を消去', exact: true }).click();
   await acceptChange(page, '保存した個人配置を消去');
   await expect(saving(page)).toContainText('消去できませんでした');
-  await expect(count(page)).toContainText('5');
   await page.evaluate(() => { window.__allowPersonalStorage = true; });
   await addCatalogItem(page, 'ダイニングチェア');
-  await expect(count(page)).toContainText('6');
   await expect(saving(page)).toContainText('保存しました');
   expect(JSON.parse(await saved(page)).room.items).toHaveLength(6);
 });
@@ -118,13 +110,11 @@ test('共有リンクは個人配置を送信せず、共有の確定・未確�
   const shared = await response.json();
   await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
-  await expect(count(page)).toContainText('0');
   await expect(saving(page)).toHaveCount(0);
   expect(sentActions).toEqual([]);
   expect(await saved(page)).toBe(personal);
   await addCatalogItem(page, 'デスク');
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
-  await expect(count(page)).toContainText('1');
   expect(await saved(page)).toBe(personal);
   blockOperations = true;
   await page.getByLabel('左右位置 (X)').fill('0.5');
@@ -134,10 +124,8 @@ test('共有リンクは個人配置を送信せず、共有の確定・未確�
   await acceptChange(page, '変更を破棄して退出');
   await expect(page.getByRole('button', { name: '部屋を共有', exact: true })).toBeEnabled();
   await expect(page.locator('.sharing-summary')).toHaveCount(0);
-  await expect(count(page)).toContainText('1');
   expect(await saved(page)).toBe(personal);
   await reloadLayout(page);
   await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
-  await expect(count(page)).toContainText('5');
   await expect(saving(page)).toContainText('復元しました');
 });

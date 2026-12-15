@@ -319,7 +319,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   }, [items, selected]);
   const furnitureHasChanges = Boolean(furnitureImport.draft || furnitureImport.busy
     || furnitureGeneration.state.images.length || furnitureGeneration.state.name || furnitureGeneration.state.reading || furnitureGeneration.state.busy);
-  const leaveHasChanges = drawingHasChanges || drawing.importing || furnitureHasChanges
+  const leaveHasChanges = drawingHasChanges || drawing.importing || drawing.selectingImage || furnitureHasChanges
     || collaboration.pending > 0 || collaboration.status === 'local' && Boolean(localSave.error && localLayoutChanged.current);
   const requestLeave = async () => !leaveHasChanges || askChange({ title: '編集中の内容を残さず移動しますか？',
     message: '未保存の図面・取り込み中の入力や、保存・送信できていない変更が失われます。保存済みの配置は残ります。',
@@ -383,7 +383,8 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const addItem = catalogItem => {
     if (items.length >= 200) return;
-    const { category, ...fields } = catalogItem;
+    // 棚の段数・内法はカタログ定義なので配置データには含めない。
+    const { category, shelfTiers, shelfInsetX, shelfInsetZ, ...fields } = catalogItem;
     const initial = { ...fields, id: uid(), x: 0, z: 0, rot: 0 };
     let wallPlan = customPlan;
     if (fields.wallBacked && !customPlan) {
@@ -531,7 +532,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const replaceDrawing = async (value, image = null, { newDocument = true, drawingId, isCurrent = () => true } = {}) => {
     if (!isCurrent() || collaboration.status !== 'local' || !isFloorPlan(value)) return false;
-    if (drawingHasChanges && !await askChange({ title: '編集中の図面を置き換えますか？',
+    if ((drawingHasChanges || drawing.selectingImage) && !await askChange({ title: '編集中の図面を置き換えますか？',
       message: '未保存の図面・下絵・編集履歴が失われます。現在の家具配置と保存済みの図面は残ります。',
       confirmLabel: '図面を置き換える' }, isCurrent)) return false;
     if (!isCurrent()) return false;
@@ -581,15 +582,17 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const enterLayout = async () => {
     if (workspaceMode === 'layout') return true;
-    if (drawing.importing) {
+    if (drawing.importing || drawing.selectingImage) {
       if (!await askChange({ title: '画像の取り込みを中止しますか？',
         message: '図面へ変換する前の画像・解析結果・サイズ補正の内容が失われます。取り込みを続ける場合はキャンセルしてください。',
         confirmLabel: '取り込みを中止して移動' })) return false;
-      setDrawing(previous => ({ ...previous, importing: false }));
     }
     if (savedDrawing && savedDrawingId === drawing.drawingId && !drawingDirty) {
-      return generateFromDrawing(savedDrawing);
+      const entered = await generateFromDrawing(savedDrawing);
+      if (entered) setDrawing(previous => ({ ...previous, importing: false, selectingImage: false }));
+      return entered;
     }
+    setDrawing(previous => ({ ...previous, importing: false, selectingImage: false }));
     setWorkspaceMode('layout');
     return true;
   };
@@ -616,6 +619,10 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     furnitureGeneration,
     roomNameIndex, workspaceMode, setWorkspaceMode, enterDrawing, drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, preserveDrawingItems,
     replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing, enterLayout,
+    setImageSelectionPending: value => {
+      if (confirmationMounted.current) setDrawing(previous => Boolean(previous.selectingImage) === value
+        ? previous : { ...previous, selectingImage: value });
+    },
     markDrawingMetadataDirty: event => {
       const form = event.currentTarget;
       const metadataDraft = { name: form.elements.namedItem('name').value, h: form.elements.namedItem('height').value };
