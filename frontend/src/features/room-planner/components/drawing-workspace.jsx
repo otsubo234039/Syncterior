@@ -72,7 +72,7 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
         <button type="submit" className="sharing-button">新規作成</button>
       </form>
     </details>
-    <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} convertToDrawing={replace}
+    <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} importing={drawing.importing} convertToDrawing={replace}
       onImageRequest={() => ++fileRequest.current}
       isImageRequestCurrent={ticket => ticket === fileRequest.current}
       onImageAnalyzed={planner.roomNameIndex.start}
@@ -82,10 +82,10 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">
       {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
     </div>}
-    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} ocr={planner.roomNameIndex}
+    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} imageImporting={drawing.importing} ocr={planner.roomNameIndex}
       onMetadataChange={planner.markDrawingMetadataDirty} metadataDraft={drawing.metadataDraft}
       inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
-      onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
+      onChange={(value, options) => planner.updateDrawing(value, drawing.generation, options)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}
   </section>;
 }

@@ -1,4 +1,4 @@
-import { openImageImport } from './workspace.js';
+import { openImageImport, finishDrawingReplacement } from './workspace.js';
 import { expect } from './test.js';
 
 export const editablePlan = {
@@ -30,5 +30,6 @@ export async function importDrawingImage(page) {
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles({ name: 'drawing.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('region', { name: '図面の編集', exact: true }).waitFor();
 }

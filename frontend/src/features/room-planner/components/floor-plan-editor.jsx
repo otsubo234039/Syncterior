@@ -12,7 +12,7 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { DrawingAnnotations } from './drawing-annotations';
 
-export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
+export function FloorPlanEditor({ plan, image, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -78,12 +78,13 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
   const ocrScope = mode === 'room' && image?.pixels && isRoomOutline(draft, sketch)
     ? JSON.stringify(sketch.map(([x,y]) => [x / draft.w,y / draft.d])) : '';
   useEffect(() => {
+    if (imageImporting) return;
     if (!ocrScope) { ocr.select(null); return; }
     const read = () => ocr.select(JSON.parse(ocrScope));
     const timer = roomManual ? setTimeout(read, 400) : null;
     if (!roomManual) read();
     return () => clearTimeout(timer);
-  }, [ocrScope, image, mode, nameRequest]);
+  }, [ocrScope, image, mode, nameRequest, imageImporting]);
   const [annotationFont, setAnnotationFont] = useState(.2);
   useEffect(() => {
     const node = drawing.current;
@@ -97,7 +98,13 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     observer.observe(node); return () => observer.disconnect();
   }, [draft.w, draft.d, view.zoom]);
   const [history, setHistory] = useState([]), [future, setFuture] = useState([]);
-  const replaceDraft = next => { roomCandidates.cancel(); current.current = next; setDraft(next); onChange?.(next); };
+  const replaceDraft = (next, transient = false) => {
+    if (onChange?.(next, { transient }) === false) {
+      setError('家具が新しい床や壁に収まりません。家具を移動・削除してから変更してください。');
+      return false;
+    }
+    current.current = next; setDraft(next); return true;
+  };
   const snapshot = (plan = current.current, kind = 'plan', points = sketchRef.current, manual = manualRef.current) =>
     ({ plan, kind, points, manual, mode: kind === 'sketch' ? modeRef.current : null });
   const replaceSketch = (points, manual = manualRef.current) => {
@@ -115,13 +122,14 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     replaceSketch(points, manual);
   };
   const restoreEdit = entry => {
-    if (entry.plan !== current.current) replaceDraft(entry.plan);
+    if (entry.plan !== current.current && !replaceDraft(entry.plan)) return false;
     replaceSketch(entry.points, entry.manual);
     if (entry.kind === 'sketch') {
       setMode(entry.mode);
       if (entry.mode === 'room') setNameRequest(value => value + 1);
     }
     setSelected(null); setPending(null); setError('');
+    return true;
   };
   const finishDrag = (cancel = false) => {
     const active = drag.current; drag.current = null;
@@ -132,8 +140,13 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
         const entry = snapshot(active.before, 'sketch', active.sketchBefore, active.manualBefore);
         setHistory(values => recordDrawingEdit(values, entry)); setFuture([]);
       }
-    } else if (cancel) { replaceDraft(active.before); setError(''); }
+    } else if (cancel) { replaceDraft(active.before, true); setError(''); }
     else if (current.current !== active.before) {
+      if (!replaceDraft(current.current)) {
+        current.current = active.before; setDraft(active.before); onChange?.(active.before, { transient: true });
+        if (active.node.hasPointerCapture(active.pointerId)) active.node.releasePointerCapture(active.pointerId);
+        return;
+      }
       const entry = snapshot(active.before);
       setHistory(values => recordDrawingEdit(values, entry)); setFuture([]);
     }
@@ -167,12 +180,12 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     }
     setError('');
     if (next !== before) {
+      if (!replaceDraft(next, continuous)) return false;
       if (!continuous) {
         const commit = ['add-room-annotation', 'add-dimension'].includes(action.type);
         const entry = snapshot(before, 'plan', commit ? [] : sketchRef.current, commit ? false : manualRef.current);
         setHistory(values => recordDrawingEdit(commit ? withoutSketchEdits(values) : values, entry)); setFuture([]);
       }
-      replaceDraft(next);
     }
     return true;
   };
@@ -278,12 +291,14 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
         finishDrag(true); const previous = history[history.length - 1], before = snapshot(current.current, previous.kind);
-        setFuture(values => recordDrawingEdit(values, before)); restoreEdit(previous);
+        if (!restoreEdit(previous)) return;
+        setFuture(values => recordDrawingEdit(values, before));
         setHistory(values => values.slice(0, -1));
       }}>元に戻す</button>
       <button type="button" disabled={!future.length} onClick={() => {
         finishDrag(true); const next = future[future.length - 1], before = snapshot(current.current, next.kind);
-        setHistory(values => recordDrawingEdit(values, before)); restoreEdit(next); setFuture(values => values.slice(0, -1));
+        if (!restoreEdit(next)) return;
+        setHistory(values => recordDrawingEdit(values, before)); setFuture(values => values.slice(0, -1));
       }}>やり直す</button>
     </div>
     {image ? <div className="floor-underlay-controls"><label><input type="checkbox" checked={showImage} onChange={event => setShowImage(event.target.checked)} />下絵を表示</label>
@@ -308,8 +323,8 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       }}>寸法線として記録</button>
       <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); changeSketch([]); setError(''); }}>計測を取り消す</button>
     </div>}
-    {mode === 'room' && <DrawingRoomRegistration plan={draft} image={image} sketch={sketch} name={roomName} focusNameRequest={roomNameFocusRequest}
-      onName={setRoomName} candidates={roomCandidates} ocr={ocr} manual={roomManual}
+    {mode === 'room' && <DrawingRoomRegistration plan={draft} image={imageImporting ? null : image} sketch={sketch} name={roomName} focusNameRequest={roomNameFocusRequest}
+      onName={setRoomName} candidates={roomCandidates} ocr={imageImporting ? { ...ocr, words: [], busy: false, phase: 'idle', message: '' } : ocr} manual={roomManual}
       onOcrCancel={ocr.cancel}
       onSelect={selectRoomCandidate}
       onUseCandidates={() => { finishDrag(true); replaceSketch(sketchRef.current, false); }}
@@ -322,6 +337,11 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
           setAnnotationVisibility(value => ({ ...value, names: true, areas: true }));
         }
       }} />}
+    {(draft.annotations?.rooms?.length ?? 0) > 0 && <label>登録した部屋<select aria-label="登録した部屋" value={selected?.kind === 'rooms' ? selected.annotationId : ''}
+      onChange={event => {
+        finishDrag(true); discardSketch(); setMode('select'); setPending(null);
+        setSelected(event.target.value ? { kind: 'rooms', annotationId: event.target.value } : null);
+      }}><option value="">部屋を選択</option>{draft.annotations.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label>}
     {mode === 'select' && annotation && selected.kind === 'rooms' && <form className="drawing-annotation-tools" key={annotation.id + annotation.name}
       onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('roomName')).trim(); change({ type: 'rename-room', ...selected, name }); }}>
       <label>選択した部屋名<input name="roomName" defaultValue={annotation.name} maxLength={ROOM_NAME_MAX_LENGTH} required /></label>
