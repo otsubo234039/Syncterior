@@ -63,7 +63,7 @@ const memo = z.string().max(MAX_ROOM_MEMO_LENGTH, {
 const ItemSchema = z
   .object({
     id: itemId,
-    type: z.enum(["sofa", "bed", "table", "desk", "chair", "tv", "fridge", "lamp", "rug", "carpet", "window", "frame", "plant", "washing", "floor", "hallfloor", "outlet", "tvstand", "tablelamp", "aircon", "vacuum", "fan", "humidifier", "microwave", "speaker", "books", "clock", "monitor", "laptop", "desktop", "keyboard", "shelf"]),    name: z.string().max(80),
+    type: z.enum(["sofa", "bed", "table", "desk", "chair", "tv", "fridge", "lamp", "rug", "carpet", "window", "frame", "plant", "washing", "floor", "hallfloor", "outlet", "tvstand", "tablelamp", "aircon", "vacuum", "fan", "humidifier", "microwave", "speaker", "books", "clock", "monitor", "laptop", "desktop", "keyboard", "shelf", "door", "glassdoor"]),    name: z.string().max(80),
     w: positive,
     d: positive,
     h: positive,
@@ -78,6 +78,7 @@ const ItemSchema = z
     tabletop: z.boolean().optional(),
     variant: z.string().max(40).optional(),
     shelfLevel: z.number().int().min(-1).max(20).optional(),
+    open: z.boolean().optional(),
   })
   // 知らない項目は黙って捨てずに断る(フロントが項目を足したら、ここにも足す)
   .strict();
@@ -110,6 +111,7 @@ const OperationSchema = z.discriminatedUnion("type", [
         mountY: num.optional(),
         variant: z.string().max(40).optional(),
         shelfLevel: z.number().int().min(-1).max(20).optional(),
+        open: z.boolean().optional(),
       })
       .strict()
       .refine((p) => Object.keys(p).length > 0, { message: "変更する項目がありません" }),

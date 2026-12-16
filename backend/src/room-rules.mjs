@@ -93,7 +93,7 @@ function isFloorPlan(plan) {
     const length = wallLength(wall);
     let edge = 0;
     return [...wall.openings].sort((a, b) => a?.offset - b?.offset).every((opening) => {
-      if (!fields(opening, ["id", "kind", "offset", "width", "bottom", "height"]) || !unique(opening.id) || !["door", "window"].includes(opening.kind) || !finite(opening.offset, 0, length) || !finite(opening.width, 0.1, length + EPSILON) || !finite(opening.bottom, 0, plan.h) || !finite(opening.height, 0.1, plan.h) || opening.offset + opening.width > length + EPSILON || opening.bottom + opening.height > plan.h + EPSILON || opening.offset < edge - EPSILON || opening.kind === "door" && opening.bottom !== 0) return false;
+      if (!fields(opening, ["id", "kind", "offset", "width", "bottom", "height", "open", "color"]) || !unique(opening.id) || !["door", "window", "entrance"].includes(opening.kind) || !finite(opening.offset, 0, length) || !finite(opening.width, 0.1, length + EPSILON) || !finite(opening.bottom, 0, plan.h) || !finite(opening.height, 0.1, plan.h) || opening.offset + opening.width > length + EPSILON || opening.bottom + opening.height > plan.h + EPSILON || opening.offset < edge - EPSILON || ["door", "entrance"].includes(opening.kind) && opening.bottom !== 0 || opening.open !== void 0 && (!["door", "entrance"].includes(opening.kind) || typeof opening.open !== "boolean") || opening.color !== void 0 && typeof opening.color !== "string") return false;
       edge = opening.offset + opening.width;
       return true;
     });
@@ -285,14 +285,25 @@ var catalog = [{
   h: 2.4,
   color: "#ece5d8"
 }, {
-  type: "doorwall",
-  name: "扉付き仕切り壁",
+  type: "door",
+  name: "扉",
   category: "造作",
-  wallBacked: true,
-  w: 2.4,
-  d: 0.12,
-  h: 2.4,
-  color: "#e3dccb"
+  wallMount: true,
+  mountY: 1,
+  w: 0.9,
+  d: 0.08,
+  h: 2,
+  color: "#7a5c3d"
+}, {
+  type: "glassdoor",
+  name: "ガラス引き戸",
+  category: "造作",
+  wallMount: true,
+  mountY: 1,
+  w: 1.8,
+  d: 0.06,
+  h: 2,
+  color: "#cfd6da"
 }, {
   type: "floor",
   name: "床パネル",
@@ -776,7 +787,7 @@ function distanceToWall(item, wall) {
 function poseOnWall(item, wall, s, side) {
   const { dx, dz } = wallMetrics(wall);
   const nx = -dz * side, nz = dx * side;
-  const reach = wall.half + item.d / 2;
+  const reach = item.type === "glassdoor" ? wall.half : wall.half + item.d / 2;
   return {
     x: wall.ax + dx * s + nx * reach,
     z: wall.az + dz * s + nz * reach,
@@ -954,6 +965,8 @@ function isRoomLayout(value) {
     "desktop",
     "keyboard",
     "shelf",
+    "door",
+    "glassdoor",
     "floor",
     "hallfloor",
     "outlet"

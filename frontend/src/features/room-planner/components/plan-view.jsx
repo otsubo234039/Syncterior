@@ -205,7 +205,7 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
       {plan.floors.map(floor => <polygon key={floor.id} points={floor.points.map(([x, z]) => `${x - plan.w / 2},${z - plan.d / 2}`).join(' ')} fill={floor.kind === 'balcony' ? '#f1efe7' : '#fff'} fillOpacity=".2" stroke="#bbc2bc" strokeWidth=".02" />)}
       {plan.walls.map(wall => {
         const length = Math.hypot(wall.end[0] - wall.start[0], wall.end[1] - wall.start[1]);
-        const handle = items.find(item => item.wallId === wall.id);
+        const handle = items.find(item => item.wallBacked === true && item.wallId === wall.id);
         return <g key={wall.id} transform={`translate(${wall.start[0] - plan.w / 2} ${wall.start[1] - plan.d / 2}) rotate(${Math.atan2(wall.end[1] - wall.start[1], wall.end[0] - wall.start[0]) * 180 / Math.PI})`}
           {...(handle && !preview ? {
             role: 'button', tabIndex: 0, 'aria-label': `${handle.name}を選択`, 'aria-pressed': selected === handle.id,
@@ -224,7 +224,20 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
           } : {})}>
           <path d={`M0 0 H${length}`} stroke={selected === handle?.id ? '#26795b' : '#46554c'} strokeWidth={plan.wallThickness * (wall.thicknessRatio ?? 1)} />
           {handle && <path d={`M0 0 H${length}`} fill="none" stroke="transparent" strokeWidth=".3" />}
-          {wall.openings.map(opening => <path key={opening.id} d={`M${opening.offset} 0 h${opening.width}`} stroke={opening.kind === 'window' ? '#83aebe' : '#fff'} strokeWidth={plan.wallThickness * (wall.thicknessRatio ?? 1) + .01} />)}
+          {wall.openings.map(opening => {
+            const gap = `M${opening.offset} 0 h${opening.width}`;
+            const gapStroke = opening.kind === 'window' ? '#83aebe' : '#fff';
+            const gapWidth = plan.wallThickness * (wall.thicknessRatio ?? 1) + .01;
+            if (opening.kind === 'window') return <path key={opening.id} d={gap} stroke={gapStroke} strokeWidth={gapWidth} />;
+            // 扉は開口の白い隙間に加えて、蝶番からの開き勝手の弧を描く。
+            // 3Dと同じく左端を蝶番として開く。SVGのy軸は下向きなのでsweep-flagは1。
+            const arcColor = opening.kind === 'entrance' ? '#8a4a2d' : '#8a6a4d';
+            return <g key={opening.id}>
+              <path d={gap} stroke={gapStroke} strokeWidth={gapWidth} />
+              <path d={`M${opening.offset} 0 A${opening.width} ${opening.width} 0 0 1 ${opening.offset + opening.width} ${opening.width}`} fill="none" stroke={arcColor} strokeWidth=".04" />
+              {opening.open && <line x1={opening.offset} y1="0" x2={opening.offset} y2={opening.width} stroke={arcColor} strokeWidth=".04" />}
+            </g>;
+          })}
         </g>;
       })}
     </> : <rect x={-plan.w / 2} y={-plan.d / 2} width={plan.w} height={plan.d} fill="#fff" fillOpacity=".2" stroke="#46554c" strokeWidth=".09" />}
@@ -239,8 +252,9 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
       onPointerDown={event => {
         if (preview || event.button !== 0) return;
         event.stopPropagation(); setSelected(item.id);
+        // 開口アイテムは図面が正本で移動できない。選択だけを許可する。
         const p = point(event);
-        if (!editable || !p) return;
+        if (!editable || !p || item.opening) return;
         stop(); event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { id: item.id, pointerId: event.pointerId, element: event.currentTarget, dx: item.x - p.x, dz: item.z - p.y };
         onMoveStart?.();

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, BrickWall, Brush, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive, Keyboard, Lamp, LampDesk, Laptop, Library, Microwave, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Speaker, Square, SquareStack, Trash2, Tv, WashingMachine } from 'lucide-react';
+import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, BrickWall, Brush, DoorClosed, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive, Keyboard, Lamp, LampDesk, Laptop, Library, Microwave, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Speaker, Square, SquareStack, Trash2, Tv, WashingMachine } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
 import { roomFloorPreset, roomWallPreset, selectableFloorPresets, surfacePresets, wallModes } from '../data/surfaces';
@@ -24,6 +24,8 @@ const furnitureIcons = {
   washing: WashingMachine,
   partition: BrickWall,
   doorwall: DoorOpen,
+  door: DoorOpen,
+  glassdoor: DoorClosed,
   floor: Square,
   hallfloor: Rows2,
   outlet: Plug,

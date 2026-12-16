@@ -124,6 +124,13 @@ test('壁上の逆順の2点から扉を作り、幅を調整・削除できる'
   assert.deepEqual(initial.walls[0].openings, []);
 });
 
+test('玄関扉は床からの開口として追加でき、扉と同じ高さ上限を持つ', () => {
+  const initial = plan();
+  const added = editFloorPlan(initial, { type: 'add-opening', wallId: 'wall', id: 'entrance', kind: 'entrance', start: [1,0], end: [2,0] });
+  assert.deepEqual(added.walls[0].openings[0], { id: 'entrance', kind: 'entrance', offset: 1, width: 1, bottom: 0, height: 2 });
+  assert.equal(isFloorPlan(added), true);
+});
+
 test('斜めの壁への投影と低い壁への窓の高さを検証する', () => {
   const initial = plan(); initial.h = .5; initial.walls[0].end = [8,6];
   assert.equal(distanceAlongWall(initial.walls[0], [4,3]), 5);
@@ -168,4 +175,32 @@ test('壁と床の件数上限・頂点上限を越す操作を拒否する', ()
   const manyPoints = plan(); manyPoints.floors[0].points = Array.from({ length: 64 }, (_, index) => [4 + 2 * Math.cos(index * Math.PI / 32), 3 + 2 * Math.sin(index * Math.PI / 32)]);
   assert.equal(isFloorPlan(manyPoints), true);
   assert.equal(editFloorPlan(manyPoints, { type: 'insert-floor-point', floorId: 'floor', index: 0 }), null);
+});
+
+test('update-openingで開口の幅・高さ・腰壁位置を変更し、不正な値は拒否する', () => {
+  const initial = editFloorPlan(plan(), { type: 'add-opening', wallId: 'wall', id: 'win', kind: 'window', start: [2,0], end: [4,0] });
+  const updated = editFloorPlan(initial, { type: 'update-opening', wallId: 'wall', openingId: 'win', width: 1.5, bottom: .8, height: 1.2 });
+  const opening = updated.walls[0].openings[0];
+  assert.equal(opening.width, 1.5);
+  assert.equal(opening.bottom, .8);
+  assert.equal(opening.height, 1.2);
+  // 扉は底が床固定のため bottom!=0 は拒否される。
+  const withDoor = editFloorPlan(plan(), { type: 'add-opening', wallId: 'wall', id: 'door', kind: 'door', start: [2,0], end: [3,0] });
+  assert.equal(editFloorPlan(withDoor, { type: 'update-opening', wallId: 'wall', openingId: 'door', bottom: .5 }), null);
+  // 壁長・天井・他の開口との重なりを越える変更は拒否される。
+  assert.equal(editFloorPlan(initial, { type: 'update-opening', wallId: 'wall', openingId: 'win', width: 9 }), null);
+  assert.equal(editFloorPlan(initial, { type: 'update-opening', wallId: 'wall', openingId: 'win', height: 3 }), null);
+  assert.equal(editFloorPlan(initial, { type: 'update-opening', wallId: 'wall', openingId: 'deleted', width: 1 }), null);
+  assert.equal(editFloorPlan(initial, { type: 'update-opening', wallId: 'wall', openingId: 'win' }), null);
+});
+
+test('update-openingで扉の開閉を切り替え、窓への指定は拒否する', () => {
+  const withDoor = editFloorPlan(plan(), { type: 'add-opening', wallId: 'wall', id: 'door', kind: 'door', start: [2,0], end: [3,0] });
+  const opened = editFloorPlan(withDoor, { type: 'update-opening', wallId: 'wall', openingId: 'door', open: true });
+  assert.equal(opened.walls[0].openings[0].open, true);
+  const closed = editFloorPlan(opened, { type: 'update-opening', wallId: 'wall', openingId: 'door', open: false });
+  assert.equal(closed.walls[0].openings[0].open, false);
+  const withWindow = editFloorPlan(plan(), { type: 'add-opening', wallId: 'wall', id: 'win', kind: 'window', start: [4,0], end: [5,0] });
+  assert.equal(editFloorPlan(withWindow, { type: 'update-opening', wallId: 'wall', openingId: 'win', open: true }), null);
+  assert.equal(editFloorPlan(withDoor, { type: 'update-opening', wallId: 'wall', openingId: 'door', open: 'yes' }), null);
 });

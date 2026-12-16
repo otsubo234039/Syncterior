@@ -42,7 +42,8 @@ export function Furniture({
   onMoveEnd,
   editable = true
 }) {
-  const drag = useFurnitureDrag(editable, onMoveStart, onMoveEnd);
+  // 開口アイテムは図面が正本で移動できないため、選択だけを許可する。
+  const drag = useFurnitureDrag(editable && !item.opening, onMoveStart, onMoveEnd);
   // 壁家具の見た目はcustomPlanの壁（FloorPlanShell）が描くため、ここでは当たり判定と選択枠だけを置く。
   if (isWallBackedItem(item)) {
     return <group position={[item.x, 0, item.z]} rotation={[0, item.rot, 0]} onClick={e => {
@@ -64,9 +65,9 @@ export function Furniture({
   </group>;
   }
   const shape = item.type;
-  const color = item.color;
   const baseSize = catalog.find(entry => entry.type === shape);
   const dimensions = baseSize ? { ...item, ...baseSize } : item;
+  const color = item.color ?? baseSize?.color;
   const mats = c => <meshStandardMaterial color={c} roughness={.78} />;
   const mountY = mountHeight(item);
   // 天板の上に収まる卓上家具は、支持面の高さを底面として描く。はみ出すと床へ戻る。
@@ -89,6 +90,42 @@ export function Furniture({
     if (shape === 'fridge') return <><mesh position={[0, dimensions.h / 2, 0]}><boxGeometry args={[dimensions.w, dimensions.h, dimensions.d]} />{mats(color)}</mesh><mesh position={[dimensions.w * .32, dimensions.h * .54, dimensions.d / 2 + .008]}><boxGeometry args={[.025, .07, .015]} />{mats('#6f7a80')}</mesh><mesh position={[dimensions.w * .32, dimensions.h * .25, dimensions.d / 2 + .008]}><boxGeometry args={[.025, .07, .015]} />{mats('#6f7a80')}</mesh></>;
     if (shape === 'rug') return <><mesh position={[0, .013, 0]}><boxGeometry args={[dimensions.w, .026, dimensions.d]} />{mats(color)}</mesh><mesh position={[0, .03, 0]}><boxGeometry args={[dimensions.w * .84, .008, dimensions.d * .84]} /><meshStandardMaterial color="#f3ede2" roughness={1} /></mesh></>;
     if (shape === 'carpet') return <mesh position={[0, .018, 0]}><boxGeometry args={[dimensions.w, .036, dimensions.d]} />{mats(color)}</mesh>;
+    if (shape === 'door') {
+      // 扉板は左端を蝶番として開閉する。開口の枠は壁に残し、板だけが振れる。
+      const open = item.open === true;
+      const doorColor = item.opening ? (item.color ?? '#7a5c3d') : (color ?? '#7a5c3d');
+      return <>
+        <mesh position={[0, mountY + item.h / 2 - .03, 0]}><boxGeometry args={[item.w, .06, item.d + .02]} /><meshStandardMaterial color={doorColor} roughness={.7} /></mesh>
+        {[-1, 1].map(side => <mesh key={side} position={[side * (item.w / 2 - .03), mountY, 0]}><boxGeometry args={[.06, item.h, item.d + .02]} /><meshStandardMaterial color={doorColor} roughness={.7} /></mesh>)}
+        <group position={[-item.w / 2, 0, 0]} rotation={[0, open ? -1.9 : 0, 0]}>
+          <mesh position={[item.w / 2, mountY, 0]}><boxGeometry args={[item.w * .96, item.h * .94, .045]} /><meshStandardMaterial color={doorColor} roughness={.7} /></mesh>
+          <mesh position={[item.w * .68, mountY, .032]}><boxGeometry args={[item.w * .18, item.h * .68, .012]} /><meshStandardMaterial color={doorColor} roughness={.7} /></mesh>
+          <mesh position={[item.w * .68, mountY, .045]}><sphereGeometry args={[.024, 10, 10]} /><meshStandardMaterial color="#c9a24b" metalness={.7} roughness={.3} /></mesh>
+        </group>
+      </>;
+    }
+    if (shape === 'glassdoor') {
+      // ガラス引き戸。開くと一枚のパネルが他のパネルの手前へスライドする。
+      const frame = '#5f666b';
+      const glass = '#a8cfe0';
+      const base = mountY - item.h / 2;
+      const panels = 3;
+      const pw = item.w / panels;
+      const slide = item.open === true ? -item.w * .4 : 0;
+      return <>
+        <mesh position={[0, base + item.h - .02, 0]}><boxGeometry args={[item.w, .04, item.d]} /><meshStandardMaterial color={frame} roughness={.5} metalness={.4} /></mesh>
+        <mesh position={[0, base + .02, 0]}><boxGeometry args={[item.w, .04, item.d]} /><meshStandardMaterial color={frame} roughness={.5} metalness={.4} /></mesh>
+        {[-1, 1].map(side => <mesh key={side} position={[side * (item.w / 2 - .02), base + item.h / 2, 0]}><boxGeometry args={[.04, item.h, item.d]} /><meshStandardMaterial color={frame} roughness={.5} metalness={.4} /></mesh>)}
+        {Array.from({ length: panels }, (_, i) => {
+          const x = -item.w / 2 + pw * (i + .5);
+          const moved = i === panels - 1 ? slide : 0;
+          return <group key={i} position={[x + moved, base + item.h / 2, 0]}>
+            <mesh><boxGeometry args={[pw - .015, item.h - .08, item.d * .72]} /><meshStandardMaterial color={glass} transparent opacity={.32} roughness={.15} metalness={.1} /></mesh>
+            <mesh position={[0, 0, item.d * .42]}><boxGeometry args={[pw - .015, .03, .015]} /><meshStandardMaterial color={frame} roughness={.5} metalness={.4} /></mesh>
+          </group>;
+        })}
+      </>;
+    }
     if (shape === 'window') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w * .8, item.h * .62, item.d + .02]} /><meshStandardMaterial color="#a9c6d4" roughness={.35} /></mesh><mesh position={[0, mountY, item.d / 2 + .015]}><boxGeometry args={[.04, item.h * .62, .02]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .015]}><boxGeometry args={[item.w * .8, .04, .02]} />{mats(color)}</mesh></>;
     if (shape === 'frame') return <><mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d]} />{mats(color)}</mesh><mesh position={[0, mountY, item.d / 2 + .005]}><boxGeometry args={[item.w * .72, item.h * .72, .012]} /><meshStandardMaterial color="#a9bcc7" roughness={.9} /></mesh></>;
     if (shape === 'plant') return <><mesh position={[0, .16, 0]}><cylinderGeometry args={[.17, .13, .32, 16]} /><meshStandardMaterial color="#a9714b" roughness={.9} /></mesh><mesh position={[0, .55, 0]}><cylinderGeometry args={[.02, .03, .45, 8]} />{mats('#7a5c3e')}</mesh><mesh position={[0, .92, 0]}><icosahedronGeometry args={[.3, 0]} />{mats(color)}</mesh><mesh position={[.13, .76, .06]}><icosahedronGeometry args={[.17, 0]} />{mats(color)}</mesh></>;

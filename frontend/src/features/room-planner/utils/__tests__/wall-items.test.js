@@ -8,7 +8,10 @@ import { findWallItemPosition, floorPlanFromPreset, poseFromWall, syncWallItems,
 const plan = (patch = {}) => ({ version: 1, name: '壁テスト', w: 8, d: 6, h: 2.5, wallThickness: .2,
   floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [8, 0], [8, 6], [0, 6]] }], walls: [], ...patch });
 const entry = type => {
-  const { category, ...fields } = catalog.find(item => item.type === type);
+  // doorwall はカタログから外れた旧タイプ。保存済みデータの互換確認用に最小定義で補う。
+  const found = catalog.find(item => item.type === type)
+    ?? { type, name: type, w: 2.4, d: .12, h: 2.4, wallBacked: true, color: '#e3dccb' };
+  const { category, ...fields } = found;
   return fields;
 };
 const wallItem = (type, patch = {}) => ({ ...entry(type), id: `${type}-1`, x: 0, z: 0, rot: 0, ...patch });

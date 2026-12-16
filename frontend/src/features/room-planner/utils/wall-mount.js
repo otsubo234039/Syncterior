@@ -51,7 +51,8 @@ function distanceToWall(item, wall) {
 function poseOnWall(item, wall, s, side) {
   const { dx, dz } = wallMetrics(wall);
   const nx = -dz * side, nz = dx * side;
-  const reach = wall.half + item.d / 2;
+  // ガラス引き戸は壁に埋め込むように壁の中央に配置する。
+  const reach = item.type === 'glassdoor' ? wall.half : wall.half + item.d / 2;
   return {
     x: wall.ax + dx * s + nx * reach,
     z: wall.az + dz * s + nz * reach,

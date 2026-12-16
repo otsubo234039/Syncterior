@@ -107,7 +107,7 @@ test('背景画像に部屋候補があっても現在の図面の壁だけで�
   const message=await page.evaluate(()=>window.__roomPlanMessages.at(-1));
   expect(message.version).toBe(1);expect(message.walls.length).toBeGreaterThan(0);
   expect(message).not.toHaveProperty('imageCandidates');expect(message).not.toHaveProperty('roomCandidates');
-  await page.getByRole('button',{name:'線を消す',exact:true}).click();
+  await page.getByRole('button',{name:'扉・線を消す',exact:true}).click();
   const walls=editDrawing(page).getByRole('button',{name:/^壁\d+を選択$/});
   const count=await walls.count();
   for(let i=0;i<count;i++) await walls.first().press('Enter');

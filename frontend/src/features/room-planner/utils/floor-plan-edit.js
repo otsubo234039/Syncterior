@@ -85,12 +85,34 @@ export function editFloorPlan(plan, action) {
       break;
     }
     case 'add-opening': {
-      if (!wall || !['door', 'window'].includes(action.kind)) return null;
+      if (!wall || !['door', 'window', 'entrance'].includes(action.kind)) return null;
       const a = distanceAlongWall(wall, action.start), b = distanceAlongWall(wall, action.end);
-      const bottom = action.kind === 'door' ? 0 : Math.min(1, plan.h / 2);
+      const bottom = ['door', 'entrance'].includes(action.kind) ? 0 : Math.min(1, plan.h / 2);
       const opening = { id: action.id, kind: action.kind, offset: Math.min(a, b), width: Math.abs(b - a), bottom,
-        height: Math.min(action.kind === 'door' ? 2 : 1, plan.h - bottom) };
+        height: Math.min(['door', 'entrance'].includes(action.kind) ? 2 : 1, plan.h - bottom) };
       next = replaceWall({ ...wall, openings: [...wall.openings, opening] });
+      break;
+    }
+    case 'update-opening': {
+      if (!wall) return null;
+      const opening = wall.openings.find(o => o.id === action.openingId);
+      if (!opening) return null;
+      const patch = {};
+      for (const key of ['offset', 'width', 'bottom', 'height']) {
+        if (action[key] === undefined) continue;
+        if (!Number.isFinite(action[key])) return null;
+        patch[key] = action[key];
+      }
+      if (action.open !== undefined) {
+        if (typeof action.open !== 'boolean') return null;
+        patch.open = action.open;
+      }
+      if (action.color !== undefined) {
+        if (typeof action.color !== 'string') return null;
+        patch.color = action.color;
+      }
+      if (!Object.keys(patch).length) return null;
+      next = replaceWall({ ...wall, openings: wall.openings.map(o => o === opening ? { ...o, ...patch } : o) });
       break;
     }
     case 'move-opening-point': {

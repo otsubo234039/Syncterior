@@ -120,6 +120,13 @@ test('窓の開口を追加・端点編集・削除・復元し、位置と高�
   await expect(page.getByRole('button', { name: '窓1を選択', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: '元に戻す', exact: true }).click();
   await expect(page.getByRole('button', { name: '窓1を選択', exact: true })).toBeVisible();
+  // 消すモードでは開口をクリックすると開口だけが取り除かれ、壁は残る。
+  await page.getByRole('button', { name: '扉・線を消す', exact: true }).click();
+  await page.getByRole('button', { name: '窓1を選択', exact: true }).click();
+  await expect(page.getByRole('button', { name: '窓1を選択', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '元に戻す', exact: true }).click();
+  await expect(page.getByRole('button', { name: '窓1を選択', exact: true })).toBeVisible();
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.walls[0].openings.length).toBe(1);
@@ -143,7 +150,7 @@ test('グリッドを目安に壁の線を追加・削除し、元に戻して�
   await expect(grid).toBeVisible();
   await expect(dialog.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
   expect(await savedPlan(page)).toEqual(before);
-  await dialog.getByRole('button', { name: '線を消す', exact: true }).click();
+  await dialog.getByRole('button', { name: '扉・線を消す', exact: true }).click();
   await dialog.getByRole('button', { name: '壁1を選択', exact: true }).click();
   await expect(dialog.getByRole('button', { name: '壁1を選択', exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: '元に戻す', exact: true }).click();
@@ -151,7 +158,7 @@ test('グリッドを目安に壁の線を追加・削除し、元に戻して�
   await dialog.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [2,3]); await pickEditPoint(page, [6,3]);
   await expect(dialog.getByRole('button', { name: '壁2を選択', exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: '線を消す', exact: true }).click();
+  await dialog.getByRole('button', { name: '扉・線を消す', exact: true }).click();
   await dialog.getByRole('button', { name: '壁2を選択', exact: true }).focus(); await page.keyboard.press('Enter');
   await expect(dialog.getByRole('button', { name: '壁2を選択', exact: true })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();

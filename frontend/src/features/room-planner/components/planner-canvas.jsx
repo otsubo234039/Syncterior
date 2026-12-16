@@ -3,6 +3,7 @@ import { walkingWorld, walkingStart } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
 import { planGridStep } from '../utils/plan-grid';
 import { outletReachExceeded } from '../utils/outlet-reach';
+import { passageDoors, findBlockingDoor } from '../utils/door-passage';
 import { initialPlanView, MAX_PLAN_ZOOM, MIN_PLAN_ZOOM, zoomPlanView } from '../utils/plan-view-zoom';
 import { PlanView } from './plan-view';
 import { CameraPanButtons } from './camera-pan-buttons';
@@ -16,6 +17,7 @@ export function PlannerCanvas({
   planKey,
   plan,
   items,
+  visibleItems,
   selected,
   setSelected,
   moveItem,
@@ -85,11 +87,22 @@ export function PlannerCanvas({
   const [pan, setPan] = useState({ direction: null, revision: 0, holding: false });
   const panCamera = useCallback((direction, holding) => setPan(previous => ({ direction, holding, revision: previous.revision + 1 })), []);
   const stopPan = useCallback(() => setPan(previous => previous.holding ? { ...previous, holding: false } : previous), []);
-  const selectedItem = items.find(entry => entry.id === selected);
-  const outletWarning = selectedItem && outletReachExceeded(selectedItem, items)
-    ? items.some(entry => entry.type === 'outlet')
+  // 開口（扉・窓）の参照アイテムは3D表示と選択にだけ使い、平面図は壁の開口描画に任せる。
+  const sceneItems = visibleItems ?? items;
+  const selectedItem = sceneItems.find(entry => entry.id === selected);
+  const outletWarning = selectedItem && outletReachExceeded(selectedItem, sceneItems)
+    ? sceneItems.some(entry => entry.type === 'outlet')
       ? 'コンセントから離れているため、電源を接続できない可能性があります。'
       : 'コンセントがないため、電源を接続できない可能性があります。'
+    : null;
+  const blockingDoor = selectedItem && !selectedItem.opening && !selectedItem.type.startsWith('opening')
+    && !['door', 'glassdoor', 'window'].includes(selectedItem.type)
+    ? findBlockingDoor(selectedItem, passageDoors(sceneItems))
+    : null;
+  const doorWarning = blockingDoor
+    ? blockingDoor.entrance === true
+      ? `玄関扉（幅${blockingDoor.w.toFixed(1)}m・高さ${blockingDoor.h.toFixed(1)}m）より大きいため、部屋に搬入できない可能性があります。`
+      : `扉（幅${blockingDoor.w.toFixed(1)}m・高さ${blockingDoor.h.toFixed(1)}m）より大きいため、通れない可能性があります。`
     : null;
   const world = useMemo(() => walkingWorld(planKey, plan, items), [planKey,plan,items]);
   const start = useMemo(() => view === 'walk' ? walkingStart(world) : null, [world,view]);
@@ -112,14 +125,15 @@ export function PlannerCanvas({
     <button aria-pressed={view === '3d'} onClick={() => selectView('3d')}>3D</button>
     <button aria-pressed={view === 'walk'} onClick={() => selectView('walk')}>一人称</button>
   </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className={`canvas-wrap${fullscreen ? ' canvas-expanded' : ''}`} ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>
-    {view === 'plan' && <PlanView planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} showGrid={showGrid} showRoomNames={showRoomNames} zoom={enablePlanZoom ? planView.zoom : 1} zoomFocus={enablePlanZoom ? [planView.focusX, planView.focusY] : undefined} onZoomAnchorChange={enablePlanZoom ? setZoomAnchor : undefined} onViewChange={enablePlanZoom ? setPlanView : undefined} />}
+    {view === 'plan' && <PlanView planKey={planKey} plan={plan} items={sceneItems} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} showGrid={showGrid} showRoomNames={showRoomNames} zoom={enablePlanZoom ? planView.zoom : 1} zoomFocus={enablePlanZoom ? [planView.focusX, planView.focusY] : undefined} onZoomAnchorChange={enablePlanZoom ? setZoomAnchor : undefined} onViewChange={enablePlanZoom ? setPlanView : undefined} />}
     {viewportMounted && <div className={`viewport-layer${view === 'plan' ? ' hidden' : ''}`} aria-hidden={view === 'plan'} aria-busy={!previewReady}><ViewportErrorBoundary onContinue={() => selectView('plan')}><Suspense fallback={<ViewportLoading />}>
-      <PlannerViewport onReadyChange={setPreviewReady} active={view !== 'plan'} pan={pan} planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} walking={view === 'walk' && Boolean(start)} walkMove={walkMove} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} showRoomNames={showRoomNames && view === '3d'} />
+      <PlannerViewport onReadyChange={setPreviewReady} active={view !== 'plan'} pan={pan} planKey={planKey} plan={plan} items={sceneItems} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} walking={view === 'walk' && Boolean(start)} walkMove={walkMove} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} showRoomNames={showRoomNames && view === '3d'} />
     </Suspense></ViewportErrorBoundary></div>}
     <div className="canvas-status">
       <div className="canvas-label"><span className="live-dot" /> {view === 'plan' ? `平面図・1目盛 ${planGridStep(plan)} m` : view === 'walk' ? viewReadOnly ? '方向ボタンで移動・画面ドラッグで見回す' : '画面を選択 → WASD／矢印で移動・ドラッグで見回す・Escで終了' : '3D・ドラッグで視点を変更'}</div>
       {placementError && <p className="canvas-placement-error" role="alert">{placementError}</p>}
       {outletWarning && <p className="canvas-placement-error canvas-outlet-warning" role="status">{outletWarning}</p>}
+      {doorWarning && <p className="canvas-placement-error canvas-door-warning" role="status">{doorWarning}</p>}
     </div>
     <div className="canvas-tools">
       {!viewReadOnly && <>

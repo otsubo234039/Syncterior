@@ -128,7 +128,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
             {draft.walls.flatMap(w => w.openings.map(o => {
               const size = wallLength(w), at = distance => [w.start[0] + (w.end[0] - w.start[0]) * distance / size, w.start[1] + (w.end[1] - w.start[1]) * distance / size];
               const a = at(o.offset), b = at(o.offset + o.width);
-              return <line key={o.id} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={o.kind === 'door' ? '#fff' : '#77d8e8'} strokeWidth={Math.max(draft.wallThickness * (w.thicknessRatio ?? 1), draft.w * .01)} pointerEvents="none" />;
+              return <line key={o.id} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={o.kind === 'window' ? '#77d8e8' : '#fff'} strokeWidth={Math.max(draft.wallThickness * (w.thicknessRatio ?? 1), draft.w * .01)} pointerEvents="none" />;
             }))}
             {byPolygon && areaMode === 'room' && roomCandidates.map((region, i) => <polygon key={i} role="button" tabIndex={disabled || busy ? -1 : 0}
               aria-label={`部屋候補${i + 1}`} aria-disabled={disabled || busy} points={region.map(([x, y]) => `${x * draft.w},${y * draft.d}`).join(' ')}

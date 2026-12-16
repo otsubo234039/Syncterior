@@ -32,7 +32,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       editable={editable} canAdd={items.length < 200}
       surfaces={planner.surfaces} changeSurface={planner.changeSurface}
       surfaceRooms={planner.customPlan?.annotations?.rooms ?? []}  changeRoomSurface={planner.changeRoomSurface}
-      items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
+      items={planner.visibleItems} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
       {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
       {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
         <p role="status">{planner.localSave.error || planner.localSave.message}</p>
@@ -69,7 +69,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
       </>}
       </div>
       {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
-        <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
+        <FurnitureProperties active={active} items={planner.visibleItems} plan={plan} rotate={rotate} update={update}
           beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
           editable={editable} canResize={collaboration.status === 'local'} />
         <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />

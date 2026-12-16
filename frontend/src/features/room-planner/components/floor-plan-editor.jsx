@@ -12,6 +12,16 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { DrawingAnnotations } from './drawing-annotations';
 
+// 点が多角形の内側にあるか（境界上は外側扱い）。
+function pointInPolygon(p, polygon) {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i], [xj, yj] = polygon[j];
+    if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
 export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
@@ -185,6 +195,16 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     const length = wallLength(w);
     return w.start.map((value, axis) => value + (w.end[axis] - value) * offset / length);
   };
+  // 玄関扉のラベルを部屋の内側へ出すため、壁の法線方向のどちら側が床の内側か調べる。
+  const openingLabelSide = (w, o) => {
+    const length = wallLength(w);
+    if (!Number.isFinite(length) || length <= 0) return -1;
+    const ux = (w.end[0] - w.start[0]) / length, uz = (w.end[1] - w.start[1]) / length;
+    const c = at(w, o.offset + o.width / 2), probe = .3;
+    const inside = p => draft.floors.some(f => pointInPolygon(p, f.points));
+    // 開口グループのローカル+yは図面座標で(-uz, ux)方向。
+    return inside([c[0] - uz * probe, c[1] + ux * probe]) ? 1 : -1;
+  };
   const selectWall = w => {
     if (mode === 'erase') {
       if (change({ type: 'remove-wall', wallId: w.id })) setSelected(null);
@@ -194,7 +214,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     if (event.button !== 0 || drag.current) return;
     event.stopPropagation();
     if (['wall', 'measure', 'room'].includes(mode)) { pickCanvas(event); return; }
-    if (mode === 'door' || mode === 'window') {
+    if (mode === 'door' || mode === 'window' || mode === 'entrance') {
       const p = location(event);
       if (!p) return;
       if (!pending || pending.wallId !== w.id) setPending({ wallId: w.id, point: p });
@@ -223,6 +243,9 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       if (!roomManual && sketchRef.current.length) return;
       if (sketch.length >= 64) { setError('部屋の範囲は64点以内で指定してください。'); return; }
       changeSketch(points => [...points, p], { manual: true }); setError('');
+    } else if (['door', 'window', 'entrance'].includes(mode) && pending) {
+      // 始点を置いた後の終点は壁から離れた場所でもよい。選択中の壁へ投影して幅を決める。
+      if (change({ type: 'add-opening', wallId: pending.wallId, id: uid(), kind: mode, start: pending.point, end: p })) setPending(null);
     } else if (mode === 'select') setSelected(null);
   }
   const handle = (label, p, action) => <g key={label} role="button" aria-label={label} tabIndex={0} className="floor-edit-handle" transform={`translate(${p[0]} ${p[1]})`}
@@ -250,7 +273,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     const data = new FormData(metadata.current);
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
-  const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋を登録']];
+  const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '扉・線を消す'], ['door', '扉を追加'], ['entrance', '玄関扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋を登録']];
   const activeNotice = error ? { error: true, message: error } : workspaceNotice;
   const selectRoomCandidate = candidate => {
     finishDrag(true); setPending(null); setSelected(null); setError('');
@@ -328,7 +351,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       <small>10文字以内</small>
       <button type="submit" className="sharing-button">部屋名を更新</button>
     </form>}
-    {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
+    {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : ['door', 'window', 'entrance'].includes(mode) ? pending ? '開口の終点を指定してください（壁から離れた場所でも指定できます）。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁・扉を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
     {error && !inlineNotice && <p role="alert" className="floor-error">{error}</p>}
     </aside>
     <div className="drawing-stage">
@@ -414,11 +437,29 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
           }} />
         {w.openings.map((o, index) => {
           const a = at(w, o.offset), thickness = draft.wallThickness * (w.thicknessRatio ?? 1);
-          return <rect key={o.id} role="button" tabIndex={0} aria-label={`${o.kind === 'door' ? '扉' : '窓'}${index + 1}を選択`} width={o.width} height={thickness} y={-thickness / 2}
-            transform={`translate(${a.join(' ')}) rotate(${Math.atan2(w.end[1] - w.start[1], w.end[0] - w.start[0]) * 180 / Math.PI})`}
-            fill={o.kind === 'door' ? '#fff' : '#77d8e8'}
-            onPointerDown={event => { if (event.button !== 0 || drag.current) return; if (mode !== 'select') { pickWall(event, w); return; } event.stopPropagation(); setSelected({ wallId: w.id, openingId: o.id }); }}
-            onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (mode === 'erase') selectWall(w); else setSelected({ wallId: w.id, openingId: o.id }); } }} />;
+          const angle = Math.atan2(w.end[1] - w.start[1], w.end[0] - w.start[0]) * 180 / Math.PI;
+          const doorLike = ['door', 'entrance'].includes(o.kind);
+          const label = o.kind === 'entrance' ? '玄関扉' : o.kind === 'door' ? '扉' : '窓';
+          const entranceSide = o.kind === 'entrance' ? openingLabelSide(w, o) : 0;
+          return <g key={o.id} transform={`translate(${a.join(' ')}) rotate(${angle})`}>
+            <rect role="button" tabIndex={0} aria-label={`${label}${index + 1}を選択`} width={o.width} height={thickness} y={-thickness / 2}
+              fill={o.kind === 'window' ? '#77d8e8' : o.kind === 'entrance' ? '#f6e3c2' : '#fff'}
+              onPointerDown={event => {
+                if (event.button !== 0 || drag.current) return;
+                // 消すモードでは扉・窓の開口だけを取り除き、壁自体は残す。
+                if (mode === 'erase') {
+                  event.stopPropagation();
+                  if (change({ type: 'remove-opening', wallId: w.id, openingId: o.id })) setSelected(null);
+                  return;
+                }
+                if (mode !== 'select') { pickWall(event, w); return; }
+                event.stopPropagation(); setSelected({ wallId: w.id, openingId: o.id });
+              }}
+              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (mode === 'erase') { if (change({ type: 'remove-opening', wallId: w.id, openingId: o.id })) setSelected(null); } else setSelected({ wallId: w.id, openingId: o.id }); } }} />
+            {doorLike && <path d={`M${o.width} 0 A${o.width} ${o.width} 0 0 1 0 ${o.width}`} fill="none" stroke={o.kind === 'entrance' ? '#8a4a2d' : '#8a6a4d'} strokeWidth=".04" pointerEvents="none" />}
+            {doorLike && o.open === true && <line x1="0" y1="0" x2="0" y2={o.width} stroke={o.kind === 'entrance' ? '#8a4a2d' : '#8a6a4d'} strokeWidth=".04" pointerEvents="none" />}
+            {o.kind === 'entrance' && <text x={o.width / 2} y={entranceSide * (thickness / 2 + .34)} textAnchor="middle" dominantBaseline="middle" fontSize=".26" fill="#8a4a2d" stroke="#fff" strokeWidth=".04" paintOrder="stroke" pointerEvents="none">玄関</text>}
+          </g>;
         })}
       </g>)}
       {mode === 'select' && wall && !opening && ['start', 'end'].map(side => handle(`壁の${side === 'start' ? '始点' : '終点'}`, wall[side], { type: 'move-wall-point', wallId: wall.id, side }))}

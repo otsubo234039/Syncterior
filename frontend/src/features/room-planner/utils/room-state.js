@@ -144,7 +144,7 @@ export function isRoomLayout(value) {
         'tvstand',
         'aircon', 'vacuum', 'fan', 'humidifier', 'microwave', 'speaker',
         'books', 'clock', 'monitor', 'laptop', 'desktop', 'keyboard',
-        'shelf',
+        'shelf', 'door', 'glassdoor',
         'floor', 'hallfloor', 'outlet'].includes(item.type)
         ? !['assetId', 'modelUp', 'modelFront'].some(key => Object.hasOwn(item, key))
           && item.wallBacked !== true && item.wallId === undefined

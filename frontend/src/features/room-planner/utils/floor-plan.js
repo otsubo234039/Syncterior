@@ -73,12 +73,14 @@ export function isFloorPlan(plan) {
     let edge = 0;
     // 両端の平行移動で生じる丸め誤差は、壁全長に一致する開口にも許容する。
     return [...wall.openings].sort((a, b) => a?.offset - b?.offset).every(opening => {
-      if (!fields(opening, ['id', 'kind', 'offset', 'width', 'bottom', 'height']) || !unique(opening.id) || !['door', 'window'].includes(opening.kind)
+      if (!fields(opening, ['id', 'kind', 'offset', 'width', 'bottom', 'height', 'open', 'color']) || !unique(opening.id) || !['door', 'window', 'entrance'].includes(opening.kind)
         || !finite(opening.offset, 0, length) || !finite(opening.width, .1, length + EPSILON)
         || !finite(opening.bottom, 0, plan.h) || !finite(opening.height, .1, plan.h)
         || opening.offset + opening.width > length + EPSILON
         || opening.bottom + opening.height > plan.h + EPSILON || opening.offset < edge - EPSILON
-        || (opening.kind === 'door' && opening.bottom !== 0)) return false;
+        || (['door', 'entrance'].includes(opening.kind) && opening.bottom !== 0)
+        || (opening.open !== undefined && (!['door', 'entrance'].includes(opening.kind) || typeof opening.open !== 'boolean'))
+        || (opening.color !== undefined && typeof opening.color !== 'string')) return false;
       edge = opening.offset + opening.width;
       return true;
     });

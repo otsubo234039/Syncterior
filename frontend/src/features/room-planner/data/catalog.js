@@ -179,14 +179,25 @@ export const catalog = [{
   h: 2.4,
   color: '#ece5d8'
 }, {
-  type: 'doorwall',
-  name: '扉付き仕切り壁',
+  type: 'door',
+  name: '扉',
   category: '造作',
-  wallBacked: true,
-  w: 2.4,
-  d: .12,
-  h: 2.4,
-  color: '#e3dccb'
+  wallMount: true,
+  mountY: 1,
+  w: .9,
+  d: .08,
+  h: 2,
+  color: '#7a5c3d'
+}, {
+  type: 'glassdoor',
+  name: 'ガラス引き戸',
+  category: '造作',
+  wallMount: true,
+  mountY: 1,
+  w: 1.8,
+  d: .06,
+  h: 2,
+  color: '#cfd6da'
 }, {
   type: 'floor',
   name: '床パネル',
