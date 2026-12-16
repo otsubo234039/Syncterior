@@ -415,7 +415,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     if (!item) return;
     if (dispatchRoomOperation({ type: 'add', item })) setSelected(item.id);
   };
-  const dispatchPlacement = operation => {
+ const dispatchPlacement = operation => {
     const room = session.getSnapshot().room;
     const before = room.items.find(item => item.id === operation.id);
     if (!before) return;
@@ -433,11 +433,23 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       ? snapFurnitureToSurface(bounded, surfaceItems(room.items)) ?? bounded : bounded;
     const context = snapped ? room.items.map(entry => entry.id === before.id ? snapped : entry) : room.items;
     const overlapping = snapped && context.some(other => furnitureRectanglesOverlap(snapped, other, context));
-    const accepted = dispatchRoomOperation(operation);
     const action = operation.type === 'rotate' ? '回転' : '移動';
-    setPlacementError(!accepted ? '' : overlapping
-      ? `家具が重なるため${action}できません。重ならない位置へ動かしてください。`
-      : !bounded ? `家具が床や壁に収まらないため${action}できません。` : '');
+
+    // 壁外または他の家具と重なる場合は、サーバーへ送らずエラーだけ出す
+    if (!snapped || overlapping) {
+      setPlacementError(overlapping
+        ? `家具が重なるため${action}できません。重ならない位置へ動かしてください。`
+        : `家具が床や壁に収まらないため${action}できません。`);
+      return;
+    }
+
+    // 移動時は、生の座標ではなく壁内にクランプ済みの座標（snapped）を送る
+    const nextOperation = operation.type === 'update'
+      ? { ...operation, patch: { ...operation.patch, x: snapped.x, z: snapped.z } }
+      : operation;
+
+    dispatchRoomOperation(nextOperation);
+    setPlacementError('');
   };
   const update = (id, patch) => {
     if (Object.keys(patch).some(key => ['w', 'd', 'h'].includes(key))) {
