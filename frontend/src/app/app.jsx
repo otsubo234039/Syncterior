@@ -5,10 +5,10 @@ import { LandingPage } from './landing';
 import { PasswordHelpPage, RegistrationPage } from './account-pages';
 import { LoginPage } from './login-page';
 import { authErrorMessage, useAuth } from './auth';
+import { useDeviceType } from '../features/room-planner/hooks/use-device-type';
 
 const PLANNER_PATH = '/planner';
 const MOBILE_PLANNER_PATH = '/mobile';
-const MOBILE_VIEWPORT_QUERY = '(max-width: 720px)';
 const LOGIN_PATH = '/login';
 const REGISTER_PATH = '/register';
 const PASSWORD_HELP_PATH = '/forgot-password';
@@ -35,10 +35,12 @@ export function App() {
 
   const path = window.location.pathname.replace(/\/+$/, '') || '/';
   const isPlannerRoute = path === PLANNER_PATH || path === MOBILE_PLANNER_PATH;
-  const [isMobileViewport] = useState(() => window.matchMedia(MOBILE_VIEWPORT_QUERY).matches);
+  const { isMobile } = useDeviceType();
   const requestedLayout = new URLSearchParams(window.location.search).get('layout');
-  const isMobilePlanner = isPlannerRoute && (requestedLayout === 'mobile'
-    || (requestedLayout !== 'desktop' && isMobileViewport));
+  const isMobilePlanner = isPlannerRoute && (
+    requestedLayout === 'mobile' ||
+    (requestedLayout !== 'desktop' && isMobile)
+  );
   const isPlanner = isPlannerRoute && !isMobilePlanner;
   const isLogin = path === LOGIN_PATH;
   const isRegister = path === REGISTER_PATH;
