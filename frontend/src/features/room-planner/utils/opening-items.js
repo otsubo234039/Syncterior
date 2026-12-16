@@ -8,6 +8,7 @@ export function openingFurnitureItems(plan) {
   if (!plan?.walls) return [];
   const TWO_PI = Math.PI * 2;
   const defaultDoorColor = catalog.find(entry => entry.type === 'door')?.color ?? '#7a5c3d';
+  const defaultGlassColor = catalog.find(entry => entry.type === 'glassdoor')?.color ?? '#cfd6da';
   const items = [];
   for (const wall of plan.walls) {
     const length = wallLength(wall);
@@ -18,13 +19,14 @@ export function openingFurnitureItems(plan) {
     for (const opening of wall.openings ?? []) {
       const along = opening.offset + opening.width / 2;
       const isDoor = ['door', 'entrance'].includes(opening.kind);
+      const isGlass = opening.kind === 'glassdoor';
       items.push({
         id: `opening:${opening.id}`,
         opening: true,
         openingId: opening.id,
         wallId: wall.id,
-        type: isDoor ? 'door' : 'window',
-        name: opening.kind === 'entrance' ? '玄関扉' : (opening.kind === 'door' ? '扉' : '窓'),
+        type: isGlass ? 'glassdoor' : isDoor ? 'door' : 'window',
+        name: opening.kind === 'entrance' ? '玄関扉' : opening.kind === 'glassdoor' ? 'ガラス引き戸' : (opening.kind === 'door' ? '扉' : '窓'),
         x: wall.start[0] + ux * along - plan.w / 2,
         z: wall.start[1] + uz * along - plan.d / 2,
         rot,
@@ -35,7 +37,7 @@ export function openingFurnitureItems(plan) {
         open: opening.open === true,
         entrance: opening.kind === 'entrance',
         wallMount: true,
-        color: isDoor ? (opening.color ?? defaultDoorColor) : '#e6ddc8',
+        color: isGlass ? (opening.color ?? defaultGlassColor) : isDoor ? (opening.color ?? defaultDoorColor) : '#e6ddc8',
       });
     }
   }
@@ -50,7 +52,7 @@ export function openingPatchFromItem(item, plan) {
   const opening = wall?.openings?.find(value => value.id === item.openingId);
   if (!wall || !opening) return null;
   if (!Number.isFinite(item.w) || !Number.isFinite(item.h)) return null;
-  const bottom = ['door', 'entrance'].includes(opening.kind) ? 0 : (item.mountY ?? item.h / 2) - item.h / 2;
+  const bottom = ['door', 'entrance', 'glassdoor'].includes(opening.kind) ? 0 : (item.mountY ?? item.h / 2) - item.h / 2;
   return { wallId: wall.id, openingId: opening.id,
     offset: opening.offset, width: item.w, bottom, height: item.h };
 }

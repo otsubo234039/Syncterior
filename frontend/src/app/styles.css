@@ -187,7 +187,7 @@ header .header-auth-action:focus-visible{outline:2px solid #5b8f78;outline-offse
 .drawing-editor{grid-column:1/-1;grid-row:3;min-height:0;margin:0;padding:0;overflow:hidden;display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:0}
 .drawing-tools{grid-column:1;grid-row:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:12px;border-right:1px solid #dce3d7}
 .drawing-tools .floor-edit-toolbar{display:grid;grid-template-columns:1fr 1fr}
-.drawing-tools .floor-edit-toolbar button:first-child{grid-column:1/-1}
+.drawing-tools .floor-edit-toolbar button:first-child,.drawing-tools .floor-edit-toolbar button.toolbar-span{grid-column:1/-1}
 .drawing-tools .floor-edit-toolbar button{font:inherit;font-size:12px;min-height:38px}
 .drawing-tools .drawing-metadata{flex-direction:column;align-items:stretch}
 .drawing-tools .drawing-metadata input{width:100%}

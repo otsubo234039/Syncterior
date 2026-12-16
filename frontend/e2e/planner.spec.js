@@ -173,7 +173,8 @@ test('色変更可能な各カタログ家具で連続した色変更を一操�
   const undo = page.getByRole('button', { name: '元に戻す', exact: true });
   const redo = page.getByRole('button', { name: 'やり直す', exact: true });
 
-  for (const [index, item] of catalog.filter(item => !item.wallBacked).entries()) {
+  // 扉・ガラス引き戸は図面の開口として配置されるため、家具アイテムの色変更対象からは除く。
+  for (const [index, item] of catalog.filter(item => !item.wallBacked && !['door', 'glassdoor'].includes(item.type)).entries()) {
     await addCatalogItem(page, item.name);
     await expect(page.getByRole('heading', { name: item.name, exact: true })).toBeVisible();
     await page.getByLabel('家具の色').fill('#123456');

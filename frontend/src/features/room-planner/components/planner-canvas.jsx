@@ -97,7 +97,7 @@ export function PlannerCanvas({
     : null;
   const blockingDoor = selectedItem && !selectedItem.opening && !selectedItem.type.startsWith('opening')
     && !['door', 'glassdoor', 'window'].includes(selectedItem.type)
-    ? findBlockingDoor(selectedItem, passageDoors(sceneItems))
+    ? findBlockingDoor(selectedItem, passageDoors(sceneItems), plan)
     : null;
   const doorWarning = blockingDoor
     ? blockingDoor.entrance === true

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { passageDoors, canPassThroughDoor, findBlockingDoor } from '../door-passage.js';
+import { passageDoors, canPassThroughDoor, findBlockingDoor, isInsideDoor } from '../door-passage.js';
+import { openingFurnitureItems } from '../opening-items.js';
 
 const sofa = { id: 'sofa', type: 'sofa', w: 2, d: .9, h: .8 };
 const entrance = { id: 'opening:e', type: 'door', entrance: true, w: .85, h: 2, d: .12 };
@@ -34,4 +35,25 @@ test('玄関扉から順に判定し、最初に通れない扉を返す', () =>
   // 玄関扉がなければ内装扉で判定する。
   const blocked = { ...sofa, w: 1, d: 1 };
   assert.equal(findBlockingDoor(blocked, passageDoors([glassdoor, door])), door);
+});
+
+// 8×6の部屋の南側の壁に玄関扉（開口）を置いた図面。内側はz<3側。
+const entrancePlan = () => ({ version: 1, name: '玄関テスト', w: 8, d: 6, h: 2.5, wallThickness: .12,
+  floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [8, 0], [8, 6], [0, 6]] }],
+  walls: [{ id: 'wall-s', start: [0, 6], end: [8, 6], openings: [
+    { id: 'o-entrance', kind: 'entrance', offset: 4, width: 1, height: 2, bottom: 0 }] }] });
+
+test('玄関扉は部屋の内側にある家具だけが通過判定の対象になる', () => {
+  const plan = entrancePlan();
+  const entranceItem = openingFurnitureItems(plan).find(item => item.entrance === true);
+  assert.ok(entranceItem);
+  // 小辺1.2mの家具は玄関扉（幅1.0m）にも内装扉（幅0.9m）にも入らない。
+  const inside = { ...sofa, d: 1.2, x: 0, z: 0 };
+  const outside = { ...sofa, d: 1.2, x: 0.5, z: 3.5 };
+  assert.equal(isInsideDoor(inside, entranceItem, plan), true);
+  assert.equal(isInsideDoor(outside, entranceItem, plan), false);
+  // 内側の大きいソファは玄関扉で止まるが、外側の家具は玄関扉を飛ばして他の扉で判定する。
+  const doors = passageDoors([entranceItem, door]);
+  assert.equal(findBlockingDoor(inside, doors, plan), entranceItem);
+  assert.equal(findBlockingDoor(outside, doors, plan), door);
 });

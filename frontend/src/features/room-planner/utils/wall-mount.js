@@ -95,6 +95,28 @@ export function findWallMountPosition(item, plan) {
   return null;
 }
 
+// 扉・ガラス引き戸を図面の開口として置く位置を探す。
+// 最寄りの壁のうち、開口が壁に収まり既存の開口と重ならないものを返す。
+// excludeOpeningId は移動中の開口自身で、自分との重なり判定から除く。
+export function findOpeningPlacement(item, plan, excludeOpeningId) {
+  if (!plan?.walls?.length || ![item.x, item.z, item.w].every(Number.isFinite) || item.w <= 0) return null;
+  const candidates = mountWalls(plan)
+    .map(wall => ({ wall, proj: projectOnWall(item, wall) }))
+    .filter(entry => entry.proj)
+    .sort((a, b) => distanceToWall(item, a.wall) - distanceToWall(item, b.wall));
+  for (const { wall, proj } of candidates) {
+    const source = plan.walls.find(value => value.id === wall.id);
+    const openings = source?.openings ?? [];
+    for (const s of sCandidates(proj)) {
+      const offset = s - item.w / 2;
+      const overlaps = openings.some(o => o.id !== excludeOpeningId
+        && offset < o.offset + o.width - EPS && offset + item.w > o.offset + EPS);
+      if (!overlaps) return { wallId: wall.id, offset, width: item.w };
+    }
+  }
+  return null;
+}
+
 const normRot = rot => ((rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
 
 // 90°回転は壁に沿った向き替えではなく、次の壁への付け替えとして扱う。

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { plans } from '../../data/plans.js';
-import { findWallMountPosition, rotateWallMountPose } from '../wall-mount.js';
+import { findOpeningPlacement, findWallMountPosition, rotateWallMountPose } from '../wall-mount.js';
 import { applyRoomOperation, isRoomLayout } from '../room-state.js';
 
 const windowItem = (patch = {}) => ({ id: 'win', type: 'window', name: '窓', wallMount: true,
@@ -65,4 +65,38 @@ test('壁掛け家具のサイズ変更後も壁に吸着したままになる',
   const item = resized.items[0];
   assert.equal(item.w, 2);
   assert.ok(Math.abs(item.z - (-2.1 + .045 + .04)) < 1e-9);
+});
+
+test('扉・ガラス引き戸は最寄りの壁の空いている位置へ開口として配置できる', () => {
+  const plan = customPlan();
+  plan.walls[0].openings = [{ id: 'o1', kind: 'window', offset: 1, width: 1, bottom: 1.2, height: 1.2 }];
+  const door = { id: 'door', type: 'door', name: '扉', wallMount: true,
+    w: .9, d: .08, h: 2, color: '#7a5c3d', x: 0, z: 0, rot: 0 };
+  const placement = findOpeningPlacement(door, plan);
+  assert.ok(placement);
+  assert.equal(placement.wallId, 'wall');
+  // 開口（offset1〜2）と重ならない位置に、扉幅0.9が収まる。
+  assert.ok(placement.offset >= 0 && placement.offset + .9 <= 6);
+  assert.ok(placement.offset >= 2 - 1e-9 || placement.offset + .9 <= 1 + 1e-9);
+});
+
+test('開口が壁に収まらない扉は配置できない', () => {
+  const plan = customPlan();
+  plan.walls = [{ id: 'wall', start: [4, 0], end: [4, .5], openings: [] }];
+  const door = { id: 'door', type: 'door', name: '扉', wallMount: true,
+    w: .9, d: .08, h: 2, color: '#7a5c3d', x: 4, z: .25, rot: 0 };
+  assert.equal(findOpeningPlacement(door, plan), null);
+});
+
+test('開口の移動では自分自身との重なりを除外して最も近い壁を選ぶ', () => {
+  const plan = customPlan();
+  plan.walls[0].openings = [{ id: 'o1', kind: 'door', offset: 1, width: .9, bottom: 0, height: 2 }];
+  // 開口中心は図面座標 (4, 1.45) → 世界 (0, -1.55)。
+  const door = { id: 'opening:o1', openingId: 'o1', type: 'door', name: '扉', wallMount: true,
+    w: .9, d: .1, h: 2, color: '#7a5c3d', x: 0, z: -1.55, rot: 0 };
+  const placement = findOpeningPlacement(door, plan, 'o1');
+  assert.ok(placement);
+  assert.equal(placement.wallId, 'wall');
+  // 自分を除けば元の位置付近が最も近い候補になる。
+  assert.ok(Math.abs(placement.offset - 1) < .6);
 });

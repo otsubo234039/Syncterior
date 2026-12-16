@@ -9,12 +9,12 @@ import { roomLink, sharedRoomId } from '../utils/room-link';
 import { roomApi } from '../api/room-api';
 import { useSavedLayouts } from './use-saved-layouts';
 import { createLocalRoomStorage, createRoomDocument, parseRoomDocument } from '../utils/local-room-storage';
-import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea } from '../utils/floor-plan';
+import { CUSTOM_PLAN_KEY, isFloorPlan, polygonArea, wallLength } from '../utils/floor-plan';
 import { createDrawingStorage, newDrawing, newDrawingId, legacyDrawingId } from '../utils/drawing-document';
 import { defaultSurfaces, isSurfaceSettings, withRoomSurface } from '../data/surfaces';
 import { constrainFurnitureToRoom, findFurniturePositionInRoom } from '../utils/furniture-bounds';
 import { findWallItemPosition, floorPlanFromPreset, isWallBackedItem, syncWallItems } from '../utils/wall-items';
-import { findWallMountPosition } from '../utils/wall-mount';
+import { findOpeningPlacement, findWallMountPosition } from '../utils/wall-mount';
 import { openingFurnitureItems, openingPatchFromItem } from '../utils/opening-items';
 import { editFloorPlan } from '../utils/floor-plan-edit';
 import { hasImportedFurniture, modelDimensionsValid } from '../utils/imported-furniture';
@@ -391,21 +391,41 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     // 棚の段数・内法はカタログ定義なので配置データには含めない。
     const { category, shelfTiers, shelfInsetX, shelfInsetZ, ...fields } = catalogItem;
     const initial = { ...fields, id: uid(), x: 0, z: 0, rot: 0 };
+    // カタログの扉・ガラス引き戸は壁に付けるのではなく、図面モードと同じ壁の開口として配置する。
+    const openingDoor = ['door', 'glassdoor'].includes(fields.type);
     let wallPlan = customPlan;
-    if (fields.wallBacked && !customPlan) {
+    if ((fields.wallBacked || openingDoor) && !customPlan) {
       // プリセット間取りは外周壁を持つ図面へ変換してから壁を追加する。共有中は変換できない。
       if (collaboration.status !== 'local' || !Object.hasOwn(plans, planKey)) {
-        setPlacementError('壁の家具は図面モードの間取りでのみ配置できます。');
+        setPlacementError('壁の家具や扉は図面モードの間取りでのみ配置できます。');
         return;
       }
       wallPlan = floorPlanFromPreset(plans[planKey]);
       session.dispatch({ type: 'change-plan', planKey: CUSTOM_PLAN_KEY, customPlan: wallPlan, items });
       if (session.getSnapshot().room.planKey !== CUSTOM_PLAN_KEY) {
-        setPlacementError('家具が壁や床に収まらないため、壁の家具を追加できません。家具を移動してから再度お試しください。');
+        setPlacementError('家具が壁や床に収まらないため配置できません。家具を移動してから再度お試しください。');
         return;
       }
       sceneDrawingId.current = undefined;
       setSelected(null);
+    }
+    if (openingDoor) {
+      const placement = findOpeningPlacement({ ...initial, w: fields.w }, wallPlan);
+      const sourceWall = placement && wallPlan.walls.find(wall => wall.id === placement.wallId);
+      const length = sourceWall && wallLength(sourceWall);
+      const pointAt = distance => sourceWall.start.map((value, axis) => value + (sourceWall.end[axis] - value) * distance / length);
+      const openingId = uid();
+      const nextPlan = placement && sourceWall && editFloorPlan(wallPlan, { type: 'add-opening',
+        wallId: placement.wallId, id: openingId, kind: fields.type,
+        start: pointAt(placement.offset), end: pointAt(placement.offset + placement.width) });
+      if (!nextPlan) {
+        setPlacementError('扉を配置できません。壁の範囲や他の開口に収まる壁を選んでください。');
+        return;
+      }
+      dispatchRoomOperation({ type: 'change-plan', planKey: CUSTOM_PLAN_KEY, customPlan: nextPlan, items });
+      setSelected(`opening:${openingId}`);
+      setPlacementError('');
+      return;
     }
     const pose = fields.wallBacked ? findWallItemPosition(initial, wallPlan, items) : null;
     const mountPose = fields.wallMount ? findWallMountPosition(initial, customPlan ?? plans[planKey]) : null;
@@ -445,7 +465,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       : !bounded ? `家具が床や壁に収まらないため${action}できません。` : '');
   };
   const update = (id, patch) => {
-    // 開口アイテムのサイズ・取付高さ・開閉・色の変更は図面側の開口へ反映する。
+    // 開口アイテムのサイズ・取付高さ・開閉・色・壁に沿った移動は図面側の開口へ反映する。
     if (id.startsWith('opening:')) {
       const target = visibleItems.find(item => item.id === id);
       const keys = Object.keys(patch ?? {});
@@ -469,11 +489,36 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
         }
         return;
       }
-      if (!keys.every(key => ['w', 'h', 'mountY'].includes(key) && Number.isFinite(patch[key]))) return;
+      if (!keys.every(key => ['x', 'z', 'w', 'h', 'mountY'].includes(key) && Number.isFinite(patch[key]))) return;
       const next = { ...target, ...patch };
-      if (next.type === 'door') next.mountY = next.h / 2;
+      if (['door', 'glassdoor'].includes(next.type)) next.mountY = next.h / 2;
       const openingPatch = openingPatchFromItem(next, customPlan);
-      const nextPlan = openingPatch && editFloorPlan(customPlan, { type: 'update-opening', ...openingPatch });
+      if (!openingPatch) {
+        setPlacementError('開口が壁の範囲や他の開口に収まらないため変更できません。');
+        return;
+      }
+      // 位置の変更はドラッグ位置に最も近い壁へ投影し、開口の左端（offset）へ変換する。
+      // 別の壁の方が近ければ開口ごとその壁へ移す。
+      if (keys.includes('x') || keys.includes('z')) {
+        const placement = findOpeningPlacement(next, customPlan, target.openingId);
+        if (!placement) {
+          setPlacementError('開口が壁の範囲や他の開口に収まらないため移動できません。');
+          return;
+        }
+        if (placement.wallId !== target.wallId) {
+          const moved = editFloorPlan(customPlan, { type: 'move-opening', wallId: target.wallId,
+            openingId: target.openingId, targetWallId: placement.wallId, offset: placement.offset });
+          if (!moved) {
+            setPlacementError('開口が壁の範囲や他の開口に収まらないため移動できません。');
+            return;
+          }
+          dispatchRoomOperation({ type: 'change-plan', planKey: CUSTOM_PLAN_KEY, customPlan: moved, items });
+          setPlacementError('');
+          return;
+        }
+        openingPatch.offset = placement.offset;
+      }
+      const nextPlan = editFloorPlan(customPlan, { type: 'update-opening', ...openingPatch });
       if (!nextPlan) {
         setPlacementError('開口が壁の範囲や他の開口に収まらないため変更できません。');
         return;
@@ -502,8 +547,15 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       setPlacementError('');
     }
   };
-  const moveItem = (id, x, z) => dispatchPlacement({ type: 'update', id, patch: { x, z },
-    ...(customPlan ? { slideAlongWalls: true } : {}) });
+  const moveItem = (id, x, z) => {
+    // 開口アイテムはitems[]に無いため、壁に沿った移動は図面側の開口へ反映する。
+    if (id.startsWith('opening:')) {
+      update(id, { x, z });
+      return;
+    }
+    dispatchPlacement({ type: 'update', id, patch: { x, z },
+      ...(customPlan ? { slideAlongWalls: true } : {}) });
+  };
   const rotate = () => active && !active.opening && dispatchPlacement({ type: 'rotate', id: active.id });
   const removeItem = id => {
     if (!id) return;
@@ -658,7 +710,18 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     if (workspaceMode === 'drawing') return true;
     if (furnitureHasChanges && !await askChange({ title: '取り込み中の入力を破棄しますか？',
       message: '家具画像・モデルの入力と作成中の処理が失われます。配置済みの家具は残ります。', confirmLabel: '入力を破棄して図面へ移動' })) return false;
-    setWorkspaceMode('drawing'); return true;
+    setWorkspaceMode('drawing');
+    // 配置モードで変更された図面（開口の移動・追加など）を図面モードへ反映する。
+    // 図面側に未保存の編集（modified）がある場合はそちらを優先して上書きしない。
+    if (customPlan && drawing.plan && JSON.stringify(drawing.plan) !== JSON.stringify(customPlan)) {
+      if (!drawing.modified) {
+        setDrawing(previous => ({ ...previous, plan: customPlan, generation: previous.generation + 1 }));
+        setDrawingNotice({ error: '', message: '配置モードの図面を反映しました。' });
+      } else {
+        setDrawingNotice({ error: '', message: '図面に未保存の変更があるため、配置モードの図面は反映していません。' });
+      }
+    }
+    return true;
   };
 
   return {

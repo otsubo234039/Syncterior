@@ -226,9 +226,13 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
           {handle && <path d={`M0 0 H${length}`} fill="none" stroke="transparent" strokeWidth=".3" />}
           {wall.openings.map(opening => {
             const gap = `M${opening.offset} 0 h${opening.width}`;
-            const gapStroke = opening.kind === 'window' ? '#83aebe' : '#fff';
+            const gapStroke = opening.kind === 'window' ? '#83aebe' : opening.kind === 'glassdoor' ? '#8fc7d4' : '#fff';
             const gapWidth = plan.wallThickness * (wall.thicknessRatio ?? 1) + .01;
             if (opening.kind === 'window') return <path key={opening.id} d={gap} stroke={gapStroke} strokeWidth={gapWidth} />;
+            if (opening.kind === 'glassdoor') return <g key={opening.id}>
+              <path d={gap} stroke={gapStroke} strokeWidth={gapWidth} />
+              {[1 / 3, 2 / 3].map(f => <line key={f} x1={opening.offset + opening.width * f} y1={-gapWidth / 2} x2={opening.offset + opening.width * f} y2={gapWidth / 2} stroke="#7fb8c6" strokeWidth=".02" />)}
+            </g>;
             // 扉は開口の白い隙間に加えて、蝶番からの開き勝手の弧を描く。
             // 3Dと同じく左端を蝶番として開く。SVGのy軸は下向きなのでsweep-flagは1。
             const arcColor = opening.kind === 'entrance' ? '#8a4a2d' : '#8a6a4d';
@@ -252,14 +256,15 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
       onPointerDown={event => {
         if (preview || event.button !== 0) return;
         event.stopPropagation(); setSelected(item.id);
-        // 開口アイテムは図面が正本で移動できない。選択だけを許可する。
+        // 開口アイテムのドラッグは壁に沿った移動として図面の開口へ反映される。
         const p = point(event);
-        if (!editable || !p || item.opening) return;
+        if (!editable || !p) return;
         stop(); event.currentTarget.setPointerCapture(event.pointerId);
         drag.current = { id: item.id, pointerId: event.pointerId, element: event.currentTarget, dx: item.x - p.x, dz: item.z - p.y };
         onMoveStart?.();
       }}>
       <g transform={`rotate(${-item.rot * 180 / Math.PI})`}>
+        {item.opening && <rect x={-item.w / 2} y={-.3} width={item.w} height=".6" fill="#000" fillOpacity="0" />}
         <rect x={-item.w / 2} y={-item.d / 2} width={item.w} height={item.d} rx=".025" fill={item.color} fillOpacity=".35" stroke={selected === item.id ? '#26795b' : '#68776d'} strokeWidth={selected === item.id ? '.055' : '.025'} />
         <path d={`M${-item.w * .3} ${-item.d * .35} H${item.w * .3}`} stroke="#68776d" strokeWidth=".025" />
       </g>

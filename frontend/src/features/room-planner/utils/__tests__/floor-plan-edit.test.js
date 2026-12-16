@@ -124,6 +124,15 @@ test('壁上の逆順の2点から扉を作り、幅を調整・削除できる'
   assert.deepEqual(initial.walls[0].openings, []);
 });
 
+test('ガラス引き戸は床からの開口として追加でき、開閉を持てる', () => {
+  const initial = plan();
+  const added = editFloorPlan(initial, { type: 'add-opening', wallId: 'wall', id: 'glass', kind: 'glassdoor', start: [5,0], end: [7,0] });
+  assert.deepEqual(added.walls[0].openings[0], { id: 'glass', kind: 'glassdoor', offset: 5, width: 2, bottom: 0, height: 2 });
+  const opened = editFloorPlan(added, { type: 'update-opening', wallId: 'wall', openingId: 'glass', open: true });
+  assert.equal(opened.walls[0].openings[0].open, true);
+  assert.equal(isFloorPlan(opened), true);
+});
+
 test('玄関扉は床からの開口として追加でき、扉と同じ高さ上限を持つ', () => {
   const initial = plan();
   const added = editFloorPlan(initial, { type: 'add-opening', wallId: 'wall', id: 'entrance', kind: 'entrance', start: [1,0], end: [2,0] });
@@ -203,4 +212,19 @@ test('update-openingで扉の開閉を切り替え、窓への指定は拒否す
   const withWindow = editFloorPlan(plan(), { type: 'add-opening', wallId: 'wall', id: 'win', kind: 'window', start: [4,0], end: [5,0] });
   assert.equal(editFloorPlan(withWindow, { type: 'update-opening', wallId: 'wall', openingId: 'win', open: true }), null);
   assert.equal(editFloorPlan(withDoor, { type: 'update-opening', wallId: 'wall', openingId: 'door', open: 'yes' }), null);
+});
+
+test('move-openingは開口を別の壁へ移し、種類・サイズ・開閉を保つ', () => {
+  const initial = plan();
+  initial.walls.push({ id: 'wall2', start: [8,0], end: [8,6], openings: [] });
+  const withOpening = editFloorPlan(initial, { type: 'add-opening', wallId: 'wall', id: 'door', kind: 'door', start: [2,0], end: [4,0] });
+  const opened = editFloorPlan(withOpening, { type: 'update-opening', wallId: 'wall', openingId: 'door', open: true, color: '#123456' });
+  const moved = editFloorPlan(opened, { type: 'move-opening', wallId: 'wall', openingId: 'door', targetWallId: 'wall2', offset: 1 });
+  assert.ok(moved);
+  assert.deepEqual(moved.walls[0].openings, []);
+  assert.deepEqual(moved.walls[1].openings[0], { id: 'door', kind: 'door', offset: 1, width: 2, bottom: 0, height: 2, open: true, color: '#123456' });
+  assert.ok(isFloorPlan(moved));
+  // 開口が壁からはみ出す・他の開口と重なる移動は拒否される。
+  assert.equal(editFloorPlan(moved, { type: 'move-opening', wallId: 'wall2', openingId: 'door', targetWallId: 'wall', offset: 7.5 }), null);
+  assert.equal(editFloorPlan(moved, { type: 'move-opening', wallId: 'wall2', openingId: 'door', targetWallId: 'missing', offset: 1 }), null);
 });

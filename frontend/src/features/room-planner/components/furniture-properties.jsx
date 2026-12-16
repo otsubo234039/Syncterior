@@ -43,13 +43,13 @@ export function FurnitureProperties({
             label="幅 (W)" update={update} disabled={!canResize} /><small>m</small></div></label>
         <label>高さ (H)<div className="value-box"><DimensionInput active={active} dimension="h"
             label="高さ (H)" update={update} disabled={!canResize} /><small>m</small></div></label>
-        {active.type !== 'door' && <label>取付高さ<div className="value-box"><input type="number" step=".05" min="0.05"
+        {active.type !== 'door' && active.type !== 'glassdoor' && <label>取付高さ<div className="value-box"><input type="number" step=".05" min="0.05"
             value={mountHeight(active).toFixed(2)} disabled={!canResize}
             onChange={e => update(active.id, { mountY: Math.max(.05, Number(e.target.value)) })} /><small>m</small></div></label>}
-        {active.type === 'door' && <label>開閉<div className="value-box"><input type="checkbox" aria-label="扉の開閉"
+        {['door', 'glassdoor'].includes(active.type) && <label>開閉<div className="value-box"><input type="checkbox" aria-label={`${active.name}の開閉`}
             checked={active.open === true} disabled={!canResize}
             onChange={e => update(active.id, { open: e.target.checked })} /></div></label>}
-        {active.type === 'door' && <label>色<div className="value-box color-box"><input aria-label="扉の色" type="color" value={active.color ?? '#7a5c3d'} disabled={!canResize} onChange={e => update(active.id, { color: e.target.value })} /><span>{(active.color ?? '#7a5c3d').toUpperCase()}</span></div></label>}
+        {['door', 'glassdoor'].includes(active.type) && <label>色<div className="value-box color-box"><input aria-label={`${active.name}の色`} type="color" value={active.color ?? '#7a5c3d'} disabled={!canResize} onChange={e => update(active.id, { color: e.target.value })} /><span>{(active.color ?? '#7a5c3d').toUpperCase()}</span></div></label>}
       </fieldset>
       <p className="property-note">図面の開口に連動しています。{canResize ? '幅・高さ・取付高さを変更すると壁の開口も更新されます。' : 'サイズ変更は個人編集で利用できます。'}</p>
       {!canResize && <p className="property-note">家具のサイズ変更は個人編集で利用できます。共有中は変更できません。</p>}

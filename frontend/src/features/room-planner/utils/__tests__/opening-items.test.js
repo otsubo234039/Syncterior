@@ -92,6 +92,21 @@ test('玄関扉の開口は扉アイテムとして導出され、entranceフラ
   assert.equal(patch.height, 2.1);
 });
 
+test('ガラス引き戸の開口はglassdoorアイテムとして導出され、底0のパッチを持つ', async () => {
+  const { openingPatchFromItem } = await import('../opening-items.js');
+  const customPlan = plan({ walls: [{ id: 'wall-1', start: [0, 3], end: [8, 3], openings: [
+    { id: 'o-glass', kind: 'glassdoor', offset: 5, width: 1.8, height: 2, bottom: 0, open: true },
+  ] }] });
+  const [item] = openingFurnitureItems(customPlan);
+  assert.equal(item.type, 'glassdoor');
+  assert.equal(item.name, 'ガラス引き戸');
+  assert.equal(item.open, true);
+  assert.equal(item.entrance, false);
+  const patch = openingPatchFromItem({ ...item, h: 1.8, mountY: .9 }, customPlan);
+  assert.equal(patch.bottom, 0);
+  assert.equal(patch.height, 1.8);
+});
+
 test('開口アイテムは開閉状態を持ち、幅変更は左端を維持する', async () => {
   const { openingPatchFromItem } = await import('../opening-items.js');
   const customPlan = plan({ walls: [{ id: 'wall-1', start: [0, 3], end: [8, 3], openings: [

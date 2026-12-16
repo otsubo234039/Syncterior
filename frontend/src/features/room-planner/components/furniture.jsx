@@ -42,8 +42,8 @@ export function Furniture({
   onMoveEnd,
   editable = true
 }) {
-  // 開口アイテムは図面が正本で移動できないため、選択だけを許可する。
-  const drag = useFurnitureDrag(editable && !item.opening, onMoveStart, onMoveEnd);
+  // 開口アイテムは図面が正本。ドラッグは壁に沿った移動として開口のoffsetへ反映される。
+  const drag = useFurnitureDrag(editable, onMoveStart, onMoveEnd);
   // 壁家具の見た目はcustomPlanの壁（FloorPlanShell）が描くため、ここでは当たり判定と選択枠だけを置く。
   if (isWallBackedItem(item)) {
     return <group position={[item.x, 0, item.z]} rotation={[0, item.rot, 0]} onClick={e => {
@@ -165,6 +165,7 @@ export function Furniture({
     drag.move(event, (x, z) => onMove(item.id, x, z));
   }}>
   <group scale={shapeScale}>{parts()}</group>
+  {item.opening && <mesh position={[0, mountY, 0]}><boxGeometry args={[item.w, item.h, item.d + .08]} /><meshBasicMaterial transparent opacity={0} depthWrite={false} /></mesh>}
   {selected && (item.wallMount ? <mesh position={[0, mountY, 0]}><boxGeometry args={[item.w + .08, item.h + .08, item.d + .08]} /><meshBasicMaterial color="#5b8f78" wireframe /></mesh> : <mesh position={[0, .015, 0]}><boxGeometry args={[item.w + .12, .018, item.d + .12]} /><meshBasicMaterial color="#5b8f78" wireframe /></mesh>)}
  </group>;
 }

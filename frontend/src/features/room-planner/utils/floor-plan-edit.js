@@ -85,11 +85,12 @@ export function editFloorPlan(plan, action) {
       break;
     }
     case 'add-opening': {
-      if (!wall || !['door', 'window', 'entrance'].includes(action.kind)) return null;
+      if (!wall || !['door', 'window', 'entrance', 'glassdoor'].includes(action.kind)) return null;
       const a = distanceAlongWall(wall, action.start), b = distanceAlongWall(wall, action.end);
-      const bottom = ['door', 'entrance'].includes(action.kind) ? 0 : Math.min(1, plan.h / 2);
+      const floorDoor = ['door', 'entrance', 'glassdoor'].includes(action.kind);
+      const bottom = floorDoor ? 0 : Math.min(1, plan.h / 2);
       const opening = { id: action.id, kind: action.kind, offset: Math.min(a, b), width: Math.abs(b - a), bottom,
-        height: Math.min(['door', 'entrance'].includes(action.kind) ? 2 : 1, plan.h - bottom) };
+        height: Math.min(floorDoor ? 2 : 1, plan.h - bottom) };
       next = replaceWall({ ...wall, openings: [...wall.openings, opening] });
       break;
     }
@@ -123,6 +124,20 @@ export function editFloorPlan(plan, action) {
       const from = action.side === 'start' ? at : opening.offset;
       const to = action.side === 'end' ? at : opening.offset + opening.width;
       next = replaceWall({ ...wall, openings: wall.openings.map(o => o === opening ? { ...o, offset: from, width: to - from } : o) });
+      break;
+    }
+    case 'move-opening': {
+      // 開口を別の壁へ移す。開口の種類・幅・高さ・開閉・色は保ち、壁に沿った位置だけを変える。
+      const source = plan.walls.find(value => value.id === action.wallId);
+      const targetWall = plan.walls.find(value => value.id === action.targetWallId);
+      const opening = source?.openings.find(value => value.id === action.openingId);
+      if (!opening || !targetWall || !Number.isFinite(action.offset)) return null;
+      const moved = { ...opening, offset: action.offset };
+      next = { ...plan, walls: plan.walls.map(value => {
+        if (value.id === source.id) return { ...value, openings: value.openings.filter(entry => entry.id !== opening.id) };
+        if (value.id === targetWall.id) return { ...value, openings: [...value.openings, moved] };
+        return value;
+      }) };
       break;
     }
     case 'remove-opening':

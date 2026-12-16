@@ -214,7 +214,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     if (event.button !== 0 || drag.current) return;
     event.stopPropagation();
     if (['wall', 'measure', 'room'].includes(mode)) { pickCanvas(event); return; }
-    if (mode === 'door' || mode === 'window' || mode === 'entrance') {
+    if (mode === 'door' || mode === 'window' || mode === 'entrance' || mode === 'glassdoor') {
       const p = location(event);
       if (!p) return;
       if (!pending || pending.wallId !== w.id) setPending({ wallId: w.id, point: p });
@@ -243,7 +243,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       if (!roomManual && sketchRef.current.length) return;
       if (sketch.length >= 64) { setError('部屋の範囲は64点以内で指定してください。'); return; }
       changeSketch(points => [...points, p], { manual: true }); setError('');
-    } else if (['door', 'window', 'entrance'].includes(mode) && pending) {
+    } else if (['door', 'window', 'entrance', 'glassdoor'].includes(mode) && pending) {
       // 始点を置いた後の終点は壁から離れた場所でもよい。選択中の壁へ投影して幅を決める。
       if (change({ type: 'add-opening', wallId: pending.wallId, id: uid(), kind: mode, start: pending.point, end: p })) setPending(null);
     } else if (mode === 'select') setSelected(null);
@@ -273,7 +273,10 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
     const data = new FormData(metadata.current);
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
-  const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '扉・線を消す'], ['door', '扉を追加'], ['entrance', '玄関扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋を登録']];
+  // 'full' はツールバーの1行を占めるボタン。2列グリッドで指定の並びにする。
+  const modes = [['select', '選択・線や頂点を動かす', 'full'], ['wall', '壁を追加'], ['erase', '扉・線を消す'],
+    ['door', '扉を追加'], ['entrance', '玄関扉を追加'], ['glassdoor', 'ガラス引き戸追加'], ['window', '窓を追加'],
+    ['measure', '距離を測る', 'full']];
   const activeNotice = error ? { error: true, message: error } : workspaceNotice;
   const selectRoomCandidate = candidate => {
     finishDrag(true); setPending(null); setSelected(null); setError('');
@@ -298,16 +301,17 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
-      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
+      {modes.map(([value, label, span]) => <button type="button" key={value} className={span ? 'toolbar-span' : undefined} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
+      <button type="button" disabled={!future.length} onClick={() => {
+        finishDrag(true); const next = future[future.length - 1], before = snapshot(current.current, next.kind);
+        setHistory(values => recordDrawingEdit(values, before)); restoreEdit(next); setFuture(values => values.slice(0, -1));
+      }}>やり直す</button>
       <button type="button" disabled={!history.length} onClick={() => {
         finishDrag(true); const previous = history[history.length - 1], before = snapshot(current.current, previous.kind);
         setFuture(values => recordDrawingEdit(values, before)); restoreEdit(previous);
         setHistory(values => values.slice(0, -1));
       }}>元に戻す</button>
-      <button type="button" disabled={!future.length} onClick={() => {
-        finishDrag(true); const next = future[future.length - 1], before = snapshot(current.current, next.kind);
-        setHistory(values => recordDrawingEdit(values, before)); restoreEdit(next); setFuture(values => values.slice(0, -1));
-      }}>やり直す</button>
+      <button type="button" className="toolbar-span" aria-pressed={mode === 'room'} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setMode('room'); setPending(null); setSelected(null); setRoomName(''); setError(''); if (mode === 'room') roomCandidates.detect(); }}>部屋を登録</button>
     </div>
     {image ? <div className="floor-underlay-controls"><label><input type="checkbox" checked={showImage} onChange={event => setShowImage(event.target.checked)} />下絵を表示</label>
       <label>下絵の濃さ<input type="range" min="0" max="1" step=".05" value={opacity} onChange={event => setOpacity(Number(event.target.value))} /></label><span>下絵の位置・縮尺は固定</span></div>
@@ -351,7 +355,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
       <small>10文字以内</small>
       <button type="submit" className="sharing-button">部屋名を更新</button>
     </form>}
-    {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : ['door', 'window', 'entrance'].includes(mode) ? pending ? '開口の終点を指定してください（壁から離れた場所でも指定できます）。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁・扉を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
+    {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : ['door', 'window', 'entrance', 'glassdoor'].includes(mode) ? pending ? '開口の終点を指定してください（壁から離れた場所でも指定できます）。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁・扉を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
     {error && !inlineNotice && <p role="alert" className="floor-error">{error}</p>}
     </aside>
     <div className="drawing-stage">
@@ -439,11 +443,12 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
           const a = at(w, o.offset), thickness = draft.wallThickness * (w.thicknessRatio ?? 1);
           const angle = Math.atan2(w.end[1] - w.start[1], w.end[0] - w.start[0]) * 180 / Math.PI;
           const doorLike = ['door', 'entrance'].includes(o.kind);
-          const label = o.kind === 'entrance' ? '玄関扉' : o.kind === 'door' ? '扉' : '窓';
+          const label = o.kind === 'entrance' ? '玄関扉' : o.kind === 'glassdoor' ? 'ガラス引き戸' : o.kind === 'door' ? '扉' : '窓';
+          const fill = o.kind === 'window' ? '#77d8e8' : o.kind === 'entrance' ? '#f6e3c2' : o.kind === 'glassdoor' ? '#cfe4ea' : '#fff';
           const entranceSide = o.kind === 'entrance' ? openingLabelSide(w, o) : 0;
           return <g key={o.id} transform={`translate(${a.join(' ')}) rotate(${angle})`}>
             <rect role="button" tabIndex={0} aria-label={`${label}${index + 1}を選択`} width={o.width} height={thickness} y={-thickness / 2}
-              fill={o.kind === 'window' ? '#77d8e8' : o.kind === 'entrance' ? '#f6e3c2' : '#fff'}
+              fill={fill}
               onPointerDown={event => {
                 if (event.button !== 0 || drag.current) return;
                 // 消すモードでは扉・窓の開口だけを取り除き、壁自体は残す。
@@ -459,6 +464,7 @@ export function FloorPlanEditor({ plan, image, ocr, onApply, onChange, onPreview
             {doorLike && <path d={`M${o.width} 0 A${o.width} ${o.width} 0 0 1 0 ${o.width}`} fill="none" stroke={o.kind === 'entrance' ? '#8a4a2d' : '#8a6a4d'} strokeWidth=".04" pointerEvents="none" />}
             {doorLike && o.open === true && <line x1="0" y1="0" x2="0" y2={o.width} stroke={o.kind === 'entrance' ? '#8a4a2d' : '#8a6a4d'} strokeWidth=".04" pointerEvents="none" />}
             {o.kind === 'entrance' && <text x={o.width / 2} y={entranceSide * (thickness / 2 + .34)} textAnchor="middle" dominantBaseline="middle" fontSize=".26" fill="#8a4a2d" stroke="#fff" strokeWidth=".04" paintOrder="stroke" pointerEvents="none">玄関</text>}
+            {o.kind === 'glassdoor' && [1 / 3, 2 / 3].map(f => <line key={f} x1={o.width * f} y1={-thickness / 2} x2={o.width * f} y2={thickness / 2} stroke="#7fb8c6" strokeWidth=".02" pointerEvents="none" />)}
           </g>;
         })}
       </g>)}
