@@ -1,5 +1,5 @@
 // このファイルは自動生成です。手で直さないでください。
-// 元: frontend/src/features/room-planner/utils/room-state.js と data/plans.js
+// 元: frontend/src/features/room-planner/utils/room-state.js・floor-plan.js・imported-furniture.js と data/plans.js
 // 作り直し: backend で npm run build:rules(確認だけなら npm run check:rules)
 // ../frontend/src/features/room-planner/data/plans.js
 var plans = {
@@ -971,8 +971,12 @@ function isRoomSnapshot(value) {
   return Boolean(isRoomLayout(value) && !hasImportedFurniture(value) && value.planKey !== CUSTOM_PLAN_KEY && /^[a-zA-Z0-9_-]{32}$/.test(value.id) && Number.isSafeInteger(value.revision) && value.revision >= 0 && Number.isSafeInteger(value.planVersion) && value.planVersion >= 0 && Array.isArray(value.appliedOperationIds) && value.appliedOperationIds.every((id) => typeof id === "string"));
 }
 export {
+  CUSTOM_PLAN_KEY,
   MAX_ROOM_MEMO_LENGTH,
   applyRoomOperation,
+  hasImportedFurniture,
+  isFloorPlan,
+  isRoomLayout,
   isRoomMemo,
   isRoomSnapshot,
   plans
