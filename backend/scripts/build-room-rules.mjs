@@ -1,6 +1,7 @@
 // src/room-rules.mjs を作り直す(または、作り直しが必要かを確かめる)スクリプト。
 //
-// room-rules.mjs は、フロントの「操作の決まり」(utils/room-state.js と data/plans.js)を
+// room-rules.mjs は、フロントの「操作の決まり」(utils/room-state.js・floor-plan.js・
+// imported-furniture.js と data/plans.js)を
 // esbuild で 1 ファイルにまとめたコピー。サーバーとフロントで同じ判定(重なり・はみ出し・
 // 壁付けなど)を使うためにある。手で直さず、フロントが変わったらこのスクリプトで作り直す。
 //
@@ -19,14 +20,16 @@ const outFile = resolve(backendDir, "src/room-rules.mjs");
 const plannerDir = "../frontend/src/features/room-planner";
 
 const HEADER = `// このファイルは自動生成です。手で直さないでください。
-// 元: frontend/src/features/room-planner/utils/room-state.js と data/plans.js
+// 元: frontend/src/features/room-planner/utils/room-state.js・floor-plan.js・imported-furniture.js と data/plans.js
 // 作り直し: backend で npm run build:rules(確認だけなら npm run check:rules)
 `;
 
 const result = await build({
   stdin: {
     contents: [
-      `export { applyRoomOperation, isRoomSnapshot, isRoomMemo, MAX_ROOM_MEMO_LENGTH } from "${plannerDir}/utils/room-state.js";`,
+      `export { applyRoomOperation, isRoomLayout, isRoomSnapshot, isRoomMemo, MAX_ROOM_MEMO_LENGTH } from "${plannerDir}/utils/room-state.js";`,
+      `export { CUSTOM_PLAN_KEY, isFloorPlan } from "${plannerDir}/utils/floor-plan.js";`,
+      `export { hasImportedFurniture } from "${plannerDir}/utils/imported-furniture.js";`,
       `export { plans } from "${plannerDir}/data/plans.js";`,
     ].join("\n"),
     resolveDir: backendDir,

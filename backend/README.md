@@ -17,16 +17,17 @@ APIや永続保存など、サーバー側の実装を配置するディレク�
 
 できること:
 
-- 部屋の作成・取得、操作`add`・`update`（位置・色・サイズ・取付高さ）・`rotate`・`remove`・`change-plan`・`set-memo`
+- 部屋の作成・取得（プリセットの間取りと、図面で描いた間取り`planKey: custom`の両方）、操作`add`・`update`（位置・色・サイズ・取付高さ）・`rotate`・`remove`・`change-plan`・`set-memo`
 - `revision`による条件付き書き込み（同時に書き込んで負けたら読み直して最大5回やり直し、だめなら503）
 - 操作IDによる再送の重複排除、`planVersion`が古い操作は409と最新のsnapshotを返す
 - 入力の形はZodで検証し、知らない項目は400で断る。家具の重なり・壁付けなどの決まりはフロントと同じ判定（`src/room-rules.mjs`）を使う
+- 図面で描いた間取りは、作成と`change-plan`で形（`customPlan`）を受け取り、同じ行に保存してsnapshotで返す。形の確かめはフロントと同じ`isFloorPlan`・`isRoomLayout`。`customPlan`はJSONで100,000文字まで（DynamoDBの1行400KB・WebSocketの1通128KBに収めるため。取込図面の例は約6,000文字）。仕切り壁（`partition`・`doorwall`）の追加・削除で壁も増減する
 - 許可するオリジンは`https://syncterior.vercel.app`と`http://localhost:5173`
 
 まだできないこと:
 
-- 図面で描いた間取り（`planKey: custom`）の共有はBE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)。今は400で「準備中」と返す
-- 取り込んだ家具（`model`）と図面専用の家具（`partition`・`doorwall`）は受け付けない
+- 図面で描いた間取りの共有（BE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)）は、サーバー側の検証と保存だけ実装済み（2026-12-16）。フロントの共有ガード（`room-sharing.jsx`・`room-session.js`・`room-state.js`の`isRoomSnapshot`）を外す作業と、WebSocketのサーバーでの保存・配信は未対応
+- 取り込んだ家具（`model`）は受け付けない
 - リアルタイム配信（`/rooms/{id}/events`）はこのLambdaにはない。WebSocketでの配信はBE-05
 - ログイン必須・作成者だけ編集などの権限はBE-07で方針待ち。今は部屋のIDを知っていれば誰でも読み書きできる
 
@@ -35,7 +36,7 @@ APIや永続保存など、サーバー側の実装を配置するディレク�
 ### ファイル
 
 - `src/index.mjs`: Lambdaの本体（ハンドラー`index.handler`）
-- `src/room-rules.mjs`: フロントの`utils/room-state.js`と`data/plans.js`をesbuildでまとめた**自動生成**のコピー。手で直さない
+- `src/room-rules.mjs`: フロントの`utils/room-state.js`・`floor-plan.js`・`imported-furniture.js`と`data/plans.js`をesbuildでまとめた**自動生成**のコピー。手で直さない
 - `scripts/build-room-rules.mjs`: `room-rules.mjs`を作り直すスクリプト
 - `test/rooms-api.test.mjs`: 自動テスト。DynamoDBの代わりにメモリ内の仮のDBを使うので、AWSには接続しない
 
