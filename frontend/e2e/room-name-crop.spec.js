@@ -30,5 +30,7 @@ for (const [file, width, height, box, name, prefetched] of [
   await info.attach('実図面の部屋を切り出した部屋名候補',{body:await page.getByRole('region',{name:'図面モード',exact:true}).screenshot(),contentType:'image/png'});
   console.log(`部屋名OCR切出し部分評価 ${info.project.name}: ${JSON.stringify({file,name,box,elapsedMs:Date.now()-start})}`);
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
-  await expect(editDrawing(page).getByText(name,{exact:true})).toBeVisible();
+  // 狭い部屋では名前を省略するため、全文は登録一覧とラベルの代替名で確認する。
+  await expect(page.getByLabel('登録した部屋',{exact:true}).getByRole('option',{name,exact:true})).toHaveCount(1);
+  await expect(editDrawing(page).getByLabel(new RegExp(`^${name} `))).toBeVisible();
 });

@@ -3,6 +3,29 @@ import { addCatalogItem, enterLayout, openLayout, openDrawingTools } from './fix
 import { editablePlan } from './fixtures/plan-edit.js';
 
 for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 390]]) {
+  test(`${name}で凹形の部屋名を実3Dと平面図で輪郭内の余白へ表示する`, async ({ page }, info) => {
+    const points = [[.5,.5],[1.5,.5],[1.5,4],[5,4],[5,5],[.5,5]];
+    const plan = { ...editablePlan, annotations: { rooms: [{ id: 'corridor', name: '廊下', points }], dimensions: [] } };
+    await page.setViewportSize({ width, height: 950 });
+    await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), plan);
+    await page.goto('/planner');
+    await enterLayout(page); await waitForSceneToSettle(page);
+    await expect(page.locator('.room-name-3d')).toHaveText('廊下');
+    await expect(page.locator('.room-name-3d')).toBeVisible();
+    await info.attach('凹形の部屋名の実3D表示', { body: await page.screenshot({ path: info.outputPath('concave-room-3d.png') }), contentType: 'image/png' });
+    await page.getByRole('button', { name: '平面図', exact: true }).click();
+    const label = page.locator('.plan-room-name');
+    await expect(label).toHaveText('廊下');
+    const [x, y] = await label.evaluate(node => [Number(node.getAttribute('x')), Number(node.getAttribute('y'))]);
+    expect(x + plan.w / 2).toBeGreaterThan(.5); expect(x + plan.w / 2).toBeLessThan(1.5);
+    expect(y + plan.d / 2).toBeGreaterThan(4); expect(y + plan.d / 2).toBeLessThan(5);
+    await page.getByRole('button', { name: '3D', exact: true }).click(); await waitForSceneToSettle(page);
+    await expect(page.locator('.room-name-3d')).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).toBeNull();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.drawing')).plan);
+    expect(saved.annotations.rooms[0].points).toEqual(points);
+  });
+
   test(`${name}で部屋名未登録の図面でも表示切替を操作できる`, async ({ page }) => {
     const plan = { ...editablePlan, annotations: { rooms: [], dimensions: [] } };
     await page.setViewportSize({ width, height: 950 });

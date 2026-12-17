@@ -6,10 +6,11 @@ import { CameraPanButtons } from './camera-pan-buttons';
 import { PlanGrid } from './plan-grid';
 import { planGridStep } from '../utils/plan-grid';
 import { editFloorPlan } from '../utils/floor-plan-edit';
-import { ROOM_NAME_MAX_LENGTH, wallLength } from '../utils/floor-plan';
+import { ROOM_NAME_MAX_LENGTH, polygonArea, wallLength } from '../utils/floor-plan';
 import { uid } from '../utils/furniture';
 import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/drawing-view';
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
+import { snapRoomOutlinePoint } from '../utils/room-outline-snap';
 import { DrawingAnnotations } from './drawing-annotations';
 
 export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
@@ -72,6 +73,8 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
   const [annotationVisibility, setAnnotationVisibility] = useState({ names: true, areas: true, dimensions: true });
   const [sketch, setSketch] = useState([]), [roomName, setRoomName] = useState(''), [roomNameFocusRequest, setRoomNameFocusRequest] = useState(0);
   const sketchRef = useRef(sketch); sketchRef.current = sketch;
+  const [roomSnap, setRoomSnap] = useState(true), [snapPreview, setSnapPreview] = useState(null);
+  useEffect(() => setSnapPreview(null), [mode, view, roomSnap]);
   const [roomManual, setRoomManual] = useState(false);
   const [nameRequest, setNameRequest] = useState(0);
   const manualRef = useRef(roomManual); manualRef.current = roomManual;
@@ -111,6 +114,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     sketchRef.current = points; manualRef.current = manual; setSketch(points); setRoomManual(manual);
   };
   const discardSketch = () => {
+    setSnapPreview(null);
     replaceSketch([], false); setHistory(withoutSketchEdits); setFuture(withoutSketchEdits);
   };
   const changeSketch = (update, { continuous = false, manual = manualRef.current } = {}) => {
@@ -132,6 +136,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     return true;
   };
   const finishDrag = (cancel = false) => {
+    setSnapPreview(null);
     const active = drag.current; drag.current = null;
     if (!active) return;
     if (active.action.type === 'move-sketch-point') {
@@ -171,6 +176,12 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
     if (![point.x, point.y].every(Number.isFinite)) return null;
     return clamp ? [Math.max(0, Math.min(draft.w, point.x)), Math.max(0, Math.min(draft.d, point.y))] : [point.x, point.y];
+  };
+  const roomPoint = event => {
+    const p = location(event), scale = drawing.current?.getScreenCTM()?.a;
+    const snapped = roomSnap && p && scale > 0 ? snapRoomOutlinePoint(current.current, p, 10 / scale, 2 / scale) : null;
+    setSnapPreview(snapped);
+    return snapped ?? p;
   };
   const change = (action, continuous = false, source = current.current) => {
     if (action.type === 'move-sketch-point') {
@@ -241,7 +252,8 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     } else if (mode === 'room') {
       if (!roomManual && sketchRef.current.length) return;
       if (sketch.length >= 64) { setError('部屋の範囲は64点以内で指定してください。'); return; }
-      changeSketch(points => [...points, p], { manual: true }); setError('');
+      const point = roomPoint(event);
+      if (point) changeSketch(points => [...points, point], { manual: true }); setError('');
     } else if (mode === 'select') setSelected(null);
   }
   const handle = (label, p, action) => <g key={label} role="button" aria-label={label} tabIndex={0} className="floor-edit-handle" transform={`translate(${p[0]} ${p[1]})`}
@@ -257,6 +269,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       const delta = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] }[event.key];
       if (!delta) return;
       event.preventDefault(); event.stopPropagation();
+      setSnapPreview(null);
       change({ ...action, point: p.map((value, axis) => value + delta[axis] * (event.shiftKey ? .1 : .01)) });
     }}>
     {/* 微小な円のnon-scaling-strokeは中心以外のヒット判定が欠けるため、丸い線端で直径32pxの操作領域を作る。 */}
@@ -331,6 +344,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     </div>}
     {mode === 'room' && <DrawingRoomRegistration plan={draft} image={imageImporting ? null : image} sketch={sketch} name={roomName} focusNameRequest={roomNameFocusRequest}
       onName={setRoomName} candidates={roomCandidates} ocr={imageImporting ? { ...ocr, words: [], busy: false, phase: 'idle', message: '' } : ocr} manual={roomManual}
+      snap={roomSnap} onSnap={value => { finishDrag(true); setRoomSnap(value); }}
       onOcrCancel={ocr.cancel}
       onSelect={selectRoomCandidate}
       onUseCandidates={() => { finishDrag(true); replaceSketch(sketchRef.current, false); }}
@@ -352,6 +366,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       onSubmit={event => { event.preventDefault(); const name = String(new FormData(event.currentTarget).get('roomName')).trim(); change({ type: 'rename-room', ...selected, name }); }}>
       <label>選択した部屋名<input name="roomName" defaultValue={annotation.name} maxLength={ROOM_NAME_MAX_LENGTH} required /></label>
       <small>10文字以内</small>
+      <output aria-label="選択した部屋の面積">{polygonArea(annotation.points).toFixed(2)} m²</output>
       <button type="submit" className="sharing-button">部屋名を更新</button>
     </form>}
     {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
@@ -395,7 +410,11 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
           return;
         }
         const active = drag.current;
-        if (!active || active.pointerId !== event.pointerId) return;
+        if (!active) {
+          if (mode === 'room' && (roomManual || !sketchRef.current.length)) roomPoint(event);
+          return;
+        }
+        if (active.pointerId !== event.pointerId) return;
         if (active.action.type === 'move-wall') {
           if (!active.moved && Math.hypot(event.clientX - active.screen[0], event.clientY - active.screen[1]) < 3) return;
           active.moved = true;
@@ -403,8 +422,10 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
           if (p) change({ ...active.action, delta: p.map((value, axis) => value - active.origin[axis]) }, true, active.before);
           return;
         }
-        const p = location(event); if (p) change({ ...active.action, point: p }, true);
-      }} onPointerUp={event => { if (pan.current?.pointerId === event.pointerId) finishPan(); if (drag.current?.pointerId === event.pointerId) finishDrag(); }} onPointerCancel={() => { finishDrag(true); finishPan(); }} onLostPointerCapture={() => { if (drag.current) finishDrag(true); finishPan(); }}>
+        const roomVertex = active.action.type === 'move-sketch-point' && mode === 'room';
+        const p = roomVertex ? roomPoint(event) : location(event);
+        if (p) change({ ...active.action, point: p }, true);
+      }} onPointerLeave={() => { if (!drag.current) setSnapPreview(null); }} onPointerUp={event => { if (pan.current?.pointerId === event.pointerId) finishPan(); if (drag.current?.pointerId === event.pointerId) finishDrag(); }} onPointerCancel={() => { finishDrag(true); finishPan(); }} onLostPointerCapture={() => { if (drag.current) finishDrag(true); finishPan(); }}>
       {image && showImage && <image href={image.preview} width={draft.w} height={draft.d} preserveAspectRatio="none" opacity={opacity} pointerEvents="none" />}
       {showGrid && <PlanGrid plan={draft} />}
       {draft.floors.map((f, i) => <polygon key={f.id} role="button" aria-label={`床${i + 1}を選択`} tabIndex={0} points={f.points.map(p => p.join(',')).join(' ')} fill="#4f9985" fillOpacity=".08" stroke={selected?.floorId === f.id ? '#b85320' : '#488e78'} strokeWidth="2" vectorEffect="non-scaling-stroke"
@@ -461,6 +482,10 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
         {sketch.map((p, index) => handle(`${mode === 'measure' ? '計測点' : '部屋指定点'}${index + 1}`, p, { type: 'move-sketch-point', index }))}
       </g>}
       {pending && <circle cx={pending.point[0]} cy={pending.point[1]} r={draft.w * .012 / view.zoom} fill="#b85320" pointerEvents="none" />}
+      {snapPreview && <g pointerEvents="none" aria-label="壁への吸着位置">
+        <circle cx={snapPreview[0]} cy={snapPreview[1]} r={annotationFont * .65} fill="none" stroke="#167b68" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <path d={`M${snapPreview[0] - annotationFont} ${snapPreview[1]}h${annotationFont * 2} M${snapPreview[0]} ${snapPreview[1] - annotationFont}v${annotationFont * 2}`} stroke="#167b68" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+      </g>}
     </svg>
     <span className="drawing-navigation-hint">ホイール押し込み：移動 · スクロール：ズーム</span>
     </div>
