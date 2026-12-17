@@ -46,6 +46,8 @@ test('名前付き配置を複数保存し2Dプレビューから家具の位置
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.items[0].rot)).toBeCloseTo(Math.PI / 2);
   await reloadLayout(page);
   await expect(page.getByRole('button', { name: 'デスクを選択 (1)', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '図面モード', exact: true }).click();
+  await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('ワンルーム');
 });
 
 test('空の一覧と空白の名前を扱い、閉じる・Escでは現在の配置を変えない', async ({ page }, testInfo) => {

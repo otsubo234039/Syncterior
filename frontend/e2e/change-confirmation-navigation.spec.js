@@ -120,7 +120,8 @@ test('図面へ変換する前の画像取り込みもモード変更の取消�
   await page.getByRole('button', { name: '3D・家具配置', exact: true }).click();
   await acceptChange(page, '取り込みを中止して移動');
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '「図面へ変換」で編集を始められます。' })).toBeVisible();
+  await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('ワンルーム');
+  await expect(page.getByRole('group',{name:'壁候補と計測区間の図',exact:true})).toHaveCount(0);
 });
 
 test('共有開始を取り消すと作成中のモデル入力を保ち、承認後だけ共有APIへ送信する', async ({ page }) => {
@@ -156,14 +157,32 @@ test('共有開始を取り消すと作成中のモデル入力を保ち、承�
   expect(createdRooms).toHaveLength(1);
   await page.getByRole('button', { name: '共有ダイアログを閉じる', exact: true }).click();
 });
-test('共同編集を開始しても画面内に残る未保存の図面を離脱警告で保護する', async ({ page }) => {
+
+test('編集済みの図面は3Dにも反映し、未対応の形状共有を拒否して図面を保護する', async ({ page }) => {
+  const createdRooms = [];
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      try {
+        const parsed = JSON.parse(String(message));
+        if (parsed.action === 'createRoom') createdRooms.push(parsed);
+      } catch {
+        // HTTP互換応答など、JSON以外のメッセージは監視対象にしない。
+      }
+      server.send(message);
+    });
+  });
   await page.goto('/planner');
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
-  await pickEditPoint(page, [1, 1]); await pickEditPoint(page, [7, 1]);
+  await pickEditPoint(page, [.3, 1]); await pickEditPoint(page, [.3, 3]);
   await enterLayout(page);
+  const posts = [];
+  page.on('request', request => { if(request.method() === 'POST' && request.url().endsWith('/api/rooms')) posts.push(request.url()); });
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
-  await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
+  await expect(page.getByRole('alert')).toContainText('取り込んだ間取りの共有はまだ利用できません');
+  expect(posts).toEqual([]);
+  expect(createdRooms).toEqual([]);
   expect(await page.evaluate(() => {
     const event = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event); return event.defaultPrevented;
