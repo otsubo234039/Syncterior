@@ -1,6 +1,6 @@
 import React from 'react';
 import { polygonArea, wallLength } from '../utils/floor-plan';
-import { roomLabelPoint } from '../utils/drawing-annotations';
+import { roomLabelLayout } from '../utils/room-label';
 
 export function DrawingAnnotations({ plan, visible, selected, onSelect, interactive, fontSize, layer }) {
   const annotations = plan.annotations ?? { rooms: [], dimensions: [] };
@@ -16,13 +16,15 @@ export function DrawingAnnotations({ plan, visible, selected, onSelect, interact
   } : { pointerEvents: 'none' };
   return <g className="drawing-annotations">
     {layer === 'rooms' && (visible.names || visible.areas) && annotations.rooms.map((room, i) => {
-      const [x, y] = roomLabelPoint(room.points);
+      const areaText = visible.areas ? `${polygonArea(room.points).toFixed(2)} m²` : '';
+      const layout = roomLabelLayout(room.points, visible.names ? room.name : '', fontSize, areaText);
+      const [x, y] = layout.point;
       return <g key={room.id} {...props('rooms', room.id, `部屋${i + 1}：${room.name}を選択`)}>
         <polygon points={room.points.map(p => p.join(',')).join(' ')} fill="#5b8f78" fillOpacity=".09"
           stroke={selected?.annotationId === room.id ? '#b85320' : '#5b8f78'} strokeWidth="1.5" strokeDasharray="5 3" vectorEffect="non-scaling-stroke" />
-        <text strokeWidth={fontSize * .18} className="drawing-annotation-label room-name-label" x={x} y={y} fontSize={fontSize} textAnchor="middle" pointerEvents="none">
-          {visible.names && <tspan x={x}>{room.name.length > 16 ? `${room.name.slice(0, 16)}…` : room.name}</tspan>}
-          {visible.areas && <tspan x={x} dy={visible.names ? '1.3em' : 0}>{polygonArea(room.points).toFixed(2)} m²</tspan>}
+        <text strokeWidth={layout.fontSize * .18} className="drawing-annotation-label room-name-label" x={x} y={y} fontSize={layout.fontSize} textAnchor="middle" pointerEvents="none" aria-label={`${room.name} ${areaText}`}>
+          {visible.names && <tspan x={x} dy={layout.areaText ? "-.35em" : ".35em"}>{layout.name}</tspan>}
+          {layout.areaText && <tspan x={x} dy={visible.names ? '1.3em' : '.35em'}>{layout.areaText}</tspan>}
         </text>
       </g>;
     })}
