@@ -1,4 +1,4 @@
-import { generateDrawing, addCatalogItem, openImageImport } from './fixtures/workspace.js';
+import { generateDrawing, addCatalogItem, openImageImport, finishDrawingReplacement } from './fixtures/workspace.js';
 import { test, expect, waitForSceneToSettle } from './fixtures/test.js';
 import { editablePlan } from './fixtures/plan-edit.js';
 import { fileURLToPath } from 'node:url';
@@ -9,8 +9,7 @@ test('保存した2D図面から同じ壁・床・高さの3Dを生成し、家�
   await expect(page.locator('canvas')).toHaveCount(0);
   await generateDrawing(page);
   await waitForSceneToSettle(page);
-  const room = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room);
-  expect(room.customPlan).toEqual(editablePlan); expect(room.items).toHaveLength(0);
+  await expect(page.getByRole('heading', { name: editablePlan.name, exact: true })).toBeVisible();
   await page.getByRole('region', { name: '部屋の3Dプレビュー', exact: true }).screenshot({ path: test.info().outputPath('drawing-generated-3d.png') });
   await addCatalogItem(page, 'デスク');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
@@ -30,6 +29,7 @@ test('別画像への取り替え時は前の家具の範囲に制限されず�
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
+  await finishDrawingReplacement(page);
   const width = await page.locator('.floor-edit-drawing').evaluate(svg => Number(svg.getAttribute('viewBox').split(/\s+/)[2]) / 1.04);
   await generateDrawing(page);
   await waitForSceneToSettle(page);

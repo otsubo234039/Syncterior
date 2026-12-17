@@ -234,4 +234,3 @@ export function createRoomSession({ api, initialRoom, roomId = null, onRoomChang
     },
   };
 }
-

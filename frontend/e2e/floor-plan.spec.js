@@ -1,4 +1,4 @@
-import { generateDrawing, reloadLayout, openImageImport, convertAndPreview } from './fixtures/workspace.js';
+import { generateDrawing, reloadLayout, openImageImport, convertAndPreview, finishDrawingReplacement, acceptChange } from './fixtures/workspace.js';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { isFloorPlan, wallLength } from '../src/features/room-planner/utils/floor-plan.js';
@@ -46,11 +46,12 @@ test('部屋の帖数で縦横比を保って概算補正し、再適用・換�
   expect(await storage(page)).toBeNull();
   expect(await page.evaluate(() => localStorage.getItem('syncterior.drawing'))).toBeNull();
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.drawing')));
   expect(saved.plan.w).toBeCloseTo(first.w, 8);
   expect(saved.plan.d).toBeCloseTo(first.d, 8);
-  expect(await storage(page)).toBeNull();
+  expect((await storage(page)).room.customPlan).toEqual(saved.plan);
   await generateDrawing(page);
   expect((await storage(page)).room.customPlan).toEqual(saved.plan);
   await reloadLayout(page);
@@ -126,7 +127,7 @@ for (const [name, file] of [['白黒図面', 'monochrome'], ['着色図面', 'co
     await expect(createButton).toBeEnabled();
     await createButton.click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.locator('.sharing-notice')).toHaveCount(0);
+    await expect(page.getByRole('dialog').getByRole('alert')).toContainText('取り込んだ間取りの共有はまだ利用できません');
     await page.keyboard.press('Escape');
   });
 }
@@ -149,6 +150,7 @@ test('不正な画像と中止後の再解析を処理し、既存の配置を�
   await page.unroute(/opencv[^/]*\.js/);
   await blocked?.abort().catch(() => {});
   await input.setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/colored.jpg', import.meta.url)));
+  await acceptChange(page, '画像を切り替える');
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
 });
 

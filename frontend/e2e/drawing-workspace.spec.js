@@ -1,5 +1,10 @@
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { test, expect } from './fixtures/test.js';
 import { seedEditablePlan, editDrawing } from './fixtures/plan-edit.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(plan => { if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })); }, newDrawing());
+});
 
 const view = page => editDrawing(page).getAttribute('viewBox');
 const fits = async page => {

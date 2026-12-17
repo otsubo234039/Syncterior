@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { test, expect } from './fixtures/test.js';
-import { openImageImport } from './fixtures/workspace.js';
+import { openImageImport, finishDrawingReplacement } from './fixtures/workspace.js';
 import { editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
 import { trackRoomNameOcr,ocrCalls } from './fixtures/room-name-ocr.js';
 
@@ -16,6 +16,7 @@ for (const [file, width, height, box, name, prefetched] of [
   await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
   if(prefetched)await expect.poll(()=>page.evaluate(()=>window.__roomOcr.results.filter(result=>result.type==='predict').length)).toBe(1);
   await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   await page.getByRole('button',{name:'輪郭を描き直す',exact:true}).click();
   const [w,d]=await editDrawing(page).locator('image').evaluate(node=>[Number(node.getAttribute('width')),Number(node.getAttribute('height'))]);

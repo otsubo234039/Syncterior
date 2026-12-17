@@ -5,7 +5,7 @@ import { readFloorPlanImage, recognizeFloorPlan } from '../utils/floor-plan-imag
 import { fullImageCrop } from '../utils/floor-plan-image-crop';
 import { ImageAnalysisCrop } from './image-analysis-crop';
 
-export function FloorPlanImporter({ customPlan, sourceImage, generation, onImageRequest, isImageRequestCurrent, onNewImage, onImageAnalyzed, onSelectionChange, convertToDrawing, disabled }) {
+export function FloorPlanImporter({ customPlan, sourceImage, generation, importing = false, onImageRequest, isImageRequestCurrent, onNewImage, onImageAnalyzed, onSelectionChange, convertToDrawing, disabled }) {
   const [draft, setDraft] = useState(customPlan);
   const [image, setImage] = useState(null);
   const [scope, setScope] = useState('all');
@@ -39,8 +39,8 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
   const request = useRef(null), dragging = useRef(null), suppressClick = useRef(false);
   const newDocument = useRef(false);
   useEffect(() => {
-    // 新しい画像の読み込みで親の旧図面を消しても、その画像の解析は継続する。
-    if (!customPlan) return;
+    // 変換を確定するまで、現在の図面の編集と画像解析を独立して維持する。
+    if (!customPlan || importing) return;
     request.current?.abort(); releaseDrag(); setBusy(false);
     setSelection(null); selectionChange.current?.(false);
     if (sourceImage?.preview !== image?.preview) setSource(null);
@@ -48,7 +48,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
     setClosed(false);
     setError(''); setMessage('');
     newDocument.current = false;
-  }, [customPlan, sourceImage, generation]);
+  }, [customPlan, sourceImage, generation, importing]);
   useEffect(() => () => { request.current?.abort(); releaseDrag(); selectionChange.current?.(false); }, []);
   useEffect(() => { if (disabled) { request.current?.abort(); releaseDrag(); setBusy(false); } }, [disabled]);
 
@@ -86,7 +86,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
         if (controller.signal.aborted) return;
         setSource({ file, image: selection?.image ?? nextImage, crop: crop ?? { ...fullImageCrop } });
         setSelection(null); selectionChange.current?.(false);
-        newDocument.current = !onNewImage;
+        newDocument.current = true;
         setImage(nextImage); setDraft(null); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null);
         setClosed(false);
       }
