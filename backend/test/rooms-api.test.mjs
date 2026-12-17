@@ -90,14 +90,14 @@ test("ふつうの家具どうしが重なった部屋は 400 で断る", async 
   assert.match(res.json.error, /家具の配置が不正です/);
 });
 
-test("図面で描いた間取り(custom)は 400 で、準備中と伝える", async () => {
+test("図面で描いた間取り(custom)なのに customPlan がないと 400", async () => {
   const { create } = setup();
   const res = await create({ planKey: "custom", items: [] });
   assert.equal(res.statusCode, 400);
-  assert.match(res.json.error, /図面で描いた間取りの共有は準備中です/);
+  assert.match(res.json.error, /customPlan が必要です/);
 });
 
-test("共有できない家具(仕切り壁)は 400 で断る", async () => {
+test("プリセットの間取りに仕切り壁は置けない(400)", async () => {
   const { create } = setup();
   const res = await create({ planKey: "studio", items: [{ ...table, id: "p-1", type: "partition" }] });
   assert.equal(res.statusCode, 400);
@@ -281,4 +281,120 @@ test("卓上家具でないもの(ソファ)はテーブルと重ねて置けな
   const { create } = setup();
   const res = await create({ planKey: "family", items: [lowTable, { ...sofa, x: 0, z: 0 }] });
   assert.equal(res.statusCode, 400);
+});
+
+// ---- 2026-12-16: 図面で描いた間取り(custom)の共有(BE-11 のサーバー側)----
+// 6m × 4m の長方形の部屋。座標は図面の左上が (0, 0)、家具の x / z は部屋の中心が原点。
+const drawnPlan = {
+  version: 1,
+  name: "テストの部屋",
+  w: 6,
+  d: 4,
+  h: 2.4,
+  wallThickness: 0.12,
+  floors: [{ id: "floor-1", kind: "room", points: [[0, 0], [6, 0], [6, 4], [0, 4]] }],
+  walls: [
+    { id: "wall-n", start: [0, 0], end: [6, 0], openings: [] },
+    { id: "wall-e", start: [6, 0], end: [6, 4], openings: [{ id: "win-1", kind: "window", offset: 1, width: 1.2, bottom: 0.9, height: 1.1 }] },
+    { id: "wall-s", start: [6, 4], end: [0, 4], openings: [{ id: "door-1", kind: "door", offset: 0.5, width: 0.8, bottom: 0, height: 2 }] },
+    { id: "wall-w", start: [0, 4], end: [0, 0], openings: [] },
+  ],
+  annotations: { rooms: [{ id: "room-1", name: "LDK", points: [[0, 0], [6, 0], [6, 4], [0, 4]] }], dimensions: [] },
+};
+const partition = { id: "part-1", type: "partition", name: "仕切り壁", wallBacked: true, w: 2.4, d: 0.12, h: 2.4, color: "#ece5d8", x: 1.5, z: 0, rot: Math.PI / 2 };
+
+test("図面の間取りで部屋を作ると 201 で、customPlan も保存されて取得で返る", async () => {
+  const { create, get } = setup();
+  const created = await create({ planKey: "custom", customPlan: drawnPlan, items: [sofa], memo: "図面から" });
+  assert.equal(created.statusCode, 201);
+  assert.deepEqual(created.json.customPlan, drawnPlan);
+  const res = await get(created.json.id);
+  assert.deepEqual(res.json, created.json);
+});
+
+test("プリセットの間取りのスナップショットには customPlan が付かない", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", items: [sofa] });
+  assert.equal(res.statusCode, 201);
+  assert.equal("customPlan" in res.json, false);
+});
+
+test("プリセットの間取りに customPlan を付けると 400", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "studio", customPlan: drawnPlan, items: [] });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /customPlan は送れません/);
+});
+
+test("形がおかしい図面(壁が図面の外に出ている)は 400", async () => {
+  const { create } = setup();
+  const broken = { ...drawnPlan, walls: [...drawnPlan.walls, { id: "wall-x", start: [1, 1], end: [9, 1], openings: [] }] };
+  const res = await create({ planKey: "custom", customPlan: broken, items: [] });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /間取りの形が不正です/);
+});
+
+test("図面に知らない項目が付いていたら 400(黙って保存しない)", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "custom", customPlan: { ...drawnPlan, secret: 1 }, items: [] });
+  assert.equal(res.statusCode, 400);
+});
+
+test("大きすぎる図面(JSON で 100,000 文字より多い)は、形を確かめる前に 400", async () => {
+  const { create } = setup();
+  const huge = { ...drawnPlan, walls: [...drawnPlan.walls, ...Array.from({ length: 2000 }, (_, i) => ({ id: `wall-extra-${i}`, start: [0.5, 0.5], end: [1.5, 0.5], openings: [] }))] };
+  assert.ok(JSON.stringify(huge).length > 100_000);
+  const res = await create({ planKey: "custom", customPlan: huge, items: [] });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /大きすぎます/);
+});
+
+test("図面の部屋からはみ出す家具は 400", async () => {
+  const { create } = setup();
+  const res = await create({ planKey: "custom", customPlan: drawnPlan, items: [{ ...sofa, x: 2.9 }] });
+  assert.equal(res.statusCode, 400);
+  assert.match(res.json.error, /家具の配置が不正です/);
+});
+
+test("change-plan でプリセットから図面の間取りに変えると customPlan が保存され、planVersion が上がる", async () => {
+  const { create, op, get } = setup();
+  const { id } = (await create({ planKey: "studio", items: [] })).json;
+  const res = await op(id, { type: "change-plan", planKey: "custom", customPlan: drawnPlan, items: [sofa] });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.json.planKey, "custom");
+  assert.equal(res.json.planVersion, 1);
+  assert.deepEqual(res.json.customPlan, drawnPlan);
+  assert.deepEqual((await get(id)).json, res.json);
+});
+
+test("change-plan で図面からプリセットに戻すと customPlan は消える", async () => {
+  const { create, op, db } = setup();
+  const { id } = (await create({ planKey: "custom", customPlan: drawnPlan, items: [] })).json;
+  const res = await op(id, { type: "change-plan", planKey: "studio", items: [sofa] });
+  assert.equal(res.statusCode, 200);
+  assert.equal("customPlan" in res.json, false);
+  assert.equal("customPlan" in db.rows.get(id), false);
+});
+
+test("図面の間取りで仕切り壁を足すと壁が増え、消すと壁も消える", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "custom", customPlan: drawnPlan, items: [] })).json;
+  const added = await op(id, { type: "add", item: partition });
+  assert.equal(added.statusCode, 200);
+  const wallItem = added.json.items.find((i) => i.id === "part-1");
+  assert.equal(wallItem.wallId, "wall-part-1");
+  assert.equal(added.json.customPlan.walls.length, 5);
+  const removed = await op(id, { type: "remove", id: "part-1" });
+  assert.equal(removed.json.customPlan.walls.length, 4);
+  assert.equal(removed.json.items.length, 0);
+});
+
+test("図面の間取りでも家具の移動ができる", async () => {
+  const { create, op } = setup();
+  const { id } = (await create({ planKey: "custom", customPlan: drawnPlan, items: [sofa] })).json;
+  const res = await op(id, { type: "update", id: "sofa-1", patch: { x: 1, z: 0.5 } });
+  assert.equal(res.statusCode, 200);
+  const moved = res.json.items.find((i) => i.id === "sofa-1");
+  assert.equal(moved.x, 1);
+  assert.equal(moved.z, 0.5);
 });
