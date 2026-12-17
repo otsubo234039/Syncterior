@@ -4,15 +4,20 @@ APIや永続保存など、サーバー側の実装を配置するディレク�
 
 実装項目・未決定事項・完了条件は[バックエンド未実装項目・引き継ぎ](docs/implementation-backlog.md)を参照してください。実装や仕様変更時には、この一覧も更新します。各項目の実装Issueも同じ一覧で追跡し、新たなバックエンド対応が必要と判明した場合は既存Issueを確認して不足分を起票します。
 
-## 共同編集API（/rooms）
+## 共同編集API（/rooms とWebSocket）
 
-部屋の作成・取得・操作を受け付けるREST APIです。AWS上で動いているLambda関数のコードを`src/`に置いています。仕様は[共同編集APIの接続仕様](../frontend/docs/collaboration-api.md)です。
+部屋の作成・取得・操作を受け付けるAPIです。REST（`/rooms`）とWebSocketの2つの入口があり、部屋の中身の処理（`src/index.mjs`の`makeRoomService`）は共通です。AWS上で動いているLambda関数のコードを`src/`に置いています。仕様は[共同編集APIの接続仕様](../frontend/docs/collaboration-api.md)です。
+
+本番の画面（#154以降）はWebSocketだけを使います。RESTはテスト・確認用に残しています。
 
 | 部品 | 名前・設定 |
 | --- | --- |
 | API Gateway（REST） | `syncterior-api`のステージ`dev`。`POST /rooms`、`GET /rooms/{id}`、`POST /rooms/{id}/operations`（すべてLambdaプロキシ統合、認可なし） |
 | Lambda | `syncterior-api-rooms`（Node.js 22.x、メモリ256MB、タイムアウト10秒、環境変数`TABLE_NAME=syncterior-rooms`） |
-| DynamoDB | `syncterior-rooms`（パーティションキー`id`、オンデマンド）。部屋1つを1行に保存し、家具とメモも同じ行に入れる |
+| API Gateway（WebSocket） | `syncterior-websocket`（`zo813pr2c7`）のステージ`dev`。ルート選択式`$request.body.action`。`$connect`・`$disconnect`・`createRoom`・`joinRoom`・`sendOperation`・`ping`（`$connect`の認可なし） |
+| Lambda（WebSocket） | `syncterior-ws-handler`（すべてのルート）。接続・配信・人数通知は`src/ws-handler.mjs`、部屋の中身はRESTと同じ処理 |
+| DynamoDB | `syncterior-rooms`（パーティションキー`id`、オンデマンド）。部屋1つを1行に保存し、家具とメモも同じ行に入れる。RESTとWebSocketで同じ表 |
+| DynamoDB（接続） | `syncterior-connections`（パーティションキー`connectionId`、インデックス`roomId-index`）。WebSocketの接続と、入っている部屋 |
 | リージョン | 大阪（ap-northeast-3） |
 
 できること:
@@ -22,11 +27,13 @@ APIや永続保存など、サーバー側の実装を配置するディレク�
 - 操作IDによる再送の重複排除、`planVersion`が古い操作は409と最新のsnapshotを返す
 - 入力の形はZodで検証し、知らない項目は400で断る。家具の重なり・壁付けなどの決まりはフロントと同じ判定（`src/room-rules.mjs`）を使う
 - 図面で描いた間取りは、作成と`change-plan`で形（`customPlan`）を受け取り、同じ行に保存してsnapshotで返す。形の確かめはフロントと同じ`isFloorPlan`・`isRoomLayout`。`customPlan`はJSONで100,000文字まで（DynamoDBの1行400KB・WebSocketの1通128KBに収めるため。取込図面の例は約6,000文字）。仕切り壁（`partition`・`doorwall`）の追加・削除で壁も増減する
-- 許可するオリジンは`https://syncterior.vercel.app`と`http://localhost:5173`
+- 許可するオリジンは`https://syncterior.vercel.app`と`http://localhost:5173`（REST）
+- WebSocketでは、`createRoom`・`joinRoom`・`sendOperation`の返事を`{type: "response", requestId, data}`、失敗を`{type: "error", requestId, status, error, snapshot?}`で返し、同じ部屋のほかの人へ`state`、全員へ`presence`（人数）を送る。もういない接続（410）は接続の表から消す
 
 まだできないこと:
 
-- 図面で描いた間取りの共有（BE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)）は、サーバー側の検証と保存だけ実装済み（2026-12-16）。フロントの共有ガード（`room-sharing.jsx`・`room-session.js`・`room-state.js`の`isRoomSnapshot`）を外す作業と、WebSocketのサーバーでの保存・配信は未対応
+- 図面で描いた間取りの共有（BE-11 / [#43](https://github.com/otsubo234039/Syncterior/issues/43)）は、サーバー側（RESTとWebSocket）の検証・保存・配信だけ実装済み（2026-12-16）。フロントの共有ガード（`room-sharing.jsx`・`room-session.js`・`room-state.js`の`isRoomSnapshot`）を外す作業は未対応
+- WebSocketの接続時のログイン確認（オーソライザー）はない
 - 取り込んだ家具（`model`）は受け付けない
 - リアルタイム配信（`/rooms/{id}/events`）はこのLambdaにはない。WebSocketでの配信はBE-05
 - ログイン必須・作成者だけ編集などの権限はBE-07で方針待ち。今は部屋のIDを知っていれば誰でも読み書きできる
@@ -58,11 +65,11 @@ Windowsで`npm`が使えない場合は`npm.cmd`を使います。`npm test`はA
 GitHubにpushしてもLambdaは自動では更新されません（BE-08で自動化を検討）。手で更新する手順:
 
 1. `cd backend`で`npm ci --omit=dev`を実行し、`node_modules`を`zod`だけにする
-2. `src/index.mjs`、`src/room-rules.mjs`、`package.json`、`package-lock.json`、`node_modules/`をzipにまとめる。`index.mjs`がzipの一番上に来るようにする（`src/`フォルダごと入れない）
-3. AWSコンソールのLambda `syncterior-api-rooms`で「更新 ▼ → .zip ファイルから更新」。zipから更新した場合はDeployは不要
+2. `src/index.mjs`、`src/ws-handler.mjs`、`src/room-rules.mjs`、`package.json`、`package-lock.json`、`node_modules/`をzipにまとめる。`index.mjs`がzipの一番上に来るようにする（`src/`フォルダごと入れない）。Windowsなら`tar.exe -a -cf ..\..\rooms.zip -C src index.mjs ws-handler.mjs room-rules.mjs -C .. package.json package-lock.json node_modules`
+3. **同じzip**を、AWSコンソールのLambda `syncterior-api-rooms`（REST）と`syncterior-ws-handler`（WebSocket）の両方で「更新 ▼ → .zip ファイルから更新」。`index.mjs`の`handler`が、届いたイベントに`connectionId`があればWebSocket、なければRESTとして処理する。zipから更新した場合はDeployは不要
 4. 更新前に「ダウンロード ▼ → ファンクションコード .zip をダウンロード」で今のコードを保存しておくと、同じ方法で元に戻せる
 
-AWSのLambda実行環境（Node.js 22.x）には`@aws-sdk`が含まれているため、zipには入れません（`devDependencies`はテスト用）。
+AWSのLambda実行環境（Node.js 22.x）には`@aws-sdk`（`client-apigatewaymanagementapi`を含む）が含まれているため、zipには入れません（`devDependencies`はテスト用）。表の名前は環境変数`TABLE_NAME`、なければ`ROOMS_TABLE`、なければ`syncterior-rooms`を使います。
 
 ## その他
 

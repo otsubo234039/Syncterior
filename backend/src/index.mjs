@@ -1,8 +1,12 @@
-// Syncterior 共同編集 API(REST)
+// Syncterior 共同編集 API(REST と WebSocket の両方)
 // 仕様: frontend/docs/collaboration-api.md
-//   POST /rooms                  部屋を作る
-//   GET  /rooms/{id}             部屋を取得する
-//   POST /rooms/{id}/operations  操作を1つ適用する
+//   REST(Lambda syncterior-api-rooms):
+//     POST /rooms                  部屋を作る
+//     GET  /rooms/{id}             部屋を取得する
+//     POST /rooms/{id}/operations  操作を1つ適用する
+//   WebSocket(Lambda syncterior-ws-handler、接続・配信は ws-handler.mjs):
+//     createRoom / joinRoom / sendOperation で、下の同じ処理(makeRoomService)を使う
+// どちらの Lambda にも同じ zip を上げる。handler が届いたイベントを見て振り分ける。
 // 部屋1つを DynamoDB の1行として保存し、revision を使った条件付き書き込みで
 // 同時に更新しても変更が消えないようにしている。
 //
@@ -18,6 +22,11 @@
 //   - 形の確かめは、フロントと同じ isFloorPlan / isRoomLayout(room-rules.mjs)を使う
 //   - 仕切り壁(partition / doorwall)と、その項目(wallBacked / wallId)を受け付ける
 //   - customPlan は JSON で 100,000 文字まで(DynamoDB の 1 行 400KB・WebSocket の 1 通 128KB に収めるため)
+//
+// 2026-12-16 版その 2: WebSocket(大坪さんの syncterior-ws-handler)からも同じ処理を使う
+//   - 部屋の作成・取得・操作の適用を makeRoomService にまとめ、REST と WebSocket で共有する
+//   - WebSocket 側の接続・配信・人数通知は ws-handler.mjs(大坪さんの版をもとに移した)
+//   - 表の名前は TABLE_NAME → ROOMS_TABLE → syncterior-rooms の順に使う
 import { randomBytes } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
@@ -36,7 +45,7 @@ import {
   plans,
 } from "./room-rules.mjs";
 
-const TABLE = process.env.TABLE_NAME;
+const TABLE = process.env.TABLE_NAME || process.env.ROOMS_TABLE || "syncterior-rooms";
 
 // ---- CORS(許可するオリジンだけに返す) ----
 const ALLOWED_ORIGINS = [
@@ -176,10 +185,10 @@ const CommandSchema = z.object({
   operation: OperationSchema,
 });
 
-const ROOM_ID = /^[a-zA-Z0-9_-]{32}$/;
+export const ROOM_ID = /^[a-zA-Z0-9_-]{32}$/;
 
 // ---- 共通の部品 ----
-class HttpError extends Error {
+export class HttpError extends Error {
   constructor(status, message, extra = {}) {
     super(message);
     this.status = status;
@@ -215,13 +224,15 @@ const isSharedSnapshot = (value) =>
 
 const LAYOUT_ERROR = "家具の配置が不正です(重なっている、部屋からはみ出している、など)";
 
-const parseBody = (event, schema) => {
-  let input;
+const parseJson = (text) => {
   try {
-    input = JSON.parse(event.body ?? "{}");
+    return JSON.parse(text ?? "{}");
   } catch {
     throw new HttpError(400, "JSON の形式が正しくありません");
   }
+};
+
+const parseInput = (input, schema) => {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
     const first = parsed.error.issues[0];
@@ -230,16 +241,19 @@ const parseBody = (event, schema) => {
   return parsed.data;
 };
 
-// ---- 本体 ----
-export const makeHandler = (send) => {
+// ---- 部屋の処理(REST と WebSocket で共通)----
+// どれも、うまくいけばスナップショットを返し、だめなら HttpError を投げる。
+export const makeRoomService = (send) => {
+  const NOT_FOUND = "部屋が見つかりません。リンクを確認してください。";
   const getRoom = async (id) => {
+    if (typeof id !== "string" || !ROOM_ID.test(id)) throw new HttpError(404, NOT_FOUND);
     const out = await send(new GetCommand({ TableName: TABLE, Key: { id }, ConsistentRead: true }));
-    if (!out.Item) throw new HttpError(404, "部屋が見つかりません。リンクを確認してください。");
+    if (!out.Item) throw new HttpError(404, NOT_FOUND);
     return out.Item;
   };
 
-  const createRoom = async (event) => {
-    const { planKey, customPlan, items, memo = "" } = parseBody(event, CreateRoomSchema);
+  const createRoom = async (input) => {
+    const { planKey, customPlan, items, memo = "" } = parseInput(input, CreateRoomSchema);
     const now = new Date().toISOString();
     const room = {
       id: randomBytes(24).toString("base64url"), // 32 文字の推測できない ID
@@ -262,17 +276,17 @@ export const makeHandler = (send) => {
         ConditionExpression: "attribute_not_exists(id)",
       })
     );
-    return [201, toSnapshot(room)];
+    return toSnapshot(room);
   };
 
-  const applyCommand = async (event, roomId) => {
-    const command = parseBody(event, CommandSchema);
+  const applyCommand = async (roomId, input) => {
+    const command = parseInput(input, CommandSchema);
     // 他の人と同時に書き込んで負けたら、読み直してやり直す(最大5回)
     for (let attempt = 0; attempt < 5; attempt++) {
       const room = await getRoom(roomId);
 
       // 同じ操作 ID の再送は、二重に適用せずに今の状態を返す
-      if (room.appliedOperationIds.includes(command.id)) return [200, toSnapshot(room)];
+      if (room.appliedOperationIds.includes(command.id)) return toSnapshot(room);
 
       // 古い間取りに対する操作は適用しない
       if (command.planVersion !== room.planVersion) {
@@ -317,7 +331,7 @@ export const makeHandler = (send) => {
             ExpressionAttributeValues: { ":r": room.revision },
           })
         );
-        return [200, toSnapshot(next)];
+        return toSnapshot(next);
       } catch (e) {
         if (e.name !== "ConditionalCheckFailedException") throw e;
         // 他の人が先に書いた。ループの先頭で読み直す
@@ -325,6 +339,17 @@ export const makeHandler = (send) => {
     }
     throw new HttpError(503, "混み合っています。しばらくしてから再試行してください。");
   };
+
+  return {
+    createRoom,
+    getSnapshot: async (id) => toSnapshot(await getRoom(id)),
+    applyCommand,
+  };
+};
+
+// ---- REST の入口 ----
+export const makeHandler = (send) => {
+  const rooms = makeRoomService(send);
 
   return async (event) => {
     const headers = corsHeaders(event);
@@ -345,11 +370,11 @@ export const makeHandler = (send) => {
 
       switch (route) {
         case "POST /rooms":
-          return reply(...(await createRoom(event)));
+          return reply(201, await rooms.createRoom(parseJson(event.body)));
         case "GET /rooms/{id}":
-          return reply(200, toSnapshot(await getRoom(roomId)));
+          return reply(200, await rooms.getSnapshot(roomId));
         case "POST /rooms/{id}/operations":
-          return reply(...(await applyCommand(event, roomId)));
+          return reply(200, await rooms.applyCommand(roomId, parseJson(event.body)));
         default:
           throw new HttpError(404, "対応していないパスです");
       }
@@ -361,5 +386,17 @@ export const makeHandler = (send) => {
   };
 };
 
+// ---- Lambda の入口 ----
+// WebSocket のイベントには requestContext.connectionId がある。なければ REST。
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
-export const handler = makeHandler((command) => ddb.send(command));
+const send = (command) => ddb.send(command);
+const restHandler = makeHandler(send);
+let wsHandler;
+export const handler = async (event) => {
+  if (event?.requestContext?.connectionId) {
+    // WebSocket 用の部品は、WebSocket の Lambda で呼ばれたときだけ読み込む
+    wsHandler ??= await (await import("./ws-handler.mjs")).makeDefaultWsHandler(makeRoomService(send), send);
+    return wsHandler(event);
+  }
+  return restHandler(event);
+};
