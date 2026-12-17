@@ -119,6 +119,20 @@ test('斜めの壁でも回転した家具の接線方向の移動量を維持�
   assert.ok(Math.abs((next.x+next.z)-.2)<1e-6);
   assert.ok(constrainFurnitureToRoom(next,value.customPlan));
 });
+test('色だけの変更は卓上家具のスナップ再評価で拒否しない', () => {
+  // 棚の天板上の置き時計は、色変更時のスナップ再評価で棚の中段へ移され、
+  // 同じ段の本と干渉して拒否されていた。色・種類の変更は配置に影響しない。
+  const shelf = { id: 'shelf-1', type: 'shelf', name: '棚', surface: true, w: .9, d: .35, h: 1.8, color: '#a9825a', x: 0, z: 0, rot: 0 };
+  const books = { id: 'books-1', type: 'books', name: '本', tabletop: true, w: .2, d: .2, h: .14, color: '#ffffff', x: .25, z: 0, rot: 0 };
+  const clock = { id: 'clock-1', type: 'clock', name: '時計', tabletop: true, w: .16, d: .1, h: .2, color: '#abcdef', x: .35, z: 0, rot: 0 };
+  const value = { planKey: 'studio', items: [shelf, books, clock] };
+  assert.ok(isRoomLayout(value));
+  const next = applyRoomOperation(value, { type: 'update', id: 'clock-1', patch: { color: '#123456' } });
+  assert.equal(next.items.find(item => item.id === 'clock-1').color, '#123456');
+  const variant = applyRoomOperation(value, { type: 'update', id: 'clock-1', patch: { variant: 'x' } });
+  assert.equal(variant.items.find(item => item.id === 'clock-1').variant, 'x');
+});
+
 test('壁の角で接触を続けても中央へ移さず、両方の壁と床に収める',()=>{
   const value=room();
   value.customPlan.walls.push({id:'horizontal',start:[0,4],end:[4,4],openings:[]});

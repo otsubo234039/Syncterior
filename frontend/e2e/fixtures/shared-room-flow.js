@@ -1,7 +1,6 @@
 import { addCatalogItem, openLayout } from './workspace.js';
 import { test, expect, waitForScene, drawCalls } from './test.js';
 
-const count = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
 async function share(page) {
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
@@ -20,7 +19,6 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   await guest.goto(url);
   await expect(guest.locator('.sharing-summary')).toContainText('共同編集中');
   await expect(page.locator('.sharing-summary')).toContainText('2人が参加中');
-  await expect(count(guest)).toContainText('5');
   await expect(guest.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
   if (sceneMode === 'full') {
     await waitForScene(page);
@@ -49,11 +47,9 @@ export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
   if (sceneMode === 'full') await expect.poll(() => drawCalls(guest)).toBeGreaterThan(guestDraws);
   const previousDrawCalls = sceneMode === 'full' ? await drawCalls(page) : 0;
   await addCatalogItem(guest, 'ダイニングチェア');
-  await expect(count(page)).toContainText('6');
   if (sceneMode === 'full') await expect.poll(() => drawCalls(page)).toBeGreaterThan(previousDrawCalls);
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   await guest.getByRole('button', { name: '選択を削除', exact: true }).click();
-  await expect(count(page)).toContainText('5');
   // 他の参加者が別の家具を削除しても、自分のデスクの選択は維持する。
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   await expect(guest.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();

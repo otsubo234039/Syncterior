@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { catalog, categories } from '../../data/catalog.js';
 import { isRoomLayout } from '../room-state.js';
-import { furnitureRectanglesOverlap, snapFurnitureToSurface } from '../floor-plan-furniture.js';
+import { furnitureRectanglesOverlap, furnitureSupport, snapFurnitureToSurface } from '../floor-plan-furniture.js';
 
 test('カタログの全アイテムがカテゴリ・寸法・色を持ち、家具レイアウトとして受理される', () => {
   assert.ok(catalog.length > 0);
@@ -56,6 +56,26 @@ test('卓上家具は天板の端に重なる位置からでも外形が収ま�
   assert.equal(furnitureRectanglesOverlap(table, snapped, [table, snapped]), false);
   const far = { ...lamp, x: 2 };
   assert.equal(snapFurnitureToSurface(far, [table]), null);
+});
+
+test('棚の段に卓上家具を置け、段ごとの高さで干渉を分ける', () => {
+  const shelf = { id: 'shelf-1', type: 'shelf', name: '棚', surface: true, w: .9, d: .35, h: 1.8, color: '#a9825a', x: 0, z: 0, rot: 0 };
+  const book = { id: 'book-1', type: 'books', name: '本', tabletop: true, w: .3, d: .24, h: .14, color: '#ffffff', x: 0, z: 0, rot: 0, shelfLevel: 0 };
+  const items = [shelf, book];
+  const support = furnitureSupport(book, [shelf]);
+  assert.equal(support.tierIndex, 0);
+  assert.ok(Math.abs(support.h - 1.8 / 5) < 1e-9);
+  assert.equal(furnitureRectanglesOverlap(shelf, book, items), false);
+  assert.ok(isRoomLayout({ planKey: 'studio', items }));
+  const sameTier = { ...book, id: 'book-2', x: .1 };
+  assert.equal(furnitureRectanglesOverlap(book, sameTier, [shelf, book, sameTier]), true);
+  const upperTier = { ...book, id: 'book-3', shelfLevel: 1 };
+  assert.equal(furnitureRectanglesOverlap(book, upperTier, [shelf, book, upperTier]), false);
+  const top = { ...book, id: 'book-4', shelfLevel: -1 };
+  assert.equal(furnitureSupport(top, [shelf]).h, 1.8);
+  const unset = { ...book, id: 'book-5' };
+  delete unset.shelfLevel;
+  assert.equal(furnitureSupport(unset, [shelf]).tierIndex, 0);
 });
 
 test('通常の家具同士は従来どおり重なりを拒否する', () => {

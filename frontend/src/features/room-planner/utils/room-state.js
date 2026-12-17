@@ -59,6 +59,17 @@ export function applyRoomOperation(room, operation) {
     }
     case 'update':
     case 'rotate': {
+      // 色・種類だけの変更は配置に影響しない。卓上家具のスナップ再評価で
+      // 衝突扱いになり色変更が拒否されるのを防ぐため、そのまま適用する。
+      if (operation.type === 'update') {
+        const patch = operation.patch ?? {};
+        if (Object.keys(patch).length > 0
+          && Object.keys(patch).every(key => key === 'color' || key === 'variant')
+          && room.items.some(item => item.id === operation.id)) {
+          return { ...room, items: room.items.map(item =>
+            item.id === operation.id ? { ...item, ...patch } : item) };
+        }
+      }
       const wallUpdates = new Map();
       const layoutPlan = room.planKey === CUSTOM_PLAN_KEY ? room.customPlan : plans[room.planKey];
       const items = room.items.map(item => {
@@ -133,6 +144,7 @@ export function isRoomLayout(value) {
         'tvstand',
         'aircon', 'vacuum', 'fan', 'humidifier', 'microwave', 'speaker',
         'books', 'clock', 'monitor', 'laptop', 'desktop', 'keyboard',
+        'shelf',
         'floor', 'hallfloor', 'outlet'].includes(item.type)
         ? !['assetId', 'modelUp', 'modelFront'].some(key => Object.hasOwn(item, key))
           && item.wallBacked !== true && item.wallId === undefined
@@ -144,6 +156,7 @@ export function isRoomLayout(value) {
       && item.w > 0 && item.d > 0 && item.h > 0
       && typeof item.color === 'string' && /^#[\da-f]{6}$/i.test(item.color)
       && (item.mountY === undefined || (Number.isFinite(item.mountY) && item.mountY > 0 && item.mountY < 100))
+      && (item.shelfLevel === undefined || (Number.isInteger(item.shelfLevel) && item.shelfLevel >= -1 && item.shelfLevel <= 20))
       && (value.planKey !== CUSTOM_PLAN_KEY || isWallBackedItem(item) || (() => {
         const bounded = constrainFurnitureToRoom(item, value.customPlan);
         return bounded && Math.abs(bounded.x-item.x)<1e-9 && Math.abs(bounded.z-item.z)<1e-9;

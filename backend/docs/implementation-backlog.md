@@ -47,7 +47,7 @@ P0は共同編集の接続に必要な項目、P1は継続運用・既存の認�
 | BE-08 | P1 | IaC・CI/CD・運用監視 | 未実装 | [#39](https://github.com/otsubo234039/Syncterior/issues/39) | #11 |
 | BE-09 | P2 | Gemini API連携 | 未実装・機能仕様要決定 | [#40](https://github.com/otsubo234039/Syncterior/issues/40) | #4 |
 | BE-10 | P0/P1 | 結合・同時編集・負荷テスト | 未実装 | [#41](https://github.com/otsubo234039/Syncterior/issues/41) | #8, #11 |
-| BE-11 | P2 | 図面（画像変換・手動作図）の形状の保存・共有 | 未実装 | [#43](https://github.com/otsubo234039/Syncterior/issues/43) | #28, #33〜37 |
+| BE-11 | P2 | 図面（画像変換・手動作図）の形状の保存・共有 | 一部実装（REST APIで形状の検証・保存・`change-plan`。フロントの共有ガード解除とWebSocketでの配信は未対応） | [#43](https://github.com/otsubo234039/Syncterior/issues/43) | #28, #33〜37 |
 | BE-12 | P2 | 家具グループのまとめ操作のAPI・競合処理 | 未実装・操作仕様要決定 | [#55](https://github.com/otsubo234039/Syncterior/issues/55) | #21, #34, #35, #43 |
 | BE-13 | P2 | 家具画像から3Dモデルを生成するAPI・フロント接続 | UIのみ・生成サービス未選定 | [#79](https://github.com/otsubo234039/Syncterior/issues/79) | #45, #32, #37, #38 |
 | BE-15 | P2 | 個人の名前付き配置の保存・一覧・取得 | ブラウザ内UI・接続契約のみ、実サーバー未実装 | [#108](https://github.com/otsubo234039/Syncterior/issues/108) | #105, #33, #37, #38 |
@@ -160,6 +160,8 @@ P0では実サーバーに接続した2クライアントの共同編集を検�
 Issue #28の画像解析は図面モードへの変換として扱います。手動作図と共通の実寸モデルから3Dを表示し、元画像はアップロードしません。図面だけの保存はブラウザ内`{version:1,plan}`とJSONファイルで実装し、独立したサーバー図面CRUDは未実装です。必要になった場合はBE-02/07と契約を追加します。床の多角形・壁端点・ドア／窓の開口部は個人保存の第2版で保持し、共有APIには送りません。現行snapshot検証も取込間取りを受け入れず、共同編集中の取り込みを無効にしています。
 
 [#43](https://github.com/otsubo234039/Syncterior/issues/43)で、形状のAPI契約、作成・取得・保存・間取り変更・配信、有限数・範囲・ID・床の自己交差・開口部の重複やはみ出し・サイズの検証、planVersionによる競合処理を扱います。BE-02〜06と連携し、フロントのシリアライズ・snapshot検証・共有ガード・E2E用APIを同時に更新します。詳細モデルは[接続仕様](../../frontend/docs/collaboration-api.md#画像から取り込んだ間取りissue-28)と `utils/floor-plan.js` を参照してください。壁固有の`thicknessRatio`（任意、有限数0.1〜8、省略時1）の保存・検証・配信も必要です。画像保存とサーバーでの画像解析は本項目に含めません。
+
+2026-12-16: REST API（`backend/src/index.mjs`）で、作成と`change-plan`の`customPlan`を受け付け、フロントと同じ`isFloorPlan`・`isRoomLayout`で検証して同じ行に保存し、snapshotで返すようにしました。仕切り壁（`partition`・`doorwall`、`wallBacked`・`wallId`）の追加・削除で壁も増減します。`customPlan`はJSONで100,000文字まで。サーバーの判定は、フロントの`isRoomSnapshot`から「customは断る」だけを外したものです。テストは`backend/test/`に11件追加しました（仮のDB）。AWSのLambdaへの反映、フロントの共有ガード解除、WebSocketでの保存・配信、2クライアントでの同期は未対応です。
 
 完了条件: 取込形状の保存・復元・2クライアント同期・再接続・旧世代操作と再送の実サーバー検証があり、従来のプリセット共有との互換性を維持すること。現時点では未実装・実サーバーとの結合未確認です。
 

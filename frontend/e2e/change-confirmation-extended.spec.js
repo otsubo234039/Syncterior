@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 const modal = page => page.locator('.change-confirmation');
 const personal = page => page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
 
-test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }) => {
+test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await startWithEmptyRoom(page); await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '名前を付けて配置を保存', exact: true }).click();
@@ -27,40 +28,73 @@ test('保存した配置の読込を取り消すと現在の配置と選択済�
 });
 
 test('共同編集の間取り変更は全員への影響を確認し、取消や確認中の同期後は送信しない', async ({ page, request }) => {
+  const sentOperations = [];
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      try {
+        const parsed = JSON.parse(String(message));
+        if (parsed.action === 'sendOperation') sentOperations.push(parsed);
+      } catch {
+        // ignore
+      }
+      server.send(message);
+    });
+  });
+
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });
   const shared = await response.json();
   await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   const selector = page.getByRole('combobox', { name: '間取り', exact: true });
-  const posts = [];
-  page.on('request', req => { if (req.method() === 'POST' && req.url().includes('/operations')) posts.push(req); });
   await selector.selectOption('family');
   await expect(modal(page)).toContainText('共同編集中の部屋全体が変わり、他の参加者にも反映されます');
   await page.keyboard.press('Escape');
-  expect(posts).toHaveLength(0);
+  expect(sentOperations).toHaveLength(0);
   await selector.selectOption('family');
-  const updated = await request.post(`/api/rooms/${shared.id}/operations`, { data: {
-    id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
-  } });
+  const updated = await request.post(`/api/rooms/${shared.id}/operations`, {
+    data: {
+      id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
+    }
+  });
   expect(updated.ok()).toBe(true);
   await expect(page.locator('textarea')).toHaveValue('確認中に他の参加者が編集');
   await acceptChange(page, '初期化して変更');
-  expect(posts).toHaveLength(0);
+  expect(sentOperations).toHaveLength(0);
   await expect(selector).toHaveValue('studio');
   await selector.selectOption('family');
   await acceptChange(page, '初期化して変更');
   await expect.poll(async () => (await (await request.get(`/api/rooms/${shared.id}`)).json()).planKey).toBe('family');
-  expect(posts).toHaveLength(1);
+  expect(sentOperations).toHaveLength(1);
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
 });
 
 test('未送信の家具を持つ共同編集からの退出は取消で維持し、承認後だけ未確定の家具を捨てる', async ({ page, request }) => {
+  let blockOperations = false;
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      if (blockOperations) {
+        try {
+          const parsed = JSON.parse(String(message));
+          if (parsed.action === 'sendOperation') {
+            ws.close();
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      server.send(message);
+    });
+  });
+
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });
   const shared = await response.json();
   await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   const before = await personal(page);
-  await page.route('**/api/rooms/*/operations', route => route.abort('failed'));
+  blockOperations = true;
   await addCatalogItem(page, 'デスク');
   await expect(page.locator('.sharing-summary')).toContainText('再接続中');
   await page.getByRole('button', { name: '未送信の変更を破棄して退出', exact: true }).click();

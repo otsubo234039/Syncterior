@@ -1,4 +1,4 @@
-import { fitsFloorPlan } from './floor-plan-furniture.js';
+import { fitsFloorPlan, hasFurnitureFlag } from './floor-plan-furniture.js';
 import { wallPieces } from './floor-plan.js';
 
 export function walkingWorld(planKey, plan, items = []) {
@@ -12,7 +12,9 @@ export function walkingWorld(planKey, plan, items = []) {
     { position: [-plan.w/2,plan.h/2,0], size: [.09,plan.h,plan.d], rotation: 0 },
     { position: [plan.w/2,plan.h/2,0], size: [.09,plan.h,plan.d], rotation: 0 },
   ];
-  pieces.push(...items.map(item => ({ position: [item.x,item.h/2,item.z], size: [item.w,item.h,item.d], rotation: item.rot })));
+  // ラグ・床材（flat）や壁掛け家具は歩行の妨げにしない。
+  pieces.push(...items.filter(item => !hasFurnitureFlag(item, 'flat') && !hasFurnitureFlag(item, 'wallMount'))
+    .map(item => ({ position: [item.x,item.h/2,item.z], size: [item.w,item.h,item.d], rotation: item.rot })));
   return { plan: shape, pieces, eye };
 }
 export function canWalk(world, x, z) {

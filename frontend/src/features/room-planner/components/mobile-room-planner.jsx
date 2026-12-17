@@ -21,7 +21,6 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
   const menuToggle = useRef(null);
   const memoInput = useRef(null);
   const { plan, items, editable, collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
-  const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
   useEffect(() => {
@@ -116,43 +115,42 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
         editable={editable} textareaRef={memoInput} />
     </aside>}
     {drawingMode ? <DrawingWorkspace planner={planner} noticeNearEditor /> : <>
-    <section className="workspace">
-      {!collaboration.loaded ? <div className="shared-room-placeholder" role="status">
-        <h1>{collaboration.status === 'error' ? '共有された部屋を開けませんでした' : '共有された部屋を読み込んでいます…'}</h1>
-        <button className="sharing-button" onClick={leaveRoom}>個人編集に戻る</button>
-      </div> : <>
-        <div className="workspace-top">
-          <div className="mobile-room-title">
-            <h1>{plan.name}</h1>
-            <span className="mobile-room-area"><span>面積</span>{totalArea}<small>m²</small></span>
+      <section className="workspace">
+        {!collaboration.loaded ? <div className="shared-room-placeholder" role="status">
+          <h1>{collaboration.status === 'error' ? '共有された部屋を開けませんでした' : '共有された部屋を読み込んでいます…'}</h1>
+          <button className="sharing-button" onClick={leaveRoom}>個人編集に戻る</button>
+        </div> : <>
+          <div className="workspace-top">
+            <div className="mobile-room-title">
+              <h1>{plan.name}</h1>
+            </div>
           </div>
-        </div>
-        <PlannerCanvas {...planner} readOnly3d initialView="plan" enablePlanZoom onViewChange={setCanvasView} />
-        {canvasView === 'plan' && <>
-          {planner.active && <section className="mobile-furniture-properties" aria-label="選択中の家具">
-            <FurnitureProperties active={planner.active} items={items} plan={plan} rotate={planner.rotate} update={planner.update}
-              beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
-              editable={editable} canResize={collaboration.status === 'local'} />
-          </section>}
-          <PlannerSidebar catalogOnly planKey={planner.planKey} changePlan={planner.changePlan} addItem={planner.addItem} items={items}
-            selected={planner.selected} setSelected={planner.setSelected} removeItem={planner.removeItem}
-            editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
-            surfaces={planner.surfaces} changeSurface={planner.changeSurface}
-            wallConvertible={collaboration.status === 'local' && !planner.customPlan} />
+          <PlannerCanvas {...planner} readOnly3d initialView="plan" enablePlanZoom onViewChange={setCanvasView} />
+          {canvasView === 'plan' && <>
+            {planner.active && <section className="mobile-furniture-properties" aria-label="選択中の家具">
+              <FurnitureProperties active={planner.active} items={items} plan={plan} rotate={planner.rotate} update={planner.update}
+                beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
+                editable={editable} canResize={collaboration.status === 'local'} />
+            </section>}
+            <PlannerSidebar catalogOnly planKey={planner.planKey} changePlan={planner.changePlan} addItem={planner.addItem} items={items}
+              selected={planner.selected} setSelected={planner.setSelected} removeItem={planner.removeItem}
+              editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
+              surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+              wallConvertible={collaboration.status === 'local' && !planner.customPlan} />
+          </>}
+          <div className="workspace-bottom">
+            <div className="hint">{canvasView === 'plan'
+              ? '2本指で拡大・縮小し、空いている場所を1本指でドラッグして移動できます。拡大・縮小ボタンも使えます。家具の追加・選択・移動もできます。3Dは閲覧専用です。'
+              : '3D・一人称は閲覧専用です。家具の編集は平面図で行えます。'}</div>
+            {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">
+              <span role="status">共同編集中の操作履歴は未対応です。他の参加者の変更を巻き戻すことはできません。</span>
+            </div>}
+            <div className="controls-hint">{canvasView === 'plan'
+              ? <><span>家具をドラッグ：移動</span><span>選択後：回転・数値変更</span></>
+              : <><span>ドラッグ：視点変更</span><span>ピンチ：拡大・縮小</span></>}</div>
+          </div>
         </>}
-        <div className="workspace-bottom">
-          <div className="hint">{canvasView === 'plan'
-            ? '2本指で拡大・縮小し、空いている場所を1本指でドラッグして移動できます。拡大・縮小ボタンも使えます。家具の追加・選択・移動もできます。3Dは閲覧専用です。'
-            : '3D・一人称は閲覧専用です。家具の編集は平面図で行えます。'}</div>
-          {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">
-            <span role="status">共同編集中の操作履歴は未対応です。他の参加者の変更を巻き戻すことはできません。</span>
-          </div>}
-          <div className="controls-hint">{canvasView === 'plan'
-            ? <><span>家具をドラッグ：移動</span><span>選択後：回転・数値変更</span></>
-            : <><span>ドラッグ：視点変更</span><span>ピンチ：拡大・縮小</span></>}</div>
-        </div>
-      </>}
-    </section>
+      </section>
     </>}
   </div>;
 }
