@@ -20,11 +20,13 @@ test('扉付きの報告図面でLDKの候補を選択・登録でき、壁と�
   await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),source);
   await page.goto('/planner');await detect(page);
   await expect(candidateSelect(page)).toHaveAttribute('aria-busy','false');
-  const outlines=await editDrawing(page).getByRole('button',{name:/^部屋候補\d+を選択$/}).evaluateAll(nodes=>nodes.map(node=>({
+  const readOutlines=()=>editDrawing(page).getByRole('button',{name:/^部屋候補\d+を選択$/}).evaluateAll(nodes=>nodes.map(node=>({
     label:node.getAttribute('aria-label'),
     points:node.querySelector('polygon').getAttribute('points').split(' ').map(point=>point.split(',').map(Number)),
   })));
-  const ldk=outlines.filter(candidate=>candidate.points.every(([,y])=>y>11.5));
+  // busy=falseは検出開始前にも成立するため、実際の候補が届くまで待つ。
+  await expect.poll(async()=> (await readOutlines()).filter(candidate=>candidate.points.every(([,y])=>y>11.5)).length).toBe(1);
+  const ldk=(await readOutlines()).filter(candidate=>candidate.points.every(([,y])=>y>11.5));
   expect(ldk).toHaveLength(1);
   await pickEditPoint(page,[6,13]);
   await expect(page.getByRole('button',{name:ldk[0].label,exact:true})).toHaveAttribute('aria-pressed','true');
