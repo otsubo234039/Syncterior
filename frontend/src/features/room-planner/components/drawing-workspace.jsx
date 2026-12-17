@@ -6,7 +6,7 @@ import { decodeDrawingDocument, encodeDrawing, newDrawing } from '../utils/drawi
 export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
   const { drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, replaceDrawing, saveDrawing, generateFromDrawing } = planner;
   const [error, setError] = useState('');
-  const fileRequest = useRef(0), tools = useRef(null), sourceButton = useRef(null);
+  const fileRequest = useRef(0), tools = useRef(null), sourceButton = useRef(null), cancelEdit = useRef(null);
   const closeTools = () => { tools.current.open = false; (sourceButton.current ?? tools.current.querySelector('summary')).focus(); };
   const openSource = (event, selector) => {
     sourceButton.current = event.currentTarget;
@@ -17,6 +17,7 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
   };
   useEffect(() => () => { fileRequest.current++; }, []);
   const replace = async (plan, image = null, options) => {
+    cancelEdit.current?.();
     const ticket = ++fileRequest.current;
     const replaced = await replaceDrawing(plan, image, { ...options, isCurrent: () => ticket === fileRequest.current });
     if (replaced) { setError(''); closeTools(); }
@@ -82,7 +83,7 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">
       {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
     </div>}
-    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} imageImporting={drawing.importing} ocr={planner.roomNameIndex}
+    {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} cancelEdit={cancelEdit} imageImporting={drawing.importing} ocr={planner.roomNameIndex}
       onMetadataChange={planner.markDrawingMetadataDirty} metadataDraft={drawing.metadataDraft}
       inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
       onChange={(value, options) => planner.updateDrawing(value, drawing.generation, options)} onApply={saveDrawing} onPreview={generateFromDrawing} />

@@ -35,7 +35,6 @@ async function startDrag(page, side, offset) {
 for (const [label, side, offset] of [['白い点の内側', 'start', 2], ['白い点の周囲12px', 'end', 12]]) {
   test(`${label}から壁の${side === 'start' ? '始点' : '終点'}をドラッグし、履歴・保存・再読込を利用できる`, async ({ page }) => {
     await seedEditablePlan(page); await page.goto('/planner');
-    const personal = await page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
     await selectWall(page);
     await startDrag(page, side, offset);
     await page.mouse.up();
@@ -53,7 +52,7 @@ for (const [label, side, offset] of [['白い点の内側', 'start', 2], ['白�
     expect(moved.walls[0][side === 'start' ? 'end' : 'start']).toEqual(editablePlan.walls[0][side === 'start' ? 'end' : 'start']);
     expect(moved.walls[0].thicknessRatio).toBe(2);
     expect(await readDrawing(page)).toEqual(moved);
-    expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).toBe(personal);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.customPlan)).toEqual(moved);
     await page.reload(); await selectWall(page);
     await expect(endpoint(page, side)).toHaveAttribute('transform', `translate(${moved.walls[0][side].join(' ')})`);
   });

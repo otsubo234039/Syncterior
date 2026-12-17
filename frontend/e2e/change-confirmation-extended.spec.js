@@ -1,3 +1,4 @@
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { test, expect } from './fixtures/test.js';
 import { addCatalogItem, openLayout, openImageImport, startWithEmptyRoom, acceptChange } from './fixtures/workspace.js';
 import { pickEditPoint } from './fixtures/plan-edit.js';
@@ -93,7 +94,8 @@ test('スマホ版でも間取り変更の確認を画面内に表示し、取�
   expect(await personal(page)).toBe(before);
 });
 
-test('別画像への差し替えを取り消すと未保存の図面・履歴を保ち、画像解析を始めない', async ({ page }) => {
+test('画像解析後の図面への変換を取り消すと未保存の図面・履歴・配置を保つ', async ({ page }) => {
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),newDrawing());
   await page.goto('/planner');
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [1, 1]); await pickEditPoint(page, [7, 1]);
@@ -101,11 +103,15 @@ test('別画像への差し替えを取り消すと未保存の図面・履歴�
   page.on('request', req => { if (/opencv/.test(req.url())) requests.push(req.url()); });
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
+  await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
+  const before = await personal(page);
+  await page.getByRole('button', {name:'図面へ変換',exact:true}).click();
   await expect(modal(page)).toContainText('未保存の図面・下絵・編集履歴が失われます');
   await modal(page).getByRole('button', { name: 'キャンセル', exact: true }).click();
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeEnabled();
-  expect(requests).toEqual([]);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(await personal(page)).toBe(before);
 });
 
 test('図面名の入力途中も新規作成前に確認し、取消で入力と保存内容を維持する', async ({ page }) => {

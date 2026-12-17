@@ -10,7 +10,8 @@ const byType = type => catalog.find(entry => entry.type === type);
 export function initialFurniture(planKey) {
   const p = plans[planKey],
     x = p.w / 2,
-    z = p.d / 2;
+    z = p.d / 2,
+    bed = byType('bed');
   return [{
     ...withoutCategory(byType('sofa')),
     id: uid(),
@@ -24,10 +25,11 @@ export function initialFurniture(planKey) {
     z: .55,
     rot: 0
   }, {
-    ...withoutCategory(byType('bed')),
+    ...withoutCategory(bed),
     id: uid(),
     x: x * .48,
-    z: -z * .52,
+    // 外周壁の内側へ収め、同じ形状の図面へ変換しても干渉させない。
+    z: Math.max(-z + bed.d / 2 + .05, -z * .52),
     rot: 0
   }, {
     ...withoutCategory(byType('tvstand')),

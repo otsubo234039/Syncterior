@@ -28,3 +28,14 @@ test('別図面の読み込みは家具なしで反映でき、不正な図面�
   for (const invalid of [null, { ...plan, w: NaN }, { ...plan, walls: [] , floors: [] }]) assert.equal(roomForDrawing(room, invalid, false), null);
   assert.deepEqual(room.items, [desk]);
 });
+
+test('全プリセットの初期家具は同じ形状の図面への変換でも壁と干渉せず維持できる', async () => {
+  const { initialFurniture } = await import('../furniture.js');
+  const { plans } = await import('../../data/plans.js');
+  const { floorPlanFromPreset } = await import('../wall-items.js');
+  for (const [key, preset] of Object.entries(plans)) {
+    const items = initialFurniture(key);
+    const next = roomForDrawing({ planKey: key, items }, floorPlanFromPreset(preset));
+    assert.ok(next, preset.name); assert.deepEqual(next.items, items);
+  }
+});

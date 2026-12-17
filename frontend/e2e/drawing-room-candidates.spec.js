@@ -1,5 +1,6 @@
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { test, expect } from './fixtures/test.js';
-import { acceptChange } from './fixtures/workspace.js';
+import { acceptChange, finishDrawingReplacement } from './fixtures/workspace.js';
 import { editablePlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
 import { readFileSync } from 'node:fs';
 
@@ -80,6 +81,7 @@ test('壁候補の検出・再実行・取消は保存を変えず、選択し�
 });
 
 test('候補なしでも手動指定を保ち、画像から変換した壁からも検出を実行できる',async({page})=>{
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),newDrawing());
   await page.goto('/planner');await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   await pickEditPoint(page,[1,1]);await detect(page);
   await expect(candidates(page)).toContainText('部屋候補がありません');
@@ -152,13 +154,14 @@ for(const image of ['monochrome.jpg','colored.jpg','dark-background.jpg','textur
     const mask=await page.locator('.floor-room-candidate').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('points')));
     await info.attach('画像マスク候補',{body:await page.locator('.floor-drawing').screenshot(),contentType:'image/png'});
     await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+    await finishDrawingReplacement(page);
     await page.getByRole('button',{name:'図面を保存',exact:true}).click();
     const before=await page.evaluate(()=>localStorage.getItem('syncterior.drawing'));
     await detect(page);
     await expect(candidateSelect(page)).toHaveAttribute('aria-busy','false');
     const graph=await editDrawing(page).locator('polygon[stroke-dasharray]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('points')));
     expect(await page.evaluate(()=>localStorage.getItem('syncterior.drawing'))).toBe(before);
-    expect(await page.evaluate(()=>localStorage.getItem('syncterior.personal-room'))).toBeNull();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.personal-room')).room.customPlan)).toEqual(JSON.parse(before).plan);
     await info.attach('壁接続候補',{body:await editDrawing(page).screenshot(),contentType:'image/png'});
     await info.attach('輪郭比較',{body:JSON.stringify({image,plan:JSON.parse(before).plan,mask,graph}),contentType:'application/json'});
     console.log(`部屋候補比較 ${info.project.name} ${image}: 画像マスク ${mask.length} / 壁接続 ${graph.length}`);

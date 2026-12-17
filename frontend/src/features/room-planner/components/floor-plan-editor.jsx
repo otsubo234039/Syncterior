@@ -12,7 +12,7 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { DrawingAnnotations } from './drawing-annotations';
 
-export function FloorPlanEditor({ plan, image, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
+export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -152,6 +152,12 @@ export function FloorPlanEditor({ plan, image, imageImporting = false, ocr, onAp
     }
     if (active.node.hasPointerCapture(active.pointerId)) active.node.releasePointerCapture(active.pointerId);
   };
+  useEffect(() => {
+    if (!cancelEdit) return;
+    const cancel = () => finishDrag(true);
+    cancelEdit.current = cancel;
+    return () => { if (cancelEdit.current === cancel) cancelEdit.current = null; };
+  }, [cancelEdit]);
   useEffect(() => {
     const blur = () => { finishDrag(true); finishPan(); };
     const visibility = () => { if (document.hidden) blur(); };
