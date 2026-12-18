@@ -812,14 +812,14 @@ function sCandidates(proj) {
     proj.lo + span * 0.75
   ].map((s) => Math.min(proj.hi, Math.max(proj.lo, s))))].sort((a, b) => Math.abs(a - proj.s) - Math.abs(b - proj.s));
 }
-function findWallMountPosition(item, plan) {
+function findWallMountPosition(item, plan, acceptPose = () => true) {
   if (!plan || ![item.x, item.z, item.w, item.d].every(Number.isFinite) || item.w <= 0 || item.d <= 0) return null;
   const walls = mountWalls(plan).map((wall) => ({ wall, proj: projectOnWall(item, wall) })).filter((entry) => entry.proj).sort((a, b) => distanceToWall(item, a.wall) - distanceToWall(item, b.wall));
   for (const { wall, proj } of walls) {
     for (const s of sCandidates(proj)) {
       for (const side of [1, -1]) {
         const pose = poseOnWall(item, wall, s, side);
-        if (poseValid(item, pose, plan)) return pose;
+        if (acceptPose(pose) && poseValid(item, pose, plan)) return pose;
       }
     }
   }
