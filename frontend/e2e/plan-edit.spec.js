@@ -29,11 +29,13 @@ test('下絵を固定表示して壁を調整し、図面と3D配置へ即時反
   expect((await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
   await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
-  expect(JSON.stringify(await savedPlan(page))).not.toContain('data:image');
+  expect(JSON.stringify((await savedPlan(page)).room)).not.toContain('data:image');
+  const preview = (await savedPlan(page)).image.preview;
+  expect(preview).toMatch(/^data:image\/png;base64,/);
   await page.reload();
   expect((await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
-  await expect(editDrawing(page).locator('image')).toHaveCount(0);
+  await expect(editDrawing(page).locator('image')).toHaveAttribute('href', preview);
 });
 
 test('壁と開口を2点で追加し、取消・元に戻す・やり直すを利用できる', async ({ page }) => {

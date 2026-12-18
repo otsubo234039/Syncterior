@@ -27,9 +27,9 @@ export function validateSavedLayout(value) {
     || new Date(value.createdAt).toISOString() !== value.createdAt) {
     throw new Error('保存された配置の情報が正しくありません。');
   }
-  const { room, drawingId, surfaces } = parseRoomDocument(value.document);
+  const { room, drawingId, surfaces, image } = parseRoomDocument(value.document);
   return { id: value.id, name: value.name, createdAt: value.createdAt,
-    document: createRoomDocument(room, drawingId, surfaces) };
+    document: createRoomDocument(room, drawingId, surfaces, image) };
 }
 
 // DB接続時も同じ非同期契約を実装する。UIからlocalStorageやHTTPを直接参照しない。
