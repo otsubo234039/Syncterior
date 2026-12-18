@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { wallLength } from '../utils/floor-plan';
 import { calibrateFloorPlan, calibrateFloorPlanByTatami, calibrateFloorPlanByPolygon, calibrationInputError, measurementArea, measurementLength, measurementPolygonArea } from '../utils/floor-plan-calibration';
 import { readFloorPlanImage, recognizeFloorPlan } from '../utils/floor-plan-image';
+import { restoreDrawingImage } from '../utils/drawing-image';
 import { fullImageCrop } from '../utils/floor-plan-image-crop';
 import { ImageAnalysisCrop } from './image-analysis-crop';
 
@@ -48,7 +49,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
     setClosed(false);
     setError(''); setMessage('');
     newDocument.current = false;
-  }, [customPlan, sourceImage, generation, importing]);
+  }, [customPlan, sourceImage?.preview, generation, importing]);
   useEffect(() => () => { request.current?.abort(); releaseDrag(); selectionChange.current?.(false); }, []);
   useEffect(() => { if (disabled) { request.current?.abort(); releaseDrag(); setBusy(false); } }, [disabled]);
 
@@ -69,7 +70,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
     setBusy(true); setError(''); setMessage('画像を解析中…');
     try {
       const nextImage = file ? await readFloorPlanImage(file, { crop, signal: controller.signal,
-        backgroundImage: selection?.image ?? source?.image }) : image;
+        backgroundImage: selection?.image ?? source?.image }) : image?.pixels ? image : await restoreDrawingImage(image, { signal: controller.signal });
       if (controller.signal.aborted) return;
       if (file && isImageRequestCurrent?.(ticket) === false) {
         setBusy(false); setMessage(''); controller.abort(); return;
@@ -209,7 +210,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
             </g>)}
           </svg>
           <p>{byPolygon ? '帖数が分かる部屋を選ぶか、輪郭を囲んでください。広告の帖数は壁の中心を目安にします。' : byArea ? '部屋の対角2点を選んでください。広告の帖数は壁の中心を目安にします。' : '実測した区間の始点・終点を選んでください。'}</p>
-          <p>点はドラッグ、または選択して矢印キーで微調整できます。{!image && '元画像は保存されないため、復元後は認識された形状を表示しています。'}</p>
+          <p>点はドラッグ、または選択して矢印キーで微調整できます。{!image && '下絵がないため、図面の形状を表示しています。'}</p>
         </div>
         <div className="floor-fields">
           <h3>サイズを合わせる</h3>

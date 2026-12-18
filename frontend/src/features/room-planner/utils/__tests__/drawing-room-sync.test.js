@@ -39,3 +39,16 @@ test('全プリセットの初期家具は同じ形状の図面への変換で�
     assert.ok(next, preset.name); assert.deepEqual(next.items, items);
   }
 });
+
+
+test('取り込み後の縮尺補正でも通常家具を維持し、収まらない縮小では元配置を変更しない', async () => {
+  const { calibrateFloorPlan } = await import('../floor-plan-calibration.js');
+  const before = structuredClone(room);
+  const expanded = calibrateFloorPlan(plan, [[0,0],[.5,0]], 6);
+  assert.deepEqual(roomForDrawing(room, expanded).items, room.items);
+  const edgeRoom = { ...room, items: [{ ...desk, x: 3 }] };
+  const reduced = calibrateFloorPlan(plan, [[0,0],[.5,0]], 2);
+  assert.equal(roomForDrawing(edgeRoom, reduced), null);
+  assert.deepEqual(room, before);
+  assert.equal(calibrateFloorPlan(expanded, [[0,0],[.5,0]], 6), expanded);
+});

@@ -5,9 +5,10 @@ import { CUSTOM_PLAN_KEY } from './floor-plan.js';
 import { isDrawingId } from './drawing-document.js';
 import { isSurfaceSettings, migrateSurfaceSettings } from '../data/surfaces.js';
 import { MODEL_FIELDS, localRoomVersion } from './imported-furniture.js';
+import { drawingImageDocument, isDrawingImage, MAX_DRAWING_DOCUMENT_LENGTH } from './drawing-image.js';
 
 export const LOCAL_ROOM_KEY = 'syncterior.personal-room';
-const MAX_LENGTH = 1_000_000;
+const MAX_LENGTH = MAX_DRAWING_DOCUMENT_LENGTH;
 const ITEM_FIELDS = ['id', 'type', 'name', 'w', 'd', 'h', 'color', 'x', 'z', 'rot', 'flat', 'wallMount', 'mountY', 'wallBacked', 'wallId', 'surface', 'tabletop', 'variant', 'shelfLevel'];
 
 function validLayout(room) {
@@ -35,9 +36,9 @@ export function createLocalRoomStorage(getStorage = () => globalThis.localStorag
         return { room: null, error: '保存した個人配置を読み込めませんでした。初期配置で編集を続けられます。' };
       }
     },
-    save(room, drawingId, surfaces) {
+    save(room, drawingId, surfaces, image) {
       try {
-        const raw = JSON.stringify(createRoomDocument(room, drawingId, surfaces));
+        const raw = JSON.stringify(createRoomDocument(room, drawingId, surfaces, image));
         if (raw.length > MAX_LENGTH) throw new Error('Invalid size');
         getStorage().setItem(LOCAL_ROOM_KEY, raw);
         return { error: '' };
@@ -60,22 +61,26 @@ export function createLocalRoomStorage(getStorage = () => globalThis.localStorag
 export function parseRoomDocument(value) {
   if (!value || JSON.stringify(value).length > MAX_LENGTH || !validLayout(value.room)
     || value.version !== localRoomVersion(value.room)
-    || !Object.keys(value).every(key => ['version', 'room', 'drawingId', 'surfaces'].includes(key))
+    || JSON.stringify(value.room).length > 1_000_000
+    || !Object.keys(value).every(key => ['version', 'room', 'drawingId', 'surfaces', 'image'].includes(key))
+    || (value.image !== undefined && (value.room.planKey !== CUSTOM_PLAN_KEY || !isDrawingImage(value.image)))
     || (value.surfaces !== undefined && !isSurfaceSettings(migrateSurfaceSettings(value.surfaces)))
     || (value.drawingId !== undefined && (value.room.planKey !== CUSTOM_PLAN_KEY || !isDrawingId(value.drawingId)))) {
     throw new Error('配置データが正しくありません。');
   }
   return { room: value.room, ...(value.drawingId !== undefined ? { drawingId: value.drawingId } : {}),
+    ...(value.image !== undefined ? { image: value.image } : {}),
     ...(value.surfaces !== undefined ? { surfaces: migrateSurfaceSettings(value.surfaces) } : {}) };
 }
 
-export function createRoomDocument(room, drawingId, surfaces) {
+export function createRoomDocument(room, drawingId, surfaces, image) {
   if (drawingId !== undefined && !isDrawingId(drawingId)) throw new Error('Invalid drawing ID');
   const layout = { planKey: room.planKey, items: room.items.map(item =>
     Object.fromEntries([...ITEM_FIELDS, ...(item.type === 'model' ? MODEL_FIELDS : [])].map(key => [key, item[key]]))),
     ...(room.memo !== undefined ? { memo: room.memo } : {}),
     ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: room.customPlan } : {}) };
   const document = { version: localRoomVersion(layout), room: layout,
+    ...(room.planKey === CUSTOM_PLAN_KEY && image ? { image: drawingImageDocument(image) } : {}),
     ...(room.planKey === CUSTOM_PLAN_KEY && drawingId !== undefined ? { drawingId } : {}),
     ...(surfaces !== undefined ? { surfaces: migrateSurfaceSettings(surfaces) } : {}) };
   parseRoomDocument(document);
