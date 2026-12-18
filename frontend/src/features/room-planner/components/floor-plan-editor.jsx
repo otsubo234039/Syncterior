@@ -15,9 +15,50 @@ import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing
 import { snapRoomOutlinePoint } from '../utils/room-outline-snap';
 import { DrawingAnnotations } from './drawing-annotations';
 import { DrawingCalibration } from './drawing-calibration';
-import { ChevronDown, Ruler } from 'lucide-react';
+import { ChevronDown, BrickWall, DoorOpen, Eraser, FileText, Grid2x2, House, MousePointer2, Redo2, Ruler, Save, SlidersHorizontal, Undo2 } from 'lucide-react';
 
-export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null, surfaceControls }) {
+function DisplaySettings({ collapsible, children }) {
+  const displaySettingsElement = useRef(null), displaySettingsSummary = useRef(null), displaySettingsPanel = useRef(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!collapsible || !settingsOpen) return undefined;
+    const positionSettings = () => {
+      const panel = displaySettingsPanel.current, summary = displaySettingsSummary.current;
+      if (!panel || !summary) return;
+      const anchor = summary.getBoundingClientRect();
+      const availableRight = window.innerWidth - anchor.right - 8;
+      const width = Math.min(180, Math.max(120, availableRight));
+      const height = Math.min(panel.scrollHeight, 240, window.innerHeight - 16);
+      const rightSideLeft = anchor.right + 6;
+      const left = rightSideLeft + width <= window.innerWidth - 8
+        ? rightSideLeft
+        : Math.max(8, anchor.left - width - 6);
+      const top = Math.max(8, Math.min(anchor.top, window.innerHeight - height - 8));
+      panel.style.setProperty('--display-settings-left', `${left}px`);
+      panel.style.setProperty('--display-settings-top', `${top}px`);
+      panel.style.setProperty('--display-settings-width', `${width}px`);
+      panel.dataset.positioned = 'true';
+    };
+    const frame = requestAnimationFrame(positionSettings);
+    window.addEventListener('resize', positionSettings);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', positionSettings);
+    };
+  }, [collapsible, settingsOpen]);
+  if (!collapsible) return <>{children}</>;
+  return <details ref={displaySettingsElement} className="drawing-display-settings" onToggle={event => setSettingsOpen(event.currentTarget.open)}>
+    <summary ref={displaySettingsSummary} onClick={() => {
+      displaySettingsPanel.current.dataset.positioned = 'false';
+    }} aria-label="表示設定" title="表示設定">
+      <SlidersHorizontal className="drawing-tool-icon" aria-hidden="true" size={19} strokeWidth={1.8} />
+      <span className="drawing-tool-label">表示設定</span>
+    </summary>
+    <div ref={displaySettingsPanel} className="drawing-display-panel" data-positioned="false">{children}</div>
+  </details>;
+}
+
+export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null, collapsibleDisplaySettings = false, surfaceControls }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -288,15 +329,60 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     const data = new FormData(metadata.current);
     return change({ type: 'update-metadata', name: String(data.get('name')).trim(), height: Number(data.get('height')) });
   };
-  const modes = [['select', '選択・線や頂点を動かす'], ['wall', '壁を追加'], ['erase', '線を消す'], ['door', '扉を追加'], ['window', '窓を追加'], ['measure', '距離を測る'], ['room', '部屋を登録']];
+  const modes = [
+    ['select', '選択・線や頂点を動かす', MousePointer2],
+    ['wall', '壁を追加', BrickWall],
+    ['erase', '線を消す', Eraser],
+    ['door', '扉を追加', DoorOpen],
+    ['window', '窓を追加', Grid2x2],
+    ['measure', '距離を測る', Ruler],
+    ['room', '部屋を登録', House],
+  ];
   const activeNotice = error ? { error: true, message: error } : workspaceNotice;
+  const mobileModeStatus = mode === 'select' ? '選択：壁や頂点をタップし、ドラッグで移動します。'
+    : mode === 'wall' ? pending ? '壁を追加：終点をタップしてください。' : '壁を追加：2点をタップして壁を作ります。始点をタップしてください。'
+    : mode === 'door' ? pending ? '扉を追加：同じ壁上の終点をタップしてください。' : '扉を追加：同じ壁上を2点タップします。始点をタップしてください。'
+    : mode === 'window' ? pending ? '窓を追加：同じ壁上の終点をタップしてください。' : '窓を追加：同じ壁上を2点タップします。始点をタップしてください。'
+    : mode === 'room' ? roomManual || !roomCandidates.candidates.length
+      ? '部屋を登録：3点以上をタップして輪郭を描き、部屋名を入力します。'
+      : '部屋を登録：候補をタップ。手動なら3点以上をタップして輪郭を描きます。'
+    : mode === 'erase' ? '線を消す：削除する壁をタップしてください。'
+    : '選択：壁や頂点をタップし、ドラッグで移動します。';
+  const statusText = collapsibleDisplaySettings ? mobileModeStatus
+    : mode === 'room' ? '図面上で部屋の範囲を指定し、部屋名を入力してください。'
+    : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。'
+    : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。'
+    : mode === 'erase' ? '消す壁を選択してください。'
+    : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点でも矢印キーで移動できます。 Escで途中の操作を取り消せます。';
+  const hasRoomAnnotationEditor = mode === 'select' && annotation && selected.kind === 'rooms';
+  const drawingEditorClass = [
+    'drawing-editor',
+    mode === 'measure' && 'is-measuring',
+    calibrating && 'is-calibrating',
+    mode === 'room' && 'is-registering-room',
+    mode !== 'measure' && 'is-showing-status',
+    hasRoomAnnotationEditor && 'has-annotation-editor',
+  ].filter(Boolean).join(' ');
   const selectRoomCandidate = candidate => {
     finishDrag(true); setPending(null); setSelected(null); setError('');
     changeSketch(candidate.points.map(p => [...p]), { manual: false });
     setNameRequest(value => value + 1);
     setRoomNameFocusRequest(value => value + 1);
   };
-  return <section className="drawing-editor" aria-label="図面の編集" onKeyDown={event => {
+  const displaySettings = <DisplaySettings collapsible={collapsibleDisplaySettings}>
+    {image ? <div className="floor-underlay-controls"><label><input type="checkbox" checked={showImage} onChange={event => setShowImage(event.target.checked)} />下絵を表示</label>
+      <label>下絵の濃さ<input type="range" min="0" max="1" step=".05" value={opacity} onChange={event => setOpacity(Number(event.target.value))} /></label><span>下絵の位置・縮尺は固定</span></div>
+      : null}
+    <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
+      <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
+    <div className="floor-underlay-controls" role="group" aria-label="図面の注釈表示">
+      {[['names', '部屋名を表示'], ['areas', '部屋の面積を表示'], ['dimensions', '寸法線を表示']].map(([key, label]) => <label key={key}>
+        <input type="checkbox" checked={annotationVisibility[key]} onChange={event => {
+          finishDrag(true); setAnnotationVisibility(value => ({ ...value, [key]: event.target.checked })); setSelected(null);
+        }} />{label}</label>)}
+    </div>
+  </DisplaySettings>;
+  return <section className={drawingEditorClass} aria-label="図面の編集" onKeyDown={event => {
     if (event.key === 'Escape' && (drag.current || pan.current || pending || sketch.length || roomCandidates.busy || roomCandidates.candidates.length || ocr.busy || ocr.words.length)) {
       event.preventDefault(); roomCandidates.cancel();
       if (drag.current) finishDrag(true);
@@ -304,7 +390,11 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     }
   }}>
     <aside className="drawing-tools" aria-label="作図ツール">
-    <details className="drawing-metadata-panel"><summary>図面情報：{draft.name} / 壁の高さ {draft.h} m</summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onChange={onMetadataChange} onSubmit={event => {
+    <div className="drawing-tools-header" style={!collapsibleDisplaySettings ? { display: 'contents' } : undefined}>
+    <details className="drawing-metadata-panel"><summary aria-label={`図面情報：${draft.name} / 壁の高さ ${draft.h} m`} title={`図面情報：${draft.name} / 壁の高さ ${draft.h} m`}>
+      {collapsibleDisplaySettings && <FileText className="drawing-tool-icon" aria-hidden="true" size={19} strokeWidth={1.8} />}
+      <span className="drawing-tool-label">図面情報：{draft.name} / 壁の高さ {draft.h} m</span>
+    </summary><form ref={metadata} key={`${draft.name}:${draft.h}`} className="drawing-metadata" onChange={onMetadataChange} onSubmit={event => {
       event.preventDefault(); commitMetadata();
     }}>
       <label>図面名<input name="name" defaultValue={metadataDraft?.name ?? draft.name} required maxLength={80} /></label>
@@ -312,22 +402,34 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       <button className="sharing-button" type="submit">図面情報を更新</button>
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>
+    {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
+      className={activeNotice.error ? 'floor-edit-notice floor-error' : 'floor-edit-notice'}>{activeNotice.message}</p>}
+    </div>
     {surfaceControls && <details className="drawing-surface-panel"><summary>床・壁のテクスチャ</summary>{surfaceControls}</details>}
+    <div className="drawing-tool-controls" style={!collapsibleDisplaySettings ? { display: 'contents' } : undefined}>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
-      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={!calibrating && mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setCalibrating(false); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
-      <button type="button" disabled={!history.length} onClick={() => {
+      {modes.map(([value, label, Icon]) => <button type="button" key={value} title={label} aria-label={label} aria-pressed={!calibrating && mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setCalibrating(false); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>
+        {collapsibleDisplaySettings && <Icon className="drawing-tool-icon" aria-hidden="true" size={19} strokeWidth={1.8} />}
+        <span className="drawing-tool-label">{label}</span>
+      </button>)}
+      {collapsibleDisplaySettings && displaySettings}
+      <button type="button" title="元に戻す" aria-label="元に戻す" disabled={!history.length} onClick={() => {
         finishDrag(true); const previous = history[history.length - 1], before = snapshot(current.current, previous.kind);
         if (!restoreEdit(previous)) return;
         setFuture(values => recordDrawingEdit(values, before));
         setHistory(values => values.slice(0, -1));
-      }}>元に戻す</button>
-      <button type="button" disabled={!future.length} onClick={() => {
+      }}>{collapsibleDisplaySettings && <Undo2 className="drawing-tool-icon" aria-hidden="true" size={19} strokeWidth={1.8} />}
+        <span className="drawing-tool-label">元に戻す</span></button>
+      <button type="button" title="やり直す" aria-label="やり直す" disabled={!future.length} onClick={() => {
         finishDrag(true); const next = future[future.length - 1], before = snapshot(current.current, next.kind);
         if (!restoreEdit(next)) return;
         setHistory(values => recordDrawingEdit(values, before)); setFuture(values => values.slice(0, -1));
-      }}>やり直す</button>
+      }}>{collapsibleDisplaySettings && <Redo2 className="drawing-tool-icon" aria-hidden="true" size={19} strokeWidth={1.8} />}
+        <span className="drawing-tool-label">やり直す</span></button>
     </div>
-    <button type="button" className="sharing-button drawing-calibration-toggle" aria-expanded={calibrating} aria-controls={calibrationId} onClick={() => {
+    {!collapsibleDisplaySettings && displaySettings}
+    </div>
+    <button type="button" className="sharing-button drawing-calibration-toggle" aria-label="図面全体のサイズを補正" title="図面全体のサイズを補正" aria-expanded={calibrating} aria-controls={calibrationId} onClick={() => {
       finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setSelected(null); setPending(null); setError('');
       setCalibrating(value => !value); setMode(calibrating ? 'select' : 'measure');
     }}><Ruler size={16} aria-hidden="true" /><span>図面全体のサイズを補正</span><ChevronDown className="drawing-calibration-chevron" size={16} aria-hidden="true" /></button>
@@ -343,19 +445,13 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
         replaceSketch(sketchRef.current.map(p => p.map(n => n * factor)));
         setHistory(values => recordDrawingEdit(values, entry)); setFuture([]); setError(''); return true;
       }} />}
-    {image ? <div className="floor-underlay-controls"><label><input type="checkbox" checked={showImage} onChange={event => setShowImage(event.target.checked)} />下絵を表示</label>
-      <label>下絵の濃さ<input type="range" min="0" max="1" step=".05" value={opacity} onChange={event => setOpacity(Number(event.target.value))} /></label><span>下絵の位置・縮尺は固定</span></div>
-      : null}
-    <div className="floor-underlay-controls"><label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />グリッドを表示</label>
-      <span>1目盛 {planGridStep(draft)} m・太線 {planGridStep(draft) * 4} m</span></div>
-    <div className="floor-underlay-controls" role="group" aria-label="図面の注釈表示">
-      {[['names', '部屋名を表示'], ['areas', '部屋の面積を表示'], ['dimensions', '寸法線を表示']].map(([key, label]) => <label key={key}>
-        <input type="checkbox" checked={annotationVisibility[key]} onChange={event => {
-          finishDrag(true); setAnnotationVisibility(value => ({ ...value, [key]: event.target.checked })); setSelected(null);
-        }} />{label}</label>)}
-    </div>
     {mode === 'measure' && !calibrating && <div className="drawing-annotation-tools">
-      <output aria-live="polite">{measured === null ? sketch.length === 2 ? '2点は0.02 m以上離してください。' : '図面上の2点を指定してください。' : `計測距離：${measured.toFixed(2)} m`}</output>
+      <output aria-live="polite">{measured === null ? sketch.length === 2 ? '2点は0.02 m以上離してください。' : collapsibleDisplaySettings
+        ? sketch.length ? '2点目をタップしてください。' : '1点目をタップしてください。'
+        : '図面上の2点を指定してください。' : `計測距離：${measured.toFixed(2)} m`}</output>
+      <p className="drawing-panel-help">{collapsibleDisplaySettings
+        ? '距離を測る：図面上を2回タップして距離を確認します。寸法線に残す場合は「寸法線として記録」をタップします。'
+        : '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。Escで途中の操作を取り消せます。'}</p>
       <button type="button" className="sharing-button" disabled={measured === null} onClick={() => {
         finishDrag(); const id = uid();
         if (change({ type: 'add-dimension', id, start: sketch[0], end: sketch[1] })) {
@@ -392,7 +488,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       <output aria-label="選択した部屋の面積">{polygonArea(annotation.points).toFixed(2)} m²</output>
       <button type="submit" className="sharing-button">部屋名を更新</button>
     </form>}
-    {mode !== 'room' && <p role="status">{mode === 'measure' ? '2点を指定して距離を測ります。計測だけでは図面を変更しません。白い点はドラッグ・矢印キーで調整できます。' : mode === 'wall' ? pending ? '壁の終点を指定してください。' : '壁の始点を指定してください。' : mode === 'door' || mode === 'window' ? pending ? '同じ壁上で開口の終点を指定してください。' : '壁上で開口の始点を指定してください。' : mode === 'erase' ? '消す壁を選択してください。' : '壁をドラッグして移動。白い点で頂点を編集。壁・頂点は矢印キーでも移動できます。'} Escで途中の操作を取り消せます。</p>}
+    {mode !== 'measure' && <p role="status">{statusText}</p>}
     {error && !inlineNotice && <p role="alert" className="floor-error">{error}</p>}
     </aside>
     <div className="drawing-stage">
@@ -401,11 +497,10 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       <output aria-label="図面の表示倍率">{Math.round(view.zoom * 100)}%</output>
       <button type="button" aria-label="図面を拡大" disabled={view.zoom >= 4} onClick={() => zoom(view.zoom * 1.2)}>＋</button>
       <button type="button" onClick={() => { finishDrag(true); finishPan(); setView(initialDrawingView); }}>図面全体を表示</button>
-      <NorthEditor north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} />
+      {!collapsibleDisplaySettings && <NorthEditor north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} />}
       <CameraPanButtons onPan={startPanButtons} onStop={stopPanButtons} drawing />
     </div>
-    {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
-      className={activeNotice.error ? 'floor-edit-notice floor-error' : 'floor-edit-notice'}>{activeNotice.message}</p>}
+    {collapsibleDisplaySettings && <div className="drawing-north-control"><NorthEditor north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} /></div>}
     <svg ref={drawing} className="floor-edit-drawing" role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || drag.current || pan.current) return;
@@ -527,9 +622,13 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
         }}>頂点{(selected.floorPoint ?? 0) + 1}を削除</button>
       </>}
     </div>
-    <div className="floor-edit-actions">
-      <button type="button" className="sharing-button" onClick={() => { finishDrag(); if (commitMetadata()) onApply(current.current); }}>図面を保存</button>
-      <button type="button" className="sharing-button primary" onClick={() => { finishDrag(); if (commitMetadata()) onPreview(current.current); }}>図面から3Dを表示</button>
+    <div className="floor-edit-actions" aria-label="図面の操作">
+      <button type="button" className="sharing-button" aria-label="図面を保存" title="図面を保存" onClick={() => { finishDrag(); if (commitMetadata()) onApply(current.current); }}>
+        <Save className="drawing-action-icon" aria-hidden="true" size={20} /><span className="drawing-action-label">図面を保存</span>
+      </button>
+      <button type="button" className="sharing-button primary" aria-label="図面から3Dを表示" title="図面から3Dを表示" onClick={() => { finishDrag(); if (commitMetadata()) onPreview(current.current); }}>
+        <span className="drawing-action-icon drawing-action-3d-label" aria-hidden="true">3D</span><span className="drawing-action-label">図面から3Dを表示</span>
+      </button>
     </div>
   </section>;
 }

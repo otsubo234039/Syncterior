@@ -6,7 +6,7 @@ import { restoreDrawingImage } from '../utils/drawing-image';
 import { fullImageCrop } from '../utils/floor-plan-image-crop';
 import { ImageAnalysisCrop } from './image-analysis-crop';
 
-export function FloorPlanImporter({ customPlan, sourceImage, generation, importing = false, onImageRequest, isImageRequestCurrent, onNewImage, onImageAnalyzed, onSelectionChange, convertToDrawing, disabled }) {
+export function FloorPlanImporter({ customPlan, sourceImage, generation, importing = false, onImageRequest, isImageRequestCurrent, onNewImage, onImageAnalyzed, onSelectionChange, convertToDrawing, disabled, compact = false }) {
   const [draft, setDraft] = useState(customPlan);
   const [image, setImage] = useState(null);
   const [scope, setScope] = useState('all');
@@ -136,10 +136,29 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
   const measured = draft && (byPolygon ? closed ? polygonArea : null : byArea ? measurementArea(draft, points) : measurementLength(draft, points));
   const roomCandidates = image?.roomCandidates ?? [];
   const selectRoom = region => { if (disabled || busy) return; releaseDrag(); setPoints(region.map(p => [...p])); setClosed(true); setError(''); };
+  const drawingInstruction = compact
+    ? byPolygon ? '部屋を選ぶか、図面を3点以上タップして輪郭を指定してください。'
+      : byArea ? '図面の対角2点をタップしてください。帖数は壁心が目安です。'
+        : '実測区間の始点と終点を図面上でタップしてください。'
+    : byPolygon ? '帖数が分かる部屋を選ぶか、輪郭を囲んでください。広告の帖数は壁の中心を目安にします。'
+      : byArea ? '部屋の対角2点を選んでください。広告の帖数は壁の中心を目安にします。'
+        : '実測した区間の始点・終点を選んでください。';
+  const pointInstruction = compact
+    ? `点はドラッグで微調整できます。${!image ? '下絵がないため、図面の形状を表示しています。' : ''}`
+    : `点はドラッグ、または選択して矢印キーで微調整できます。${!image ? '下絵がないため、図面の形状を表示しています。' : ''}`;
+  const measurementStatus = byPolygon
+    ? measured === null
+      ? compact ? '候補を選ぶか、3〜64点で輪郭を指定して閉じてください。' : '部屋候補を選ぶか、交差しない輪郭を3〜64点で指定して閉じてください。'
+      : '部屋の帖数を入力してください。'
+    : points.length < 2
+      ? compact ? `図面をタップして${points.length === 0 ? '始点' : '終点'}を指定してください。` : `${points.length === 0 ? '始点' : '終点'}を図面上で指定してください。`
+      : measured === null
+        ? compact ? '点が近すぎます。間隔をあけてタップしてください。' : '2点が近すぎます。離れた位置を指定してください。'
+        : byArea ? '部屋の帖数を入力してください。' : '実測した長さを入力してください。';
   return <details className="floor-import">
-    <summary>間取り画像を図面へ変換</summary>
-    <p>画像を端末内で解析し、長さか帖数でサイズを合わせます。</p>
-    {disabled && <p role="status">図面への変換は個人編集中に利用できます。</p>}
+    <summary onClick={event => { if (compact) event.preventDefault(); }}>間取り画像を図面へ変換</summary>
+    <p>{compact ? '画像を解析し、実測値か帖数で縮尺を調整します。' : '画像を端末内で解析し、長さか帖数でサイズを合わせます。'}</p>
+    {disabled && <p role="status">{compact ? '個人編集でのみ使えます。' : '図面への変換は個人編集中に利用できます。'}</p>}
     <fieldset disabled={disabled || busy} className="floor-import-controls">
       <label>解析範囲<select value={scope} onChange={event => {
         setScope(event.target.value);
@@ -209,8 +228,8 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
               <circle r={draft.w * .01} fill="#d36325" stroke="#fff" strokeWidth={draft.w * .003} pointerEvents="none" />
             </g>)}
           </svg>
-          <p>{byPolygon ? '帖数が分かる部屋を選ぶか、輪郭を囲んでください。広告の帖数は壁の中心を目安にします。' : byArea ? '部屋の対角2点を選んでください。広告の帖数は壁の中心を目安にします。' : '実測した区間の始点・終点を選んでください。'}</p>
-          <p>点はドラッグ、または選択して矢印キーで微調整できます。{!image && '下絵がないため、図面の形状を表示しています。'}</p>
+          <p>{drawingInstruction}</p>
+          <p>{pointInstruction}</p>
         </div>
         <div className="floor-fields">
           <h3>サイズを合わせる</h3>
@@ -224,10 +243,12 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
             <label>帖数の対象<select value={areaMode} onChange={event => { releaseDrag(); setAreaMode(event.target.value); setPoints([]); setTarget(0); setClosed(false); setError(''); }}>
               <option value="room">自動認識した部屋</option><option value="polygon">輪郭を指定</option><option value="rectangle">長方形を指定</option>
             </select></label>
-            <p>部屋の輪郭を確認してください。合わない場合は手動で囲み直せます。帖数補正は概算です。</p>
+            <p>{compact ? '輪郭を確認し、必要なら囲み直してください。帖数は概算です。' : '部屋の輪郭を確認してください。合わない場合は手動で囲み直せます。帖数補正は概算です。'}</p>
           </>}
           {byPolygon ? <div className="floor-toolbar">
-            {areaMode === 'room' && <p>{roomCandidates.length ? '図上の部屋を選んでください。' : '部屋候補が見つかりません。「輪郭を指定」でもサイズを合わせられます。'}</p>}
+            {areaMode === 'room' && <p>{roomCandidates.length
+              ? compact ? '図上の部屋をタップしてください。' : '図上の部屋を選んでください。'
+              : compact ? '候補なし。「輪郭を指定」に切り替えてください。' : '部屋候補が見つかりません。「輪郭を指定」でもサイズを合わせられます。'}</p>}
             {areaMode === 'polygon' && <>
               <button type="button" className="sharing-button" disabled={polygonArea === null || !points.length || closed} onClick={() => setClosed(true)}>輪郭を閉じる</button>
               <button type="button" className="sharing-text-button" disabled={!points.length || closed} onClick={() => setPoints(previous => previous.slice(0, -1))}>最後の点を取り消す</button>
@@ -238,7 +259,7 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
             <button className="sharing-button" aria-pressed={target === 1} disabled={!points.length} onClick={() => setTarget(1)}>終点を指定</button>
             <button className="sharing-text-button" onClick={() => { releaseDrag(); setPoints([]); setTarget(0); setError(''); }}>2点を選び直す</button>
           </div>}
-          <p role="status">{byPolygon ? measured === null ? '部屋候補を選ぶか、交差しない輪郭を3〜64点で指定して閉じてください。' : '部屋の帖数を入力してください。' : points.length < 2 ? `${points.length === 0 ? '始点' : '終点'}を図面上で指定してください。` : measured === null ? '2点が近すぎます。離れた位置を指定してください。' : byArea ? '部屋の帖数を入力してください。' : '実測した長さを入力してください。'}</p>
+          <p role="status">{measurementStatus}</p>
           <form onSubmit={event => {
             event.preventDefault();
             const inputError = calibrationInputError(draft, byPolygon && !closed ? [] : points, { byArea, byPolygon, length: Number(length), tatami: Number(tatami), areaPerTatami: Number(areaPerTatami) });
@@ -253,16 +274,16 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, importi
             {byArea ? <>
               <label>選択した部屋の帖数<input type="number" min="0" step="any" required value={tatami} onChange={event => setTatami(event.target.value)} /></label>
               <label>1帖の面積 (m²)<input type="number" min="0" step="any" required value={areaPerTatami} onChange={event => setAreaPerTatami(event.target.value)} /></label>
-              <p>1帖＝1.62m²が目安です。地域や図面に合わせて変更できます。</p>
+              <p>{compact ? '1帖＝1.62m²が目安です。地域差に応じて変更できます。' : '1帖＝1.62m²が目安です。地域や図面に合わせて変更できます。'}</p>
               {Number(tatami) > 0 && Number(areaPerTatami) > 0 && Number.isFinite(Number(tatami) * Number(areaPerTatami)) && <p>指定した部屋の目標面積：{Number((Number(tatami) * Number(areaPerTatami)).toFixed(4))} m²（概算）</p>}
             </> : <label>測った一辺の長さ (m)<input type="number" min="0.02" step="any" required value={length} onChange={event => setLength(event.target.value)} /></label>}
             <button className="sharing-button" disabled={measured == null}>サイズを合わせる</button>
           </form>
-          <details><summary>サイズ補正の範囲</summary><p>幅・奥行きは1〜100m、壁厚は0.05〜1mです。高さは変更しません。</p></details>
+          <details><summary>サイズ補正の範囲</summary><p>{compact ? '幅・奥行き1〜100m、壁厚0.05〜1m。高さは変わりません。' : '幅・奥行きは1〜100m、壁厚は0.05〜1mです。高さは変更しません。'}</p></details>
           {undo && <button className="sharing-text-button" onClick={() => { setDraft(undo); setUndo(null); setError(''); setMessage('補正を取り消しました。'); }}>サイズ補正を取り消す</button>}
         </div>
       </div>
-      <p>床は仮の長方形です。変換後に壁・床・扉・窓を確認・修正してください。</p>
+      <p>{compact ? '床は仮です。変換後に壁・床・扉・窓を確認・修正してください。' : '床は仮の長方形です。変換後に壁・床・扉・窓を確認・修正してください。'}</p>
       <button className="sharing-button primary" onClick={async event => {
         const panel = event.currentTarget.closest('details');
         if (await convertToDrawing(draft, image, { newDocument: newDocument.current })) {

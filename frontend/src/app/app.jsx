@@ -5,8 +5,8 @@ import { LandingPage } from './landing';
 import { PasswordHelpPage, RegistrationPage } from './account-pages';
 import { LoginPage } from './login-page';
 import { authErrorMessage, useAuth } from './auth';
-import { useDeviceType } from '../features/room-planner/hooks/use-device-type';
 import { TripoTestPanel } from '../components/TripoTest';
+import { useDeviceType } from '../features/room-planner/hooks/use-device-type';
 
 const PLANNER_PATH = '/planner';
 const MOBILE_PLANNER_PATH = '/mobile';
@@ -69,12 +69,26 @@ export function App() {
     return <AppLayout accountReady={auth.ready} user={auth.user} signingOut={signingOut}
       signOutError={signOutError} onSignOut={handleSignOut}><RoomPlanner onLeaveGuardChange={registerLeaveGuard} /></AppLayout>;
   }
-  if (isMobilePlanner) {
-    return <AppLayout mobilePlanner accountReady={auth.ready} user={auth.user} signingOut={signingOut}
-      signOutError={signOutError} onSignOut={handleSignOut}>
-      {headerSlot => <MobileRoomPlanner headerSlot={headerSlot} onLeaveGuardChange={registerLeaveGuard} />}
-    </AppLayout>;
-  }
+    if (isMobilePlanner) {
+      return (
+        <AppLayout
+          mobilePlanner
+          accountReady={auth.ready}
+          user={auth.user}
+          signingOut={signingOut}
+          signOutError={signOutError}
+          onSignOut={handleSignOut}
+        >
+          {(headerSlot, authProps) => (
+            <MobileRoomPlanner
+              headerSlot={headerSlot}
+              onLeaveGuardChange={registerLeaveGuard}
+              {...authProps}
+            />
+          )}
+        </AppLayout>
+      );
+    }
   if (isTripoTest) {
     return <AppLayout><TripoTestPanel /></AppLayout>;
   }
