@@ -62,6 +62,16 @@ test('PC版でサイドバーと家具編集欄を個別に開閉できる', asy
 
   await page.getByRole('button', { name: '家具の編集を開く' }).click();
   await expect(inspector.locator('.furniture-inspector-content')).toHaveCSS('visibility', 'visible');
+  const preview = page.getByRole('region', { name: '部屋の3Dプレビュー' });
+  const originalPreview = await preview.boundingBox();
+  await page.getByRole('button', { name: 'サイドバーを閉じる' }).click();
+  await page.getByRole('button', { name: '家具の編集を閉じる' }).click();
+  await expect(sidebar.locator('.sidebar-content')).toHaveCSS('visibility', 'hidden');
+  await expect(inspector.locator('.furniture-inspector-content')).toHaveCSS('visibility', 'hidden');
+  await expect.poll(async () => (await preview.boundingBox()).width).toBeGreaterThan(originalPreview.width);
+  await page.getByRole('button', { name: 'サイドバーを開く' }).click();
+  await page.getByRole('button', { name: '家具の編集を開く' }).click();
+  await expect.poll(async () => (await preview.boundingBox()).width).toBeCloseTo(originalPreview.width);
 });
 
 test('保存・読み込み操作は家具カタログと分離した上部ツールバーに表示する', async ({ page }, testInfo) => {
