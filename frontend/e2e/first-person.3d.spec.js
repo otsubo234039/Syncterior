@@ -59,7 +59,7 @@ for (const [name,width] of [['デスクトップ',1440],['モバイル幅',390]]
 
 test('スマホ版の一人称で方向ボタンを押している間だけ移動する', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/mobile?layout=mobile');
+  await openLayout(page, '/mobile?layout=mobile');
   await page.getByRole('button', { name: '3D', exact: true }).click();
   const canvas = page.locator('canvas');
   await canvas.scrollIntoViewIfNeeded();

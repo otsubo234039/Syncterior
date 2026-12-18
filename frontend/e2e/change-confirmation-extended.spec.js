@@ -76,7 +76,7 @@ test('未送信の家具を持つ共同編集からの退出は取消で維持�
 
 test('スマホ版でも間取り変更の確認を画面内に表示し、取消で家具を保持する', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/mobile?layout=mobile');
+  await openLayout(page, '/mobile?layout=mobile');
   await addCatalogItem(page, 'デスク');
   const before = await personal(page);
   await page.getByRole('combobox', { name: '間取り', exact: true }).selectOption('family');

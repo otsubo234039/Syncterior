@@ -3,13 +3,15 @@ import { FloorPlanEditor } from './floor-plan-editor';
 import { FloorPlanImporter } from './floor-plan-importer';
 import { decodeDrawingDocument, encodeDrawing, newDrawing } from '../utils/drawing-document';
 
-export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
+export function DrawingWorkspace({ planner, noticeNearEditor = false, collapsibleDisplaySettings = false }) {
   const { drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, replaceDrawing, saveDrawing, generateFromDrawing } = planner;
   const [error, setError] = useState('');
+  const [sourceMode, setSourceMode] = useState('all');
   const fileRequest = useRef(0), tools = useRef(null), sourceButton = useRef(null);
-  const closeTools = () => { tools.current.open = false; (sourceButton.current ?? tools.current.querySelector('summary')).focus(); };
+  const closeTools = () => { tools.current.open = false; setSourceMode('all'); (sourceButton.current ?? tools.current.querySelector('summary')).focus(); };
   const openSource = (event, selector) => {
     sourceButton.current = event.currentTarget;
+    setSourceMode(selector === '.drawing-new' ? 'new' : 'import');
     tools.current.open = true;
     const panel = tools.current.querySelector(selector);
     for (const detail of tools.current.querySelectorAll('.drawing-new, .floor-import')) detail.open = detail === panel;
@@ -42,8 +44,8 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
         <button type="button" className="sharing-button" onClick={event => openSource(event, '.floor-import')}>画像から取り込む</button>
       </div>
     </div>
-    <details className="drawing-source-tools" ref={tools}><summary onClick={event => { sourceButton.current = event.currentTarget; }}>図面ファイル・保存図面</summary>
-    <div className="drawing-source-panel">
+    <details className="drawing-source-tools" ref={tools}><summary onClick={event => { sourceButton.current = event.currentTarget; setSourceMode('all'); }}>図面ファイル・保存図面</summary>
+    <div className="drawing-source-panel" data-source-mode={sourceMode}>
     <button type="button" className="sharing-button drawing-source-close" onClick={closeTools}>閉じる</button>
     <div className="drawing-file-actions">
       <button className="sharing-button" disabled={!savedDrawing} onClick={() => replace(savedDrawing, null, { drawingId: savedDrawingId })}>保存した図面を開く</button>
@@ -58,7 +60,7 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
       }} /></label>
       <button className="sharing-button" disabled={!drawing.plan} onClick={exportFile}>図面を書き出す</button>
     </div>
-    <details className="drawing-new"><summary>新規作成</summary>
+    <details className="drawing-new"><summary onClick={event => { if (collapsibleDisplaySettings) event.preventDefault(); }}>新規作成</summary>
       <form className="drawing-metadata" onSubmit={async event => {
         event.preventDefault(); const form = event.currentTarget; const fields = new FormData(form);
         const plan = newDrawing({ name: String(fields.get('name')).trim(), w: Number(fields.get('w')), d: Number(fields.get('d')), h: Number(fields.get('h')) });
@@ -75,14 +77,15 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
     <FloorPlanImporter customPlan={drawing.plan} sourceImage={drawing.image} generation={drawing.generation} convertToDrawing={replace}
       onImageRequest={() => ++fileRequest.current}
       onImageAnalyzed={planner.roomNameIndex.start}
-      onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(() => ticket === fileRequest.current); }} />
+      onNewImage={ticket => { if (ticket !== fileRequest.current) return false; setError(''); return planner.startDrawingImport(() => ticket === fileRequest.current); }}
+      compact={collapsibleDisplaySettings} />
     </div></details>
     {!(noticeNearEditor && drawing.plan) && <div className="drawing-notice" aria-live="polite">
       {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
     </div>}
     {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} ocr={planner.roomNameIndex}
       onMetadataChange={planner.markDrawingMetadataDirty} metadataDraft={drawing.metadataDraft}
-      inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
+      inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null} collapsibleDisplaySettings={collapsibleDisplaySettings}
       onChange={value => planner.updateDrawing(value, drawing.generation)} onApply={saveDrawing} onPreview={generateFromDrawing} />
       : <p role="status">画像の取り込み後、「図面へ変換」で編集を始められます。</p>}
   </section>;
