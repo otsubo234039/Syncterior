@@ -81,3 +81,32 @@ test('スマホ版の一人称で方向ボタンを押している間だけ移�
   await waitForSceneToSettle(page);
   expect(before.equals(await canvas.screenshot()), '移動ボタンの押下中に視点位置が変わる').toBe(false);
 });
+
+for (const [name,width,layout] of [['PC版',1440,'desktop'],['スマホ版',390,'mobile']]) {
+  test(`${name}で目の高さを変えても現在地と見回した向きを維持し、通常視点へ復帰できる`, async ({ page }) => {
+    const desk={id:'desk-eye',type:'desk',name:'デスク',w:1.2,d:.6,h:.74,color:'#a0785a',x:0,z:-1.5,rot:0};
+    await page.addInitScript(item=>localStorage.setItem('syncterior.personal-room',JSON.stringify({version:1,room:{planKey:'studio',items:[item]}})),desk);
+    await page.setViewportSize({width,height:900}); await openLayout(page,`/planner?layout=${layout}`);
+    await page.getByRole('button',{name:'一人称',exact:true}).click();
+    const canvas=page.locator('canvas'), slider=page.getByRole('slider',{name:'目の高さ',exact:true});
+    await expect(slider).toBeEnabled(); await waitForSceneToSettle(page);
+    // 移動と見回しの後に撮り、スライダーが開始位置へ戻す不具合も検出する。
+    await canvas.focus(); const count=await drawCalls(page); await page.keyboard.down('KeyD');
+    try { await expect.poll(()=>drawCalls(page)).toBeGreaterThan(count+3); } finally { await page.keyboard.up('KeyD'); }
+    const box=await canvas.boundingBox();
+    await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5); await page.mouse.down();
+    await page.mouse.move(box.x+box.width*.5+25,box.y+box.height*.5+20,{steps:4}); await page.mouse.up();
+    await waitForSceneToSettle(page);
+    const original=await canvas.screenshot(), saved=await page.evaluate(()=>localStorage.getItem('syncterior.personal-room'));
+    await slider.press('End'); await expect(slider).toHaveValue('2.2'); await waitForSceneToSettle(page);
+    expect(original.equals(await canvas.screenshot()),'高さが変わって描画も変わる').toBe(false);
+    await page.getByRole('button',{name:'目の高さを戻す',exact:true}).click();
+    await expect(slider).toHaveValue('1.6'); await waitForSceneToSettle(page);
+    expect(original.equals(await canvas.screenshot()),'高さだけを戻すと同じ位置・向きの描画へ戻る').toBe(true);
+    await canvas.focus(); await page.keyboard.press('Escape');
+    await expect(slider).toHaveCount(0);
+    await expect(canvas).not.toHaveAttribute('aria-label','一人称視点の操作');
+    await waitForSceneToSettle(page);
+    expect(await page.evaluate(()=>localStorage.getItem('syncterior.personal-room'))).toBe(saved);
+  });
+}

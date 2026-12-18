@@ -1,11 +1,27 @@
 import { fitsFloorPlan, hasFurnitureFlag } from './floor-plan-furniture.js';
 import { wallPieces } from './floor-plan.js';
 
+export function walkingHeightLimits(plan) {
+  return { min: .2, max: Math.min(2.2, Math.floor((plan.h - .15 + 1e-8) * 100) / 100) };
+}
+
+export function walkingEyeHeight(plan, value = 1.6) {
+  const { min, max } = walkingHeightLimits(plan);
+  return Math.max(min, Math.min(Number.isFinite(value) ? value : 1.6, max));
+}
+
+// XZと向きを変えず、高さ変更で壁の開口や家具に入り込まないことを確認する。
+export function walkingPositionAtHeight(world, position, height) {
+  if (!Array.isArray(position) || position.length !== 3 || !position.every(Number.isFinite)
+    || !Number.isFinite(height) || walkingEyeHeight(world.plan, height) !== height) return null;
+  return canWalk({ ...world, eye: height }, position[0], position[2]) ? [position[0], height, position[2]] : null;
+}
+
 export function walkingWorld(planKey, plan, items = []) {
   const shape = planKey === 'custom' ? plan : {
     ...plan, floors: [{ points: [[0,0],[plan.w,0],[plan.w,plan.d],[0,plan.d]] }], walls: [],
   };
-  const eye = Math.max(.2, Math.min(1.6, plan.h - .15));
+  const eye = walkingEyeHeight(plan);
   const pieces = planKey === 'custom' ? plan.walls.flatMap(w => wallPieces(w, plan)) : [
     { position: [0,plan.h/2,-plan.d/2], size: [plan.w,plan.h,.09], rotation: 0 },
     { position: [0,plan.h/2,plan.d/2], size: [plan.w,plan.h,.09], rotation: 0 },

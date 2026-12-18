@@ -50,7 +50,7 @@ for (const [name, width] of [['デスクトップ',1440],['モバイル幅',390]
       if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan}));
     },{...editablePlan,north:90});
     await page.goto('/planner'); await enterLayout(page); await waitForSceneToSettle(page);
-    const arrow = page.locator('.viewport-scene .north-view-indicator > g');
+    const arrow = page.locator('.canvas-status .north-view-indicator > g');
     await expect(arrow).toBeVisible();
     const before = await arrow.getAttribute('transform');
     const canvas = await page.locator('canvas').boundingBox();
@@ -60,7 +60,7 @@ for (const [name, width] of [['デスクトップ',1440],['モバイル幅',390]
     await expect(arrow).not.toHaveAttribute('transform',before);
     await waitForSceneToSettle(page);
     await page.getByRole('button',{name:'平面図',exact:true}).click();
-    await expect(page.locator('.canvas-wrap > .north-view-indicator > g')).toHaveAttribute('transform','rotate(90 50 50)');
+    await expect(page.locator('.canvas-status .north-view-indicator > g')).toHaveAttribute('transform','rotate(90 50 50)');
     await expect(page.getByRole('button',{name:'方位を設定',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.drawing')).plan.north)).toBe(90);
   });

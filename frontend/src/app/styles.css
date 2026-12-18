@@ -3579,3 +3579,20 @@ header .header-auth-action:focus-visible {
   .north-dial { width: 138px; height: 138px; }
   .north-view-indicator { width: 44px; height: 44px; top: 68px; }
 }
+
+/* 案内と方位は縦に並べ、操作ボタンからも領域を分ける。 */
+.canvas-status,
+.layout-workspace .canvas-status {
+  top: 58px;
+  left: 12px;
+  right: 12px;
+  max-width: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.canvas-status .canvas-label { width: fit-content; max-width: 100%; line-height: 1.5; }
+.canvas-status .live-dot { flex: 0 0 7px; }
+.canvas-help-text { min-width: 0; overflow-wrap: break-word; }
+.canvas-status .north-view-indicator { position: static; flex: none; }
+.canvas-status .canvas-placement-error { flex-basis: auto; max-width: 100%; }
