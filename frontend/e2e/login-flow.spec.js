@@ -49,6 +49,7 @@ test('ログイン画面の案内と認証ガード、登録なしの利用導�
   await expect(page).toHaveURL(/\/planner$/);
   await expect(page).toHaveTitle(plannerTitle);
 
+  if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'メニューを開く' }).click();
   await page.getByRole('banner').getByRole('link', { name: 'ログイン', exact: true }).click();
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'ログイン' })).toBeVisible();

@@ -15,7 +15,7 @@ import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing
 import { snapRoomOutlinePoint } from '../utils/room-outline-snap';
 import { DrawingAnnotations } from './drawing-annotations';
 import { DrawingCalibration } from './drawing-calibration';
-import { ChevronDown, BrickWall, DoorOpen, Eraser, FileText, Grid2x2, House, MousePointer2, Redo2, Ruler, Save, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { Brush, ChevronDown, BrickWall, DoorOpen, Eraser, FileText, Grid2x2, House, MousePointer2, Redo2, Ruler, Save, SlidersHorizontal, Undo2 } from 'lucide-react';
 
 function DisplaySettings({ collapsible, children }) {
   const displaySettingsElement = useRef(null), displaySettingsSummary = useRef(null), displaySettingsPanel = useRef(null);
@@ -405,7 +405,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
       className={activeNotice.error ? 'floor-edit-notice floor-error' : 'floor-edit-notice'}>{activeNotice.message}</p>}
     </div>
-    {surfaceControls && <details className="drawing-surface-panel"><summary>床・壁のテクスチャ</summary>{surfaceControls}</details>}
+    {surfaceControls && <details className="drawing-surface-panel"><summary aria-label="床・壁のテクスチャ" title="床・壁のテクスチャ"><Brush className="drawing-surface-icon" aria-hidden="true" size={18} /><span>床・壁のテクスチャ</span></summary>{surfaceControls}</details>}
     <div className="drawing-tool-controls" style={!collapsibleDisplaySettings ? { display: 'contents' } : undefined}>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
       {modes.map(([value, label, Icon]) => <button type="button" key={value} title={label} aria-label={label} aria-pressed={!calibrating && mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setCalibrating(false); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>

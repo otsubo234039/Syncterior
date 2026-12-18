@@ -2,6 +2,9 @@ import { addCatalogItem, enterLayout, openLayout, startWithEmptyRoom } from './f
 import { editablePlan } from './fixtures/plan-edit.js';
 import { test, expect } from './fixtures/test.js';
 
+// PCランナーでもスマホ画面のタップ操作を実ブラウザで確認する。
+test.use({ hasTouch: true });
+
 // UA Client Hintsを提供するブラウザではUser-Agentよりmobileの値を優先する。
 const desktopAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 const iphoneAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
@@ -91,7 +94,7 @@ test('スマホ版キャンバスの操作アイコンを縦に並べる', async
   await page.setViewportSize({ width: 320, height: 780 });
 
   const tools = page.locator('.mobile-room-planner .canvas-tools .tool');
-  await expect(tools).toHaveCount(8);
+  await expect(tools).toHaveCount(6);
   const positions = await tools.evaluateAll(elements => elements.map(element => {
     const { x, y } = element.getBoundingClientRect();
     return { x, y };
@@ -103,7 +106,6 @@ test('スマホ版キャンバスの操作アイコンを縦に並べる', async
 });
 
 test('図面モードはサイドバーをなくして編集アイコンを図面上に表示する', async ({ page }) => {
-  await startWithEmptyRoom(page);
   const planWithRoomAnnotation = {
     ...editablePlan,
     annotations: {
@@ -462,6 +464,7 @@ test('図面モードはサイドバーをなくして編集アイコンを図�
 });
 
 test('スマホ図面モードで各ツールのタップ操作を使える', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   const drawingPlan = { ...editablePlan, walls: [] };
   await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), drawingPlan);
   await page.goto('/mobile?layout=mobile');
@@ -532,12 +535,14 @@ test('スマホ図面モードで各ツールのタップ操作を使える', as
   for (const point of [[1, 4], [2, 4], [2, 5], [1, 5]]) await tapPoint(point);
   await tools.getByLabel('部屋名', { exact: true }).fill('スマホの部屋');
   await tools.getByRole('button', { name: 'この部屋を登録', exact: true }).tap();
-  await expect(drawing.getByText('スマホの部屋', { exact: true })).toBeVisible();
+  await expect(drawing.getByRole('button', { name: '部屋1：スマホの部屋を選択', exact: true })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.customPlan.annotations.rooms[0].name)).toBe('スマホの部屋');
 });
 
-test('タップした位置を中心に平面図を拡大・縮小できる', async ({ page }) => {
+test('指定位置を中心にPC版の平面図を拡大・縮小できる', async ({ page }) => {
   await startWithEmptyRoom(page);
-  await openLayout(page, '/mobile?layout=mobile');
+  await openLayout(page, '/planner?layout=desktop');
+  await page.getByRole('button', { name: '平面図', exact: true }).click();
 
   const plan = page.locator('.plan-view');
   const initialViewBox = (await plan.getAttribute('viewBox')).split(' ').map(Number);
@@ -653,7 +658,7 @@ test('スマホ版は3Dでも家具を編集でき、一人称は閲覧専用で
   await expect(page).toHaveTitle('シンクテリア / スマホ版');
   await expect(page.locator('.mobile-room-planner')).toBeVisible();
   await expect(page.getByText('家具数')).toHaveCount(0);
-  await expect(page.getByText('面積')).toHaveCount(0);
+  await expect(page.locator('.mobile-room-area')).toContainText('面積');
   await expect(page.getByRole('button', { name: '平面図', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.sidebar.catalog-only')).toBeVisible();
   await expect(page.locator('.sidebar:not(.catalog-only)')).toHaveCount(0);
@@ -821,7 +826,7 @@ test('スマホ版の図面保存警告を編集図の近くに表示する', as
   await expect(warning).toBeVisible();
   await expect(page.locator('.drawing-notice')).toHaveCount(0);
   const warningBounds = await warning.boundingBox();
-  const drawingBounds = await page.locator('.floor-edit-drawing').boundingBox();
+  const drawingBounds = await page.locator('.floor-edit-drawing [aria-label^="グリッド："]').boundingBox();
   expect(warningBounds).not.toBeNull();
   expect(drawingBounds).not.toBeNull();
   expect(warningBounds.y + warningBounds.height).toBeLessThanOrEqual(drawingBounds.y);

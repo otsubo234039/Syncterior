@@ -2287,3 +2287,17 @@
   .mobile-room-planner.is-drawing-mode .drawing-north-control .north-toggle > span { display: none; }
   .mobile-room-planner.is-drawing-mode .drawing-editor.is-calibrating .drawing-tools > p[role="status"] { display: none; }
 }
+
+.drawing-surface-icon { display: none; }
+@media (max-width: 720px) {
+  .mobile-room-planner.is-drawing-mode .drawing-tools-header { max-width: calc(100% - 64px); }
+  .mobile-room-planner.is-drawing-mode .drawing-surface-panel { top: 48px; }
+  .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary {
+    display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px;
+  }
+  .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary > span { display: none; }
+  .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary::marker { content: ''; }
+  .mobile-room-planner.is-drawing-mode .drawing-surface-icon { display: block; }
+  .mobile-room-planner.is-drawing-mode .drawing-calibration-toggle { top: 94px; }
+  .mobile-room-planner.is-drawing-mode .drawing-north-control { top: 148px; }
+}
