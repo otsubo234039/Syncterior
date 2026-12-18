@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw } from 'lucide-react';
+import { Copy, RotateCw } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { outletVariants } from '../data/catalog';
 import { mountHeight } from '../utils/furniture';
@@ -26,6 +26,8 @@ export function FurnitureProperties({
   items = [],
   plan,
   rotate,
+  duplicateSelected,
+  canDuplicate = true,
   update,
   beginColorChange,
   finishColorChange,
@@ -60,6 +62,7 @@ export function FurnitureProperties({
     ? furnitureSupport(active, surfaceItems(items)) : null;
   return <div className="properties">
       <div className="property-title"><div><h3>{active ? active.name : '家具を選択してください'}</h3>{active && roomNames.length > 0 && <p className="property-room-name">部屋：{roomNames.join('・')}</p>}</div>{active && <button className="rotate-btn" disabled={!editable} onClick={rotate}><RotateCw size={15} /> 90° 回転</button>}</div>
+      {active && <button className="rotate-btn" disabled={!editable || !canDuplicate} onClick={duplicateSelected}><Copy size={15} /> 家具を複製</button>}
       {active ? <fieldset className="property-grid" disabled={!editable} aria-label="家具のプロパティ">
         {dimensions.map(([key, label]) => <label key={key}>{label}<div className="value-box">{active.wallBacked ? <>{active[key].toFixed(2)} <small>m</small></> : <><DimensionInput active={active} dimension={key}
             label={label} update={update} disabled={!canResize} /><small>m</small></>}</div></label>)}

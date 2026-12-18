@@ -1,54 +1,41 @@
 import { addCatalogItem, openLayout, startWithEmptyRoom } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 
-test('シミュレーターは画面幅と端末に応じて表示を選ぶ', async ({ page }) => {
-  await startWithEmptyRoom(page);
-  await page.goto('/planner?layout=auto');
-  for (const { width, height } of [
-    { width: 1612, height: 768 },
-    { width: 721, height: 844 },
-    { width: 720, height: 844 },
-    { width: 435, height: 910 },
-    { width: 390, height: 844 },
-  ]) {
-    await page.setViewportSize({ width, height });
-    await page.reload();
-    const mobile = width <= 720;
-    if (mobile) {
-      await expect(page).toHaveTitle('シンクテリア / スマホ版');
-      await expect(page.locator('.mobile-room-planner')).toBeVisible();
-      await expect(page.locator('.room-planner')).toHaveCount(0);
-    } else {
-      await expect(page).toHaveTitle('シンクテリア / 3Dレイアウト');
-      await expect(page.locator('.room-planner.drawing-mode')).toBeVisible();
-      await expect(page.locator('.mobile-room-planner')).toHaveCount(0);
-    }
-  }
-});
+// UA Client Hintsを提供するブラウザではUser-Agentよりmobileの値を優先する。
+const desktopAgent = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
+const iphoneAgent = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1';
+const ipadAgent = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15';
 
-test('User-Agentに関係なく画面幅に合わせてPC版とスマホ版を切り替える', async ({ page }) => {
-  await startWithEmptyRoom(page);
-  await page.addInitScript(() => Object.defineProperty(navigator, 'userAgent', {
-    configurable: true,
-    value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-  }));
-  for (const viewport of [
-    { width: 390, height: 844 },
-    { width: 844, height: 390 },
-    { width: 1612, height: 768 },
-  ]) {
-    await page.setViewportSize(viewport);
-    if (viewport.width === 390) await page.goto('/planner?layout=auto');
-    else await page.reload();
-    if (viewport.width <= 720) {
-      await expect(page.locator('.mobile-room-planner')).toBeVisible();
-      await expect(page.locator('.room-planner')).toHaveCount(0);
-    } else {
-      await expect(page.locator('.room-planner')).toBeVisible();
-      await expect(page.locator('.mobile-room-planner')).toHaveCount(0);
+for (const device of [
+  { name: 'Client HintsがPCを示す場合はiPhoneのUAでもPC版', mobile: false, userAgentData: { mobile: false }, userAgent: iphoneAgent },
+  { name: 'Client Hintsがスマホを示す場合はPCのUAでもスマホ版', mobile: true, userAgentData: { mobile: true }, userAgent: desktopAgent },
+  { name: 'Client HintsがないiPhoneではスマホ版', mobile: true, userAgent: iphoneAgent },
+  { name: 'Client Hintsがないタッチ対応iPadではスマホ版', mobile: true, userAgent: ipadAgent, maxTouchPoints: 5 },
+  { name: 'Client HintsがないPCではPC版', mobile: false, userAgent: desktopAgent },
+]) {
+  test(`端末判定：${device.name}を画面幅に関係なく表示する`, async ({ page }) => {
+    await startWithEmptyRoom(page);
+    await page.addInitScript(device => {
+      for (const [key, value] of Object.entries({
+        userAgentData: device.userAgentData, userAgent: device.userAgent,
+        maxTouchPoints: device.maxTouchPoints ?? 0,
+      })) Object.defineProperty(navigator, key, { configurable: true, value });
+    }, device);
+    for (const width of [1612, 721, 720, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/planner?layout=auto');
+      await expect(page).toHaveTitle(device.mobile ? 'シンクテリア / スマホ版' : 'シンクテリア / 3Dレイアウト');
+      await expect(page.locator(device.mobile ? '.mobile-room-planner' : '.room-planner.drawing-mode')).toBeVisible();
+      await expect(page.locator(device.mobile ? '.room-planner' : '.mobile-room-planner')).toHaveCount(0);
     }
-  }
-});
+    // 明示指定は端末判定より優先し、どちらの版にも切り替えられる。
+    for (const layout of ['desktop', 'mobile']) {
+      await page.goto(`/planner?layout=${layout}`);
+      await expect(page.locator(layout === 'mobile' ? '.mobile-room-planner' : '.room-planner')).toBeVisible();
+      await expect(page.locator(layout === 'mobile' ? '.room-planner' : '.mobile-room-planner')).toHaveCount(0);
+    }
+  });
+}
 
 test('狭い画面でもスマホ版の主要UIとメニューが横にはみ出さない', async ({ page }) => {
   await startWithEmptyRoom(page);

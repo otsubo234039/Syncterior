@@ -1,6 +1,10 @@
 import { test, expect } from './fixtures/test.js';
 
 test('ログイン画面の案内と認証ガード、登録なしの利用導線を確認する', async ({ page }, testInfo) => {
+  // 画面幅のエミュレーションとは独立して、端末情報も揃える。
+  await page.addInitScript(mobile => Object.defineProperty(navigator, 'userAgentData', {
+    configurable: true, value: { mobile },
+  }), testInfo.project.name === 'mobile');
   const plannerTitle = testInfo.project.name === 'mobile'
     ? 'シンクテリア / スマホ版'
     : 'シンクテリア / 3Dレイアウト';

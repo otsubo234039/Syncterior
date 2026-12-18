@@ -2595,6 +2595,21 @@ header .header-auth-action:focus-visible {
     right: 10px;
     gap: 4px
   }
+
+  /* 高さの小さい3D領域でも十字の視点操作とUndo/Redoを重ねない。 */
+  .layout-workspace .canvas-wrap .camera-pan-buttons {
+    left: 10px;
+    bottom: 10px;
+    grid-template-columns: repeat(3, 28px);
+    grid-template-rows: repeat(3, 28px);
+    pointer-events: none
+  }
+
+  .layout-workspace .canvas-wrap .camera-pan-buttons .tool {
+    width: 28px;
+    height: 28px;
+    pointer-events: auto
+  }
 }
 
 /* 家具の編集はプレビュー右側にまとめる。 */
@@ -2809,8 +2824,15 @@ header .header-auth-action:focus-visible {
   min-width: 0
 }
 
+.drawing-room-selection label {
+  display: grid;
+  width: 100%;
+  gap: 6px
+}
+
 .drawing-room-registration input,
-.drawing-room-registration select {
+.drawing-room-registration select,
+.drawing-room-selection select {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js';
-import { openImageImport, acceptChange } from './fixtures/workspace.js';
+import { openImageImport, finishDrawingReplacement, acceptChange } from './fixtures/workspace.js';
 import { editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
 import { trackRoomNameOcr,ocrCalls,replyRoomNameOcr } from './fixtures/room-name-ocr.js';
 
@@ -15,10 +15,10 @@ async function importJapanesePlan(page, rotation = 0, convert = true, replacing 
   }, rotation);
   await openImageImport(page);
   await page.getByLabel('間取り画像',{exact:true}).setInputFiles({name:'japanese.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-  if (replacing) await acceptChange(page, '画像を切り替える');
   await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
   if (!convert) return;
   await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
 }
 
@@ -51,6 +51,7 @@ test('部屋を選ぶと部屋名候補を表示し、押して入力・選び�
   await expect.poll(()=>ocrCalls(page,'init')).toBe(1);
   await expect.poll(()=>page.evaluate(()=>window.__roomOcr.results.filter(result=>result.type==='predict').length)).toBe(1);
   await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   const external=[];
   page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:4173/') && !request.url().startsWith('data:')) external.push(request.url());});
@@ -137,6 +138,7 @@ test('図面へ変換する前に3Dへ切り替えた画像は破棄し、戻っ
   await replyRoomNameOcr(page,'init');
   expect(await page.evaluate(()=>window.__roomOcr.workers[0].__ended)).toBe(true);
   await page.getByRole('button',{name:'図面モード',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'「図面へ変換」で編集を始められます。'})).toBeVisible();
+  await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('ワンルーム');
+  await expect(page.getByRole('group',{name:'壁候補と計測区間の図',exact:true})).toHaveCount(0);
   expect(await ocrCalls(page,'init')).toBe(1);
 });

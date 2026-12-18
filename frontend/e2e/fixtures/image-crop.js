@@ -1,4 +1,5 @@
 import { expect } from './test.js';
+import { acceptChange } from './workspace.js';
 
 export async function observeImageAnalysis(page) {
   await page.addInitScript(() => {
@@ -55,7 +56,11 @@ export async function dragImageCrop(page, a, b, touch = false, cancel = false) {
 
 export async function analyzeSelectedImage(page) {
   await page.getByRole('button', { name: '選択範囲を解析', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
+  const ready = page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' });
+  const confirmation = page.locator('.change-confirmation');
+  await expect(confirmation.or(ready).first()).toBeVisible();
+  if (await confirmation.isVisible()) await acceptChange(page, '画像を切り替える');
+  await expect(ready).toBeVisible();
 }
 
 export async function syntheticCropImage(page) {

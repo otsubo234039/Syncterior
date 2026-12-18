@@ -9,7 +9,7 @@ const save = page => page.getByRole('button', { name: '図面を保存', exact: 
 const readDrawing = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.drawing')).plan);
 
 async function openPlan(page, plan = editablePlan) {
-  await seedEditablePlan(page);
+  await seedEditablePlan(page, [], plan);
   await page.addInitScript(plan => {
     if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan }));
   }, plan);
@@ -52,7 +52,6 @@ test('未選択の壁を中心以外からドラッグし、開口ごと移動�
   ];
   plan.walls.push({ id: 'other', start: [7,1], end: [7,5], openings: [] });
   await openPlan(page, plan);
-  const personal = await page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
   await startDrag(page, [4.5,1.1], [5.25,3.1]);
   await expectEndpoints(page, [1.75,3], [7.75,3]);
   await page.mouse.up();
@@ -71,7 +70,7 @@ test('未選択の壁を中心以外からドラッグし、開口ごと移動�
   expect(moved.walls[0].openings).toEqual(plan.walls[0].openings);
   expect(moved.walls[0].thicknessRatio).toBe(2);
   expect(moved.walls[1]).toEqual(plan.walls[1]); expect(moved.floors).toEqual(plan.floors);
-  expect(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).toBe(personal);
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem('syncterior.personal-room'))).room.customPlan).toEqual(moved);
   await page.reload(); await wall(page).focus(); await page.keyboard.press('Enter');
   await expectEndpoints(page, [1.75,3], [7.75,3]);
   // 白い点は線全体の移動後も端点だけを編集する。

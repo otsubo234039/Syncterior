@@ -1,14 +1,20 @@
-import { acceptChange, generateDrawing, openDrawingTools } from './fixtures/workspace.js';
+import { acceptChange, generateDrawing, openDrawingTools, startWithEmptyRoom } from './fixtures/workspace.js';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures/test.js';
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { seedEditablePlan, editablePlan, pickEditPoint } from './fixtures/plan-edit.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(plan => { if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })); }, newDrawing());
+});
 
 const stored = page => page.evaluate(() => ({ drawing: JSON.parse(localStorage.getItem('syncterior.drawing')), room: localStorage.getItem('syncterior.personal-room') }));
 
 test('図面から3Dへの反映を元に戻しても図面と配置の識別を混同しない', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name === 'mobile', '図面履歴と配置履歴の検証はPC版に限定する');
-  await page.addInitScript(plan => localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })), editablePlan);
-  await page.goto('/planner');
+  await startWithEmptyRoom(page); await page.goto('/planner');
+  await openDrawingTools(page);
+  await page.getByLabel('図面ファイルを開く', { exact: true }).setInputFiles({ name: 'plan.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ version: 1, plan: editablePlan })) });
   await generateDrawing(page);
   await expect(page.getByRole('heading', { name: editablePlan.name, exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
@@ -48,7 +54,7 @@ test('初期表示の図面を3Dなしで作図・保存し、再読込して同
   await expect(page.getByRole('status').filter({ hasText: '保存済み' })).toBeVisible();
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
   const before = await stored(page);
-  expect(before.room).toBeNull(); expect(before.drawing.plan.walls).toHaveLength(1);
+  expect(JSON.parse(before.room).room.customPlan).toEqual(before.drawing.plan); expect(before.drawing.plan.walls).toHaveLength(1);
   expect(before.drawing.plan.h).toBe(3); expect(before.drawing.plan.name).toBe('保存する図面');
   await page.screenshot({ path: test.info().outputPath('drawing-mode.png'), fullPage: true });
   await page.reload();
@@ -93,7 +99,8 @@ test('未保存の図面はモード切替で維持し、別図面の読み込�
   await acceptChange(page, '図面を置き換える');
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
-  expect(await stored(page)).toEqual(before);
+  expect((await stored(page)).drawing).toEqual(before.drawing);
+  expect(JSON.parse((await stored(page)).room).room.customPlan.walls).toHaveLength(0);
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [1, 1]); await pickEditPoint(page, [7, 1]);
   await openDrawingTools(page);
@@ -105,7 +112,8 @@ test('未保存の図面はモード切替で維持し、別図面の読み込�
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toHaveCount(0);
   await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('新しく読み込む図面');
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
-  expect(dialogs).toEqual([]); expect(await stored(page)).toEqual(before);
+  expect(dialogs).toEqual([]); expect((await stored(page)).drawing).toEqual(before.drawing);
+  expect(JSON.parse((await stored(page)).room).room.customPlan.name).toBe('新しく読み込む図面');
 });
 
 test('図面の保存失敗を案内し、編集とファイル書き出しを続けて再保存できる', async ({ page }) => {
@@ -132,14 +140,14 @@ test('図面の保存失敗を案内し、編集とファイル書き出しを�
   expect((await stored(page)).drawing.plan.walls).toHaveLength(1);
 });
 
-test('既存の個人配置から図面を開き、保存だけでは家具配置を上書きしない', async ({ page }) => {
+test('既存の個人配置から図面を開き、編集と明示保存の形状を揃える', async ({ page }) => {
   await seedEditablePlan(page); await page.goto('/planner');
   const before = await stored(page);
   await page.getByRole('button', { name: '壁1を選択', exact: true }).focus(); await page.keyboard.press('Enter');
   await page.getByRole('button', { name: '壁の終点', exact: true }).focus(); await page.keyboard.press('Shift+ArrowDown');
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
   const after = await stored(page);
-  expect(after.room).toBe(before.room); expect(after.drawing.plan.walls[0].end).toEqual([7, 1.1]);
+  expect(JSON.parse(after.room).room.customPlan).toEqual(after.drawing.plan); expect(after.drawing.plan.walls[0].end).toEqual([7, 1.1]);
   await page.reload();
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
   expect(await stored(page)).toEqual(after);
