@@ -10,8 +10,8 @@ async function share(page) {
 
 
 export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
-  // Two software-rendered canvases and a full edit/plan/leave flow need a larger budget.
-  test.setTimeout(120_000);
+  // 実WebGLの2画面描画には60秒、UIには既定の30秒を使う。
+  if (sceneMode === 'full') test.setTimeout(60_000);
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
   const url = await share(page);
