@@ -146,7 +146,7 @@ test('取消・再実行・壁編集・別図面への切替で古いWorker結�
 });
 
 for(const image of ['monochrome.jpg','colored.jpg','dark-background.jpg','textured.jpg','holdout/cottage.png','holdout/riverside.png']) {
-  test(`実画像 ${image} の変換後の壁から候補を出し、画像マスク候補と輪郭を比較する`,async({page},info)=>{
+  test(`実画像 ${image} の変換後の壁から候補を出し、画像マスク候補と輪郭を比較する`,{tag:['@quality','@quality-only']},async({page},info)=>{
     const {fileURLToPath}=await import('node:url');
     const {openImageImport}=await import('./fixtures/workspace.js');
     await page.goto('/planner');await openImageImport(page);

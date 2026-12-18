@@ -5,11 +5,11 @@ import { editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
 import { trackRoomNameOcr,ocrCalls } from './fixtures/room-name-ocr.js';
 
 // 画像を目視した部屋の外接範囲。元画像の全室を注釈した正解データではない。
-for (const [file, width, height, box, name, prefetched] of [
+for (const [index, [file, width, height, box, name, prefetched]] of [
   ['monochrome.jpg',335,448,[90,95,181,179],'トイレ'],
   ['colored.jpg',554,554,[337,29,414,120],'浴室'],
   ['colored.jpg',554,554,[329,238,362,317],'収納',true],
-]) test(`実画像 ${file} の指定した部屋から「${name}」を読み取り、元画像の位置へ照合する`,async({page},info)=>{
+].entries()) test(`実画像 ${file} の指定した部屋から「${name}」を読み取り、元画像の位置へ照合する`,{tag:index===0?['@quality','@desktop-only']:['@quality','@quality-only']},async({page},info)=>{
   if(prefetched)await trackRoomNameOcr(page);
   await page.goto('/planner');await openImageImport(page);
   await page.getByLabel('間取り画像',{exact:true}).setInputFiles(fileURLToPath(new URL(`./fixtures/floor-plans/${file}`,import.meta.url)));

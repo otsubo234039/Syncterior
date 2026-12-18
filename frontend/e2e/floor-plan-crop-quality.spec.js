@@ -24,7 +24,7 @@ function clipLine([x1,y1,x2,y2], [left,top,right,bottom]) {
 }
 
 for (const name of ['monochrome','colored','dark-background','textured','cottage','riverside']) {
-  test(`実画像 ${name} の全体指定は既定の解析と一致し、範囲を狭めた品質を共通の部分注釈で比較する`, async ({ page }, testInfo) => {
+  test(`実画像 ${name} の全体指定は既定の解析と一致し、範囲を狭めた品質を共通の部分注釈で比較する`, { tag: ['@quality', '@quality-only'] }, async ({ page }, testInfo) => {
     await observeImageAnalysis(page); await page.goto('/planner'); await openImageImport(page);
     const file = ['cottage','riverside'].includes(name) ? `holdout/${name}.png` : `${name}.jpg`;
     await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL(`./fixtures/floor-plans/${file}`, import.meta.url)));
