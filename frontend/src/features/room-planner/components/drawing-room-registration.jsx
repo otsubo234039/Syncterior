@@ -42,7 +42,7 @@ export function DrawingRoomRegistration({ plan, image, sketch, name, focusNameRe
         {manual && candidates.candidates.length > 0 && <button type="button" className="sharing-text-button" onClick={onUseCandidates}>候補から選ぶ</button>}
       </div>
       {(candidates.busy || !candidates.candidates.length) && candidates.message && <p role="status" aria-live="polite">{candidates.message}</p>}
-      <label><input type="checkbox" checked={snap} onChange={event => onSnap(event.target.checked)} />輪郭の点を壁に合わせる</label>
+      <label className="drawing-room-snap"><input type="checkbox" checked={snap} onChange={event => onSnap(event.target.checked)} /><span>輪郭の点を壁に合わせる</span></label>
       <small>壁の中心線・端・交点に吸着します。矢印キーでは細かく調整できます。</small>
       {sketch.length > 0 && <output aria-label="部屋の頂点数">{sketch.length}点</output>}
       {sketch.length >= 3 && !isRoomOutline(plan, sketch) && <p role="status">辺の交差や点の間隔を確認してください。</p>}

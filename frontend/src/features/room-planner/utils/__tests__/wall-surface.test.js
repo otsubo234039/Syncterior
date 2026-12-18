@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { roomWallPreset } from '../../data/surfaces.js';
 import { wallPieces } from '../floor-plan.js';
 import { wallSegments } from '../wall-surface.js';
+import { reportedWallSurfacePlan } from './helpers/wall-surface-plan.js';
 
 const room = (id, points) => ({ id, name: id.toUpperCase(), points });
 
@@ -194,7 +195,7 @@ test('区間は壁パーツの全長を隙間なく覆う', () => {
   );
 });
 
-test('部屋の輪郭の小さな隙間は同じ設定の壁として埋める', () => {
+test('同じ壁紙でも別室の輪郭間の隙間を塗り広げない', () => {
   const gap = planWith(
     [
       room('a', [
@@ -216,6 +217,74 @@ test('部屋の輪郭の小さな隙間は同じ設定の壁として埋める',
 
   assert.deepEqual(
     segments.map(segment => segment.front),
-    ['gray', undefined]
+    ['gray', undefined, 'gray', undefined]
   );
+});
+
+test('提供図面の対象室に設定しても境界壁を越えた別の壁へ適用しない', () => {
+  const plan = structuredClone(reportedWallSurfacePlan), before = structuredClone(plan);
+  const surfaces = { rooms: { 'target-room': { wall: 'darkWood' } } };
+  assert.deepEqual(segmentsOf(plan, surfaces), [{ from: 0, to: firstPiece(plan).size[0], front: undefined, back: undefined }]);
+  const boundary = wallPieces(plan.walls[1], plan).flatMap(piece => wallSegments(piece, plan, roomWallPreset, surfaces));
+  assert.ok(boundary.some(part => part.front === 'darkWood'));
+  assert.ok(boundary.every(part => part.back === undefined));
+  assert.deepEqual(plan, before);
+});
+
+test('未設定の狭い部屋を飛び越さず、重なる部屋では後の未設定も優先する', () => {
+  const plan = planWith([room('hall', [[0,.08],[6,.08],[6,.09],[0,.09]]),
+    room('far', [[0,.2],[6,.2],[6,4],[0,4]])], north.walls);
+  const surfaces = { rooms: { far: { wall: 'darkWood' } } };
+  assert.deepEqual(sidesOf(single(plan, surfaces)), [undefined, undefined]);
+  const overlap = planWith([A, { ...A, id: 'later' }], north.walls);
+  assert.deepEqual(sidesOf(single(overlap, { rooms: { a: { wall: 'gray' } } })), [undefined, undefined]);
+});
+
+for (const kind of ['door', 'window']) {
+  test(`${kind === 'door' ? '扉' : '窓'}があっても別の壁の境界を越えて部屋を探さない`, () => {
+    const plan = planWith([room('far', [[0,1],[6,1],[6,4],[0,4]])], [north.walls[0],
+      { id: 'blocker', start: [0,.8], end: [6,.8], openings: [{ id: 'opening', kind, offset: 1, width: 4,
+        bottom: kind === 'door' ? 0 : .8, height: kind === 'door' ? 2 : 1 }] }]);
+    assert.deepEqual(sidesOf(single(plan, { rooms: { far: { wall: 'gray' } } })), [undefined, undefined]);
+  });
+}
+
+test('重複・逆向き・壁厚内で位置と角度が少しずれた同じ壁は自己遮蔽にしない', () => {
+  const plan = planWith([A], [north.walls[0], { ...north.walls[0], id: 'reversed', start: [6,0], end: [0,0] },
+    { id: 'shifted', start: [0,.02], end: [6,.04], openings: [] }]);
+  const parts = segmentsOf(plan, { rooms: { a: { wall: 'gray' } } });
+  assert.equal(parts[0].front, 'gray'); assert.equal(parts[0].back, undefined);
+});
+
+test('斜めの二室を表裏で分け、別の斜め壁を越えない', () => {
+  const wall = { id: 'diagonal', start: [1,0], end: [5,4], openings: [] };
+  const plan = planWith([room('a', [[0,0],[1,0],[5,4],[0,4]]), room('b', [[1,0],[6,0],[6,4],[5,4]])], [wall]);
+  assert.deepEqual(new Set(sidesOf(single(plan, { rooms: { a: { wall: 'gray' }, b: { wall: 'beige' } } }))), new Set(['gray', 'beige']));
+  const blocked = planWith([room('far', [[0,1],[4,1],[6,3],[6,4],[0,4]])], [north.walls[0],
+    { id: 'oblique', start: [0,.4], end: [6,1], openings: [] }]);
+  assert.deepEqual(sidesOf(single(blocked, { rooms: { far: { wall: 'gray' } } })), [undefined, undefined]);
+});
+
+test('T字の壁は分岐点以外の隣室の設定を消さず、両側の適用を混ぜない', () => {
+  const plan = planWith([A, B], [north.walls[0], partition.walls[0]]);
+  const parts = segmentsOf(plan, { rooms: { a: { wall: 'gray' }, b: { wall: 'beige' } } });
+  assert.equal(parts[0].front, 'gray'); assert.equal(parts.at(-1).front, 'beige');
+  assert.ok(parts.every(part => part.back === undefined));
+});
+
+test('設定済みの両室の間にある未設定室へ補完しない', () => {
+  const plan = planWith([room('a', [[0,0],[2.9,0],[2.9,4],[0,4]]),
+    room('hall', [[2.9,0],[3.1,0],[3.1,4],[2.9,4]]), room('b', [[3.1,0],[6,0],[6,4],[3.1,4]])], north.walls);
+  assert.deepEqual(segmentsOf(plan, { rooms: { a: { wall: 'gray' }, b: { wall: 'gray' } } }).map(part => part.front), ['gray', undefined, 'gray']);
+});
+
+test('壁表面から1mの許容境界と厚い壁でも探索範囲を広げすぎない', () => {
+  const surfaces = { rooms: { far: { wall: 'gray' } } };
+  for (const thickness of [.12, .8]) {
+    const start = thickness / 2 + 1;
+    const near = { ...planWith([room('far', [[0,start],[6,start],[6,4],[0,4]])], north.walls), wallThickness: thickness };
+    assert.equal(single(near, surfaces).front, 'gray');
+    const far = { ...near, annotations: { dimensions: [], rooms: [room('far', [[0,start+.001],[6,start+.001],[6,4],[0,4]])] } };
+    assert.deepEqual(sidesOf(single(far, surfaces)), [undefined, undefined]);
+  }
 });

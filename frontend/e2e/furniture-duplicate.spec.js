@@ -8,6 +8,9 @@ for (const layout of ['desktop', 'mobile']) {
   test(`${layout === 'desktop' ? 'PC版' : 'スマホ版'}で家具の設定を複製し、保存・履歴・独立した編集と削除を扱う`, async ({ page }) => {
     await startWithEmptyRoom(page);
     await openLayout(page, `/planner?layout=${layout}`);
+    await page.getByRole('button', { name: '平面図', exact: true }).click();
+    const chairs = page.getByLabel('部屋の平面図', { exact: true })
+      .getByRole('button', { name: 'ダイニングチェアを選択', exact: true });
     await addCatalogItem(page, 'ダイニングチェア');
     await page.getByLabel('家具の幅 (W)', { exact: true }).fill('0.6');
     await page.getByLabel('家具の色', { exact: true }).fill('#123456');
@@ -18,18 +21,27 @@ for (const layout of ['desktop', 'mobile']) {
     const [, copy] = await saved(page);
     expect(copy.id).not.toBe(source.id);
     for (const key of ['type', 'name', 'w', 'd', 'h', 'color', 'rot']) expect(copy[key]).toBe(source[key]);
-    await expect(page.getByRole('button', { name: 'ダイニングチェアを選択 (2)', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // スマホ版は家具一覧を表示しないため、両版にある平面図で複製先の選択を確認する。
+    await expect(chairs).toHaveCount(2);
+    await expect(chairs.nth(1)).toHaveAttribute('transform', `translate(${copy.x} ${copy.z})`);
+    await expect(chairs.nth(1)).toHaveAttribute('aria-pressed', 'true');
+    await expect(chairs.nth(0)).toHaveAttribute('aria-pressed', 'false');
     await page.getByRole('button', { name: '元に戻す', exact: true }).click();
     await expect.poll(async () => (await saved(page)).length).toBe(1);
     await page.getByRole('button', { name: 'やり直す', exact: true }).click();
     await expect.poll(async () => (await saved(page)).length).toBe(2);
-    await page.getByRole('button', { name: 'ダイニングチェアを選択 (1)', exact: true }).click();
+    await expect(chairs).toHaveCount(2);
+    await chairs.nth(0).focus(); await chairs.nth(0).press('Enter');
+    await expect(chairs.nth(0)).toHaveAttribute('aria-pressed', 'true');
     await page.getByLabel('家具の色', { exact: true }).fill('#ffffff');
     expect((await saved(page))[1]).toEqual(copy);
-    await page.getByRole('button', { name: 'ダイニングチェアを削除 (1)', exact: true }).click();
+    await page.getByRole('button', { name: '選択を削除', exact: true }).click();
     await expect.poll(() => saved(page)).toEqual([copy]);
     await reloadLayout(page);
     expect(await saved(page)).toEqual([copy]);
+    await page.getByRole('button', { name: '平面図', exact: true }).click();
+    await expect(chairs).toHaveCount(1);
+    await expect(chairs.nth(0)).toHaveAttribute('transform', `translate(${copy.x} ${copy.z})`);
   });
 }
 
