@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, BrickWall, Brush, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive, Keyboard, Lamp, LampDesk, Laptop, Library, Microwave, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Speaker, Square, SquareStack, Trash2, Tv, WashingMachine } from 'lucide-react';
+import { AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box, BrickWall, Brush, ChevronLeft, ChevronRight, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive, Keyboard, Lamp, LampDesk, Laptop, Library, Microwave, Monitor, Plug, RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa, Speaker, Square, SquareStack, Trash2, Tv, WashingMachine } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
 import { roomFloorPreset, roomWallPreset, selectableFloorPresets, surfacePresets, wallModes } from '../data/surfaces';
@@ -58,6 +58,9 @@ export function PlannerSidebar({
   changeSurface,
   surfaceRooms = [],
   changeRoomSurface,
+  collapsible = false,
+  collapsed = false,
+  onToggleCollapse,
   children
 }) {
   const [category, setCategory] = useState(categories[0]);
@@ -89,7 +92,7 @@ export function PlannerSidebar({
     }
     tabDrag.current = null;
   };
-  return <aside className={`sidebar${catalogOnly ? ' catalog-only' : ''}`}>
+  const content = <>
     {changePlan && <label className="planner-plan-select">間取り<select aria-label="間取り" value={planKey} disabled={!editable}
       onChange={event => { void changePlan(event.target.value); }}>
       {planKey === 'custom' && <option value="custom">図面からの間取り</option>}
@@ -151,5 +154,16 @@ export function PlannerSidebar({
       </li>; })}</ul> : <p className="placed-furniture-empty">配置している家具はありません。</p>}
     </section>
     </>}
-   </aside>;
+  </>;
+  return <aside className={`sidebar${catalogOnly ? ' catalog-only' : ''}${collapsible && collapsed ? ' is-collapsed' : ''}`}>
+    {collapsible && <button type="button" className="panel-collapse-toggle sidebar-panel-toggle"
+      aria-label={collapsed ? 'サイドバーを開く' : 'サイドバーを閉じる'}
+      aria-expanded={!collapsed} aria-controls="planner-sidebar-content"
+      onClick={onToggleCollapse}>
+      {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+    </button>}
+    {collapsible
+      ? <div id="planner-sidebar-content" className="sidebar-content" aria-hidden={collapsed}>{content}</div>
+      : content}
+  </aside>;
 }

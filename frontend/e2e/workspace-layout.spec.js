@@ -11,13 +11,14 @@ test('図面画面はスクロールせずヘッダーのブランドとアカ�
   await expect(page.getByRole('banner').getByRole('link', { name: 'ログイン', exact: true })).toBeInViewport();
 });
 
-test('左サイドバーをスクロールしても3D画面とページの位置を維持する', async ({ page }) => {
+test('左サイドバーをスクロールしても3D画面とページの位置を維持する', async ({ page }, testInfo) => {
   await openLayout(page);
   const preview = page.getByRole('region', { name: '部屋の3Dプレビュー' });
   const before = await preview.boundingBox();
   const sidebar = page.locator('.sidebar');
-  await sidebar.evaluate(node => { node.scrollTop = node.scrollHeight; });
-  await expect.poll(() => sidebar.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+  const scrollContainer = testInfo.project.name === 'mobile' ? sidebar : sidebar.locator('.sidebar-content');
+  await scrollContainer.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await expect.poll(() => scrollContainer.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
   await expect.poll(() => preview.boundingBox()).toEqual(before);
   await expect.poll(() => page.evaluate(() => ({
     x: window.scrollX, y: window.scrollY,
@@ -25,6 +26,42 @@ test('左サイドバーをスクロールしても3D画面とページの位置
   }))).toEqual({ x: 0, y: 0, overflow: false });
   await expect(preview).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: '保存した個人配置を消去' })).toBeAttached();
+});
+
+test('PC版でサイドバーと家具編集欄を個別に開閉できる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '開閉ボタンはPC版の左右パネルに表示する');
+  await openLayout(page);
+
+  const sidebar = page.locator('.layout-workspace>.sidebar');
+  const inspector = page.getByRole('complementary', { name: '家具の編集' });
+  const sidebarBounds = await sidebar.boundingBox();
+  const inspectorBounds = await inspector.boundingBox();
+  const sidebarWidth = sidebarBounds.width;
+  const inspectorWidth = inspectorBounds.width;
+  const sidebarToggle = page.getByRole('button', { name: 'サイドバーを閉じる' });
+  const inspectorToggle = page.getByRole('button', { name: '家具の編集を閉じる' });
+  const sidebarToggleBounds = await sidebarToggle.boundingBox();
+  const inspectorToggleBounds = await inspectorToggle.boundingBox();
+  expect(sidebarToggleBounds.y + sidebarToggleBounds.height / 2).toBeCloseTo(sidebarBounds.y + sidebarBounds.height / 2, 1);
+  expect(Math.abs(sidebarToggleBounds.x + sidebarToggleBounds.width / 2 - sidebarBounds.x - sidebarBounds.width)).toBeLessThanOrEqual(1);
+  expect(inspectorToggleBounds.y + inspectorToggleBounds.height / 2).toBeCloseTo(inspectorBounds.y + inspectorBounds.height / 2, 1);
+  expect(Math.abs(inspectorToggleBounds.x + inspectorToggleBounds.width / 2 - inspectorBounds.x)).toBeLessThanOrEqual(1);
+
+  await sidebarToggle.click();
+  await expect(page.getByRole('button', { name: 'サイドバーを開く' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(sidebar.locator('.sidebar-content')).toHaveCSS('visibility', 'hidden');
+  expect((await sidebar.boundingBox()).width).toBeLessThan(sidebarWidth);
+  expect((await inspector.boundingBox()).width).toBeCloseTo(inspectorWidth);
+
+  await page.getByRole('button', { name: 'サイドバーを開く' }).click();
+  await inspectorToggle.click();
+  await expect(page.getByRole('button', { name: '家具の編集を開く' })).toHaveAttribute('aria-expanded', 'false');
+  await expect(inspector.locator('.furniture-inspector-content')).toHaveCSS('visibility', 'hidden');
+  expect((await inspector.boundingBox()).width).toBeLessThan(inspectorWidth);
+  expect((await sidebar.boundingBox()).width).toBeCloseTo(sidebarWidth);
+
+  await page.getByRole('button', { name: '家具の編集を開く' }).click();
+  await expect(inspector.locator('.furniture-inspector-content')).toHaveCSS('visibility', 'visible');
 });
 
 test('保存・読み込み操作は家具カタログと分離した上部ツールバーに表示する', async ({ page }, testInfo) => {
