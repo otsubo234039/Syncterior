@@ -324,7 +324,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   }, [visibleItems, selected]);
   const furnitureHasChanges = Boolean(furnitureImport.draft || furnitureImport.busy
     || furnitureGeneration.state.images.length || furnitureGeneration.state.name || furnitureGeneration.state.reading || furnitureGeneration.state.busy);
-  const leaveHasChanges = drawingHasChanges || drawing.importing || furnitureHasChanges
+  const leaveHasChanges = drawingHasChanges || drawing.importing || drawing.selectingImage || furnitureHasChanges
     || collaboration.pending > 0 || collaboration.status === 'local' && Boolean(localSave.error && localLayoutChanged.current);
   const requestLeave = async () => !leaveHasChanges || askChange({ title: '編集中の内容を残さず移動しますか？',
     message: '未保存の図面・取り込み中の入力や、保存・送信できていない変更が失われます。保存済みの配置は残ります。',
@@ -440,7 +440,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     if (!item) return;
     if (dispatchRoomOperation({ type: 'add', item })) setSelected(item.id);
   };
-  const dispatchPlacement = operation => {
+ const dispatchPlacement = operation => {
     const room = session.getSnapshot().room;
     const before = room.items.find(item => item.id === operation.id);
     if (!before) return;
@@ -458,11 +458,23 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
       ? snapFurnitureToSurface(bounded, surfaceItems(room.items)) ?? bounded : bounded;
     const context = snapped ? room.items.map(entry => entry.id === before.id ? snapped : entry) : room.items;
     const overlapping = snapped && context.some(other => furnitureRectanglesOverlap(snapped, other, context));
-    const accepted = dispatchRoomOperation(operation);
     const action = operation.type === 'rotate' ? '回転' : '移動';
-    setPlacementError(!accepted ? '' : overlapping
-      ? `家具が重なるため${action}できません。重ならない位置へ動かしてください。`
-      : !bounded ? `家具が床や壁に収まらないため${action}できません。` : '');
+
+    // 壁外または他の家具と重なる場合は、サーバーへ送らずエラーだけ出す
+    if (!snapped || overlapping) {
+      setPlacementError(overlapping
+        ? `家具が重なるため${action}できません。重ならない位置へ動かしてください。`
+        : `家具が床や壁に収まらないため${action}できません。`);
+      return;
+    }
+
+    // 移動時は、生の座標ではなく壁内にクランプ済みの座標（snapped）を送る
+    const nextOperation = operation.type === 'update'
+      ? { ...operation, patch: { ...operation.patch, x: snapped.x, z: snapped.z } }
+      : operation;
+
+    dispatchRoomOperation(nextOperation);
+    setPlacementError('');
   };
   const update = (id, patch) => {
     // 開口アイテムのサイズ・取付高さ・開閉・色・壁に沿った移動は図面側の開口へ反映する。
@@ -644,7 +656,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const replaceDrawing = async (value, image = null, { newDocument = true, drawingId, isCurrent = () => true } = {}) => {
     if (!isCurrent() || collaboration.status !== 'local' || !isFloorPlan(value)) return false;
-    if (drawingHasChanges && !await askChange({ title: '編集中の図面を置き換えますか？',
+    if ((drawingHasChanges || drawing.selectingImage) && !await askChange({ title: '編集中の図面を置き換えますか？',
       message: '未保存の図面・下絵・編集履歴が失われます。現在の家具配置と保存済みの図面は残ります。',
       confirmLabel: '図面を置き換える' }, isCurrent)) return false;
     if (!isCurrent()) return false;
@@ -694,15 +706,17 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   };
   const enterLayout = async () => {
     if (workspaceMode === 'layout') return true;
-    if (drawing.importing) {
+    if (drawing.importing || drawing.selectingImage) {
       if (!await askChange({ title: '画像の取り込みを中止しますか？',
         message: '図面へ変換する前の画像・解析結果・サイズ補正の内容が失われます。取り込みを続ける場合はキャンセルしてください。',
         confirmLabel: '取り込みを中止して移動' })) return false;
-      setDrawing(previous => ({ ...previous, importing: false }));
     }
     if (savedDrawing && savedDrawingId === drawing.drawingId && !drawingDirty) {
-      return generateFromDrawing(savedDrawing);
+      const entered = await generateFromDrawing(savedDrawing);
+      if (entered) setDrawing(previous => ({ ...previous, importing: false, selectingImage: false }));
+      return entered;
     }
+    setDrawing(previous => ({ ...previous, importing: false, selectingImage: false }));
     setWorkspaceMode('layout');
     return true;
   };
@@ -740,6 +754,10 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     furnitureGeneration,
     roomNameIndex, workspaceMode, setWorkspaceMode, enterDrawing, drawing, drawingDirty, savedDrawing, savedDrawingId, drawingNotice, preserveDrawingItems,
     replaceDrawing, startDrawingImport, saveDrawing, generateFromDrawing, enterLayout,
+    setImageSelectionPending: value => {
+      if (confirmationMounted.current) setDrawing(previous => Boolean(previous.selectingImage) === value
+        ? previous : { ...previous, selectingImage: value });
+    },
     markDrawingMetadataDirty: event => {
       const form = event.currentTarget;
       const metadataDraft = { name: form.elements.namedItem('name').value, h: form.elements.namedItem('height').value };

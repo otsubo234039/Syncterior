@@ -5,6 +5,7 @@ import { evaluateWallReferences } from '../floor-plan-evaluation.js';
 import { floorPlanFromLines } from '../floor-plan-detection.js';
 import { wallPieces, isFloorPlan, resizeFloorPlan } from '../floor-plan.js';
 import { createLocalRoomStorage } from '../local-room-storage.js';
+import { cropImageBackgroundMask } from '../floor-plan-image-crop.js';
 
 function image(background = 255, size = 200) {
   const width = size, height = size, pixels = new Uint8ClampedArray(width * height * 4);
@@ -16,6 +17,21 @@ function image(background = 255, size = 200) {
 }
 function segments(result) { return Array.from({ length: result.lines.length / 4 }, (_, i) => result.lines.slice(i * 4, i * 4 + 4)); }
 const expected = { walls: [[20,20,180,20],[20,20,20,180],[180,20,180,180],[20,180,180,180]], nonWalls: [] };
+
+test('範囲の端を横切る黒い壁を元画像の背景判定で残し、繰り返し解析しても入力を変更しない', async () => {
+  const original = image(255,300);
+  original.box(60,20,5,260,0); original.box(220,20,5,260,0); original.box(60,150,165,5,0);
+  const source = new Uint8ClampedArray(original.pixels), width = 180, height = 100;
+  const pixels = new Uint8ClampedArray(width*height*4);
+  for (let y = 0; y < height; y++) pixels.set(source.subarray(((y+100)*300+50)*4,((y+100)*300+230)*4),y*width*4);
+  const backgroundMask = cropImageBackgroundMask({ width: 300,height: 300,data: source },300,300,
+    { x: 50,y: 100,width,height },width,height).buffer;
+  const input = { width,height,pixels: pixels.buffer,backgroundMask }, before = pixels.slice();
+  const result = await runOpenCvWorker(input);
+  assert.ok(evaluateWallReferences(segments(result), { walls: [[12,0,12,99],[172,0,172,99],[12,52,172,52]], nonWalls: [] },4).coverage > .95);
+  assert.deepEqual(await runOpenCvWorker(input),result);
+  assert.deepEqual(pixels,before);
+});
 
 for (const [name, thickness, gray] of [['太い黒線', 5, 30], ['細い灰色線', 1, 160]]) {
   test(`${name}の枠を感度指定なしで抽出し、元画像を変更しない`, async () => {

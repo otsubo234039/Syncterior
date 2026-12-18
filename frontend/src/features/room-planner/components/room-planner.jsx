@@ -16,7 +16,6 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
   const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository, onLeaveGuardChange });
   const { plan, items, planKey, changePlan, addItem, active, rotate, update, removeItem, editable,
     collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
-  const totalArea = (plan.area ?? plan.w * plan.d).toFixed(1);
 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
   return <div className={`room-planner ${drawingMode ? 'drawing-mode' : 'layout-workspace'}`}>
@@ -28,53 +27,51 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
         reconnect={reconnect} leaveRoom={leaveRoom} custom={Boolean(planner.customPlan)} models={hasImportedFurniture(collaboration.room)} />}
     </nav>
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
-    <PlannerSidebar plan={plan} planKey={planKey} changePlan={changePlan} addItem={addItem}
-      editable={editable} canAdd={items.length < 200}
-      surfaces={planner.surfaces} changeSurface={planner.changeSurface}
-      surfaceRooms={planner.customPlan?.annotations?.rooms ?? []}  changeRoomSurface={planner.changeRoomSurface}
-      items={planner.visibleItems} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
-      {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
-      {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
-        <p role="status">{planner.localSave.error || planner.localSave.message}</p>
-        <button className="sharing-text-button" onClick={planner.clearLocalSave}>保存した個人配置を消去</button>
-      </div>}
-      {collaboration.status === 'local' && <>
-        <FurnitureGenerator generation={planner.furnitureGeneration} canAdd={items.length < 200} importing={planner.furnitureImport.busy} />
-        <FurnitureImporter state={planner.furnitureImport} readFile={planner.readFurnitureFile}
-          update={planner.updateFurnitureDraft} confirm={planner.importFurniture} cancel={planner.cancelFurnitureImport}
-          generationBusy={planner.furnitureGeneration.state.busy} canAdd={items.length < 200} />
-      </>}
-    </PlannerSidebar>
-    <section className="workspace">
-      <div className="scene-workspace">
-      {!collaboration.loaded ? <div className="shared-room-placeholder" role="status">
-        <h1>{collaboration.status === 'error' ? '共有された部屋を開けませんでした' : '共有された部屋を読み込んでいます…'}</h1>
-        <button className="sharing-button" onClick={leaveRoom}>個人編集に戻る</button>
-      </div> : <>
-        <div className="workspace-top">
-          <div><h1>{plan.name}</h1>{plan.desc && <p>{plan.desc}</p>}</div>
-          <div className="room-metrics">
-            <div><span>面積</span><strong>{totalArea}<small> m²</small></strong></div>
-            <div><span>家具数</span><strong>{items.length}<small> 点</small></strong></div>
-          </div>
+      <PlannerSidebar plan={plan} planKey={planKey} changePlan={changePlan} addItem={addItem}
+        editable={editable} canAdd={items.length < 200}
+        surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+        surfaceRooms={planner.customPlan?.annotations?.rooms ?? []} changeRoomSurface={planner.changeRoomSurface}
+        items={planner.visibleItems} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
+        {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">
+          <p role="status">{planner.localSave.error || planner.localSave.message}</p>
+          <button className="sharing-text-button" onClick={planner.clearLocalSave}>保存した個人配置を消去</button>
+        </div>}
+        {collaboration.status === 'local' && <>
+          <FurnitureGenerator generation={planner.furnitureGeneration} canAdd={items.length < 200} importing={planner.furnitureImport.busy} />
+          <FurnitureImporter state={planner.furnitureImport} readFile={planner.readFurnitureFile}
+            update={planner.updateFurnitureDraft} confirm={planner.importFurniture} cancel={planner.cancelFurnitureImport}
+            generationBusy={planner.furnitureGeneration.state.busy} canAdd={items.length < 200} />
+        </>}
+      </PlannerSidebar>
+      <section className="workspace">
+        <div className="scene-workspace">
+          {!collaboration.loaded ? <div className="shared-room-placeholder" role="status">
+            <h1>{collaboration.status === 'error' ? '共有された部屋を開けませんでした' : '共有された部屋を読み込んでいます…'}</h1>
+            <button className="sharing-button" onClick={leaveRoom}>個人編集に戻る</button>
+          </div> : <>
+            <div className="workspace-top">
+              <div><h1>{plan.name}</h1>{plan.desc && <p>{plan.desc}</p>}</div>
+              <div className="workspace-top-actions">
+                {collaboration.status === 'local' && <SavedLayouts library={planner.savedLayouts} />}
+              </div>
+            </div>
+            <PlannerCanvas {...planner} enablePlanZoom />
+            <div className="workspace-bottom">
+              <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
+              {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">
+                <span role="status">共同編集中の操作履歴は未対応です。他の参加者の変更を巻き戻すことはできません。</span>
+              </div>}
+              <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
+            </div>
+          </>}
         </div>
-        <PlannerCanvas {...planner} enablePlanZoom />
-        <div className="workspace-bottom">
-          <div className="hint">{planner.customPlan ? null : editable ? '家具をクリックして選択、ドラッグして配置を調整' : '接続が戻るまで配置の編集を一時停止しています'}</div>
-          {collaboration.status !== 'local' && <div className="history-controls" role="group" aria-label="操作履歴">
-            <span role="status">共同編集中の操作履歴は未対応です。他の参加者の変更を巻き戻すことはできません。</span>
-          </div>}
-          <div className="controls-hint"><span>左ドラッグ：回転</span><span>ホイール押し込み：移動</span><span>スクロール：ズーム</span></div>
-        </div>
-      </>}
-      </div>
-      {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
-        <FurnitureProperties active={active} items={planner.visibleItems} plan={plan} rotate={rotate} update={update}
-          beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
-          editable={editable} canResize={collaboration.status === 'local'} />
-        <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />
-      </aside>}
-    </section>
+        {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
+          <FurnitureProperties active={active} items={planner.visibleItems} plan={plan} rotate={rotate} update={update}
+            beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
+            editable={editable} canResize={collaboration.status === 'local'} />
+          <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />
+        </aside>}
+      </section>
     </>}
   </div>;
 }

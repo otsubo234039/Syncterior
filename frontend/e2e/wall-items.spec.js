@@ -144,8 +144,11 @@ test('図面の扉・窓・玄関扉の開口が配置モードでアイテム�
   await page.getByRole('button', { name: 'ソファを選択', exact: true }).click();
   await expect(page.getByText('玄関扉（幅1.0m・高さ2.0m）より大きいため、部屋に搬入できない可能性があります。', { exact: true })).toBeVisible();
 
+  // モバイルでは平面図の一部が操作ボタンに重なるため、一覧から選択する。
+  const placed = page.getByRole('region', { name: '配置中の家具' });
+
   // 玄関扉も扉と同じく幅・高さを変更でき、注意文の寸法も追随する。
-  await page.getByRole('button', { name: '玄関扉を選択', exact: true }).click();
+  await placed.getByRole('button', { name: /^玄関扉を選択/ }).click();
   await page.getByLabel('家具の幅 (W)', { exact: true }).fill('0.9');
   await page.getByLabel('家具の高さ (H)', { exact: true }).fill('1.5');
   await expect.poll(async () => {
@@ -157,7 +160,7 @@ test('図面の扉・窓・玄関扉の開口が配置モードでアイテム�
   await expect(page.getByText('玄関扉（幅0.9m・高さ1.5m）より大きいため、部屋に搬入できない可能性があります。', { exact: true })).toBeVisible();
 
   // 扉は開閉でき、幅を広げても壁に沿った左端の位置は維持される。
-  await page.getByRole('button', { name: '扉を選択', exact: true }).click();
+  await placed.getByRole('button', { name: /^扉を選択/ }).click();
   await page.getByLabel('扉の開閉', { exact: true }).check();
   await page.getByLabel('家具の幅 (W)', { exact: true }).fill('1.8');
   await expect.poll(async () => {
@@ -166,7 +169,7 @@ test('図面の扉・窓・玄関扉の開口が配置モードでアイテム�
     return door && { width: door.width, open: door.open, offset: door.offset };
   }).toEqual({ width: 1.8, open: true, offset: expect.closeTo(2, 1) });
 
-  await page.getByRole('button', { name: '窓を選択', exact: true }).click();
+  await placed.getByRole('button', { name: /^窓を選択/ }).click();
   await expect(page.getByText('図面の開口に連動しています', { exact: false })).toBeVisible();
 
   // 開口アイテムの高さ変更は図面側の開口へ反映される。

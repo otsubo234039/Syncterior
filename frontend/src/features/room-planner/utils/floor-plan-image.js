@@ -1,8 +1,10 @@
 import opencvUrl from '@techstark/opencv-js/dist/opencv.js?url';
 import { floorPlanFromLines } from './floor-plan-detection.js';
 import { measurementPolygonArea } from './floor-plan-calibration.js';
+import { cropImageBackgroundMask, imageBackgroundMask, imageBackgroundUsesContrast, imageCropBounds, imageAnalysisSize } from './floor-plan-image-crop.js';
 
-export async function readFloorPlanImage(file) {
+export async function readFloorPlanImage(file, { crop, signal, backgroundImage } = {}) {
+  signal?.throwIfAborted();
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
     throw new Error('JPEG・PNG・WebPの10MB以下の画像を選択してください。');
   }
@@ -10,14 +12,24 @@ export async function readFloorPlanImage(file) {
   try { bitmap = await createImageBitmap(file); }
   catch { throw new Error('画像を読み込めませんでした。ファイルが壊れていないか確認してください。'); }
   try {
+    signal?.throwIfAborted();
     if (bitmap.width > 8192 || bitmap.height > 8192 || bitmap.width * bitmap.height > 20_000_000
       || bitmap.width < 32 || bitmap.height < 32) throw new Error('画像は各辺32〜8192px、合計2000万画素以下にしてください。');
-    const ratio = Math.min(1, 1024 / Math.max(bitmap.width, bitmap.height));
+    const bounds = imageCropBounds(bitmap.width, bitmap.height, crop);
+    if (!bounds) throw new Error('解析範囲は元画像の32×32px以上で指定してください。');
+    const size = imageAnalysisSize(bounds);
+    if (crop && Math.min(size.width,size.height) < 32) throw new Error('解析範囲が細長すぎます。短い辺が32px以上になるよう範囲を調整してください。');
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * ratio); canvas.height = Math.round(bitmap.height * ratio);
+    canvas.width = size.width; canvas.height = size.height;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return { pixels: context.getImageData(0, 0, canvas.width, canvas.height), preview: canvas.toDataURL('image/png') };
+    context.drawImage(bitmap, bounds.x, bounds.y, bounds.width, bounds.height, 0, 0, canvas.width, canvas.height);
+    const partial = bounds.x !== 0 || bounds.y !== 0 || bounds.width !== bitmap.width || bounds.height !== bitmap.height;
+    const originalBackground = partial && backgroundImage && imageBackgroundMask(backgroundImage.pixels);
+    const backgroundMask = originalBackground
+      ? cropImageBackgroundMask(backgroundImage.pixels, bitmap.width, bitmap.height, bounds, canvas.width, canvas.height, originalBackground) : undefined;
+    const enhanceContrast = originalBackground && imageBackgroundUsesContrast(backgroundImage.pixels,originalBackground);
+    return { pixels: context.getImageData(0, 0, canvas.width, canvas.height), preview: canvas.toDataURL('image/png'),
+      sourceWidth: bitmap.width, sourceHeight: bitmap.height, ...(backgroundMask ? { backgroundMask, enhanceContrast: Boolean(enhanceContrast) } : {}) };
   } finally { bitmap.close(); }
 }
 
@@ -44,7 +56,8 @@ export function recognizeFloorPlan(image, signal) {
     if (signal?.aborted) return abort();
     // 原本を転送しないので、再解析にも同じ画像を使える。
     const pixels = image.pixels.data.slice().buffer;
+    const backgroundMask = image.backgroundMask?.slice().buffer;
     worker.postMessage({ url: new URL(opencvUrl, location.href).href, pixels,
-      width: image.pixels.width, height: image.pixels.height }, [pixels]);
+      width: image.pixels.width, height: image.pixels.height, backgroundMask, enhanceContrast: image.enhanceContrast }, [pixels, ...(backgroundMask ? [backgroundMask] : [])]);
   });
 }

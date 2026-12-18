@@ -124,27 +124,38 @@ test('図面へ変換する前の画像取り込みもモード変更の取消�
 });
 
 test('共有開始を取り消すと作成中のモデル入力を保ち、承認後だけ共有APIへ送信する', async ({ page }) => {
+  const createdRooms = [];
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      try {
+        const parsed = JSON.parse(String(message));
+        if (parsed.action === 'createRoom') createdRooms.push(parsed);
+      } catch {
+        // ignore
+      }
+      server.send(message);
+    });
+  });
+
   await startWithEmptyRoom(page); await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await page.locator('.furniture-importer > summary').click();
   await page.getByLabel('家具モデル（GLB）').setInputFiles({ name: '机.glb', mimeType: 'model/gltf-binary', buffer: Buffer.from(furnitureGlb()) });
   await page.getByLabel('家具の名前', { exact: true }).fill('まだ配置していない机');
-  const posts = [];
-  page.on('request', request => { if (request.method() === 'POST' && request.url().endsWith('/api/rooms')) posts.push(request.url()); });
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
   await page.locator('.change-confirmation').getByRole('button', { name: 'キャンセル', exact: true }).click();
-  expect(posts).toEqual([]);
+  expect(createdRooms).toEqual([]);
   await page.getByRole('button', { name: '共有ダイアログを閉じる', exact: true }).click();
   await expect(page.getByLabel('家具の名前', { exact: true })).toHaveValue('まだ配置していない机');
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
   await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
   await acceptChange(page, '入力を破棄して共有');
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
-  expect(posts).toHaveLength(1);
+  expect(createdRooms).toHaveLength(1);
   await page.getByRole('button', { name: '共有ダイアログを閉じる', exact: true }).click();
 });
-
 test('共同編集を開始しても画面内に残る未保存の図面を離脱警告で保護する', async ({ page }) => {
   await page.goto('/planner');
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();

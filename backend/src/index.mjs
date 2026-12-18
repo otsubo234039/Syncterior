@@ -12,7 +12,12 @@
 //   - 家具の flat / wallMount / mountY を保存する(前は黙って捨てていた)
 //   - 部屋メモ(memo、最大 2000 文字)と set-memo 操作(BE-16)
 //   - 操作の適用は、フロントと同じ room-rules.mjs(utils/room-state.js をまとめたもの)を使う
-//   - 図面で描いた間取り(planKey: custom)は、まだ受け付けない(BE-11)
+//
+// 2026-12-16 版: 図面で描いた間取り(planKey: custom)を受け付ける(BE-11 のサーバー側)
+//   - 部屋の作成と change-plan で、間取りの形(customPlan)を受け取って保存し、スナップショットで返す
+//   - 形の確かめは、フロントと同じ isFloorPlan / isRoomLayout(room-rules.mjs)を使う
+//   - 仕切り壁(partition / doorwall)と、その項目(wallBacked / wallId)を受け付ける
+//   - customPlan は JSON で 100,000 文字まで(DynamoDB の 1 行 400KB・WebSocket の 1 通 128KB に収めるため)
 import { randomBytes } from "node:crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import {
@@ -21,7 +26,15 @@ import {
   PutCommand,
 } from "@aws-sdk/lib-dynamodb";
 import { z } from "zod";
-import { applyRoomOperation, isRoomSnapshot, MAX_ROOM_MEMO_LENGTH, plans } from "./room-rules.mjs";
+import {
+  applyRoomOperation,
+  CUSTOM_PLAN_KEY,
+  hasImportedFurniture,
+  isFloorPlan,
+  isRoomLayout,
+  MAX_ROOM_MEMO_LENGTH,
+  plans,
+} from "./room-rules.mjs";
 
 const TABLE = process.env.TABLE_NAME;
 
@@ -58,12 +71,14 @@ const memo = z.string().max(MAX_ROOM_MEMO_LENGTH, {
   message: `メモは ${MAX_ROOM_MEMO_LENGTH} 文字以内で入力してください`,
 });
 
-// プリセットの間取りで使える家具(frontend/src/features/room-planner/data/catalog.js)。
-// partition / doorwall は図面の間取り専用、model は取り込んだ家具なので、共有ではまだ使えない。
+// 共有で使える家具(frontend/src/features/room-planner/data/catalog.js)。
+// partition / doorwall(仕切り壁)は図面の間取り(custom)専用で、wallBacked: true と wallId を持つ。
+// どの間取りで使えるかは、あとの isRoomLayout で確かめる。model は取り込んだ家具なので、共有ではまだ使えない。
 const ItemSchema = z
   .object({
     id: itemId,
-    type: z.enum(["sofa", "bed", "table", "desk", "chair", "tv", "fridge", "lamp", "rug", "carpet", "window", "frame", "plant", "washing", "floor", "hallfloor", "outlet", "tvstand", "tablelamp", "aircon", "vacuum", "fan", "humidifier", "microwave", "speaker", "books", "clock", "monitor", "laptop", "desktop", "keyboard", "shelf", "door", "glassdoor"]),    name: z.string().max(80),
+    type: z.enum(["sofa", "bed", "table", "desk", "chair", "tv", "fridge", "lamp", "rug", "carpet", "window", "frame", "plant", "washing", "floor", "hallfloor", "outlet", "tvstand", "tablelamp", "aircon", "vacuum", "fan", "humidifier", "microwave", "speaker", "books", "clock", "monitor", "laptop", "desktop", "keyboard", "shelf", "partition", "doorwall", "door", "glassdoor"]),
+    name: z.string().max(80),
     w: positive,
     d: positive,
     h: positive,
@@ -79,13 +94,37 @@ const ItemSchema = z
     variant: z.string().max(40).optional(),
     shelfLevel: z.number().int().min(-1).max(20).optional(),
     open: z.boolean().optional(),
+    wallBacked: z.literal(true).optional(),
+    wallId: itemId.optional(),
   })
   // 知らない項目は黙って捨てずに断る(フロントが項目を足したら、ここにも足す)
   .strict();
 
-const planKey = z.enum(Object.keys(plans), {
-  message: "この間取りはまだ共有できません(図面で描いた間取りの共有は準備中です)",
+const planKey = z.enum([...Object.keys(plans), CUSTOM_PLAN_KEY], {
+  message: "この間取りは共有できません",
 });
+
+// 図面で描いた間取りの形(壁・床・ドア・窓・部屋名など)。中身の細かい確かめは、
+// フロントと同じ isFloorPlan に任せる(知らない項目もそこで断られる)。
+const MAX_CUSTOM_PLAN_CHARS = 100_000;
+const customPlan = z.unknown().superRefine((plan, ctx) => {
+  const size = JSON.stringify(plan ?? null).length;
+  if (size > MAX_CUSTOM_PLAN_CHARS) {
+    ctx.addIssue({ code: "custom", message: "間取りのデータが大きすぎます(壁や注釈を減らしてください)" });
+  } else if (!isFloorPlan(plan)) {
+    ctx.addIssue({ code: "custom", message: "間取りの形が不正です" });
+  }
+});
+// custom のときは customPlan が必ず要る。プリセットのときは送らない。
+const planWithShape = (value, ctx) => {
+  const isCustom = value.planKey === CUSTOM_PLAN_KEY;
+  if (isCustom && value.customPlan === undefined) {
+    ctx.addIssue({ code: "custom", path: ["customPlan"], message: "図面の間取りには customPlan が必要です" });
+  }
+  if (!isCustom && value.customPlan !== undefined) {
+    ctx.addIssue({ code: "custom", path: ["customPlan"], message: "プリセットの間取りに customPlan は送れません" });
+  }
+};
 const ItemsSchema = z
   .array(ItemSchema)
   .max(MAX_ITEMS, { message: `家具は ${MAX_ITEMS} 点までです` })
@@ -93,7 +132,9 @@ const ItemsSchema = z
     message: "家具の ID が重複しています",
   });
 
-const CreateRoomSchema = z.object({ planKey, items: ItemsSchema, memo: memo.optional() });
+const CreateRoomSchema = z
+  .object({ planKey, customPlan: customPlan.optional(), items: ItemsSchema, memo: memo.optional() })
+  .superRefine(planWithShape);
 
 const OperationSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("add"), item: ItemSchema }),
@@ -119,7 +160,15 @@ const OperationSchema = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("rotate"), id: itemId }),
   z.object({ type: z.literal("remove"), id: itemId }),
-  z.object({ type: z.literal("change-plan"), planKey, items: ItemsSchema, memo: memo.optional() }),
+  z
+    .object({
+      type: z.literal("change-plan"),
+      planKey,
+      customPlan: customPlan.optional(),
+      items: ItemsSchema,
+      memo: memo.optional(),
+    })
+    .superRefine(planWithShape),
   z.object({ type: z.literal("set-memo"), memo }),
 ]);
 
@@ -141,16 +190,30 @@ class HttpError extends Error {
 }
 
 // フロントに返す形(スナップショット)だけを取り出す。
-// memo がない古い部屋は空文字として返す。
+// memo がない古い部屋は空文字として返す。customPlan は図面の間取りのときだけ付ける。
 const toSnapshot = (room) => ({
   id: room.id,
   revision: room.revision,
   planVersion: room.planVersion,
   planKey: room.planKey,
+  ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: room.customPlan } : {}),
   memo: room.memo ?? "",
   items: room.items,
   appliedOperationIds: room.appliedOperationIds,
 });
+
+// 保存してよい部屋か。フロントの isRoomSnapshot と同じ判定から「custom は断る」を
+// 外したもの(フロントの共有ガードは BE-11 のフロント側の作業で外す)。
+const isSharedSnapshot = (value) =>
+  isRoomLayout(value) &&
+  !hasImportedFurniture(value) &&
+  ROOM_ID.test(value.id) &&
+  Number.isSafeInteger(value.revision) &&
+  value.revision >= 0 &&
+  Number.isSafeInteger(value.planVersion) &&
+  value.planVersion >= 0 &&
+  Array.isArray(value.appliedOperationIds) &&
+  value.appliedOperationIds.every((id) => typeof id === "string");
 
 const LAYOUT_ERROR = "家具の配置が不正です(重なっている、部屋からはみ出している、など)";
 
@@ -178,13 +241,14 @@ export const makeHandler = (send) => {
   };
 
   const createRoom = async (event) => {
-    const { planKey, items, memo = "" } = parseBody(event, CreateRoomSchema);
+    const { planKey, customPlan, items, memo = "" } = parseBody(event, CreateRoomSchema);
     const now = new Date().toISOString();
     const room = {
       id: randomBytes(24).toString("base64url"), // 32 文字の推測できない ID
       revision: 0,
       planVersion: 0,
       planKey,
+      ...(planKey === CUSTOM_PLAN_KEY ? { customPlan } : {}),
       memo,
       items,
       appliedOperationIds: [],
@@ -192,7 +256,7 @@ export const makeHandler = (send) => {
       updatedAt: now,
     };
     // 家具の重なり・はみ出しなどを、フロントと同じ決まりで確かめる
-    if (!isRoomSnapshot(toSnapshot(room))) throw new HttpError(400, LAYOUT_ERROR);
+    if (!isSharedSnapshot(toSnapshot(room))) throw new HttpError(400, LAYOUT_ERROR);
     await send(
       new PutCommand({
         TableName: TABLE,
@@ -222,11 +286,19 @@ export const makeHandler = (send) => {
       // フロントと同じ関数で操作を適用する。決まりに合わない操作(重なる移動など)は、
       // フロントと同じく「何もせずに確定」になる。
       const applied = applyRoomOperation(
-        { planKey: room.planKey, memo: room.memo ?? "", items: room.items },
+        {
+          planKey: room.planKey,
+          ...(room.planKey === CUSTOM_PLAN_KEY ? { customPlan: room.customPlan } : {}),
+          memo: room.memo ?? "",
+          items: room.items,
+        },
         command.operation
       );
+      // 仕切り壁の追加・削除や間取りの置き換えで customPlan が変わる。プリセットに戻したら消す。
+      const { customPlan: _previousPlan, ...rest } = room;
       const next = {
-        ...room,
+        ...rest,
+        ...(applied.planKey === CUSTOM_PLAN_KEY ? { customPlan: applied.customPlan } : {}),
         planKey: applied.planKey,
         memo: applied.memo ?? "",
         items: applied.items,
@@ -236,7 +308,7 @@ export const makeHandler = (send) => {
         updatedAt: new Date().toISOString(),
       };
       // 間取りの置き換えで家具が重なっている、などをここで断る
-      if (!isRoomSnapshot(toSnapshot(next))) throw new HttpError(400, LAYOUT_ERROR);
+      if (!isSharedSnapshot(toSnapshot(next))) throw new HttpError(400, LAYOUT_ERROR);
 
       try {
         await send(

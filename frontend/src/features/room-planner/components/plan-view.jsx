@@ -248,7 +248,7 @@ export function PlanView({ planKey, plan, items, selected, setSelected, moveItem
     {showRoomNames && plan.annotations?.rooms?.map(room => {
       const [x, y] = roomLabelPoint(room.points);
       return <text key={room.id} className="room-name-label plan-room-name" x={x - plan.w / 2} y={y - plan.d / 2}
-        textAnchor="middle" dominantBaseline="middle" fontSize=".4" pointerEvents="none">{room.name}</text>;
+        textAnchor="middle" dominantBaseline="middle" fontSize=".54" pointerEvents="none">{room.name}</text>;
     })}
     {items.filter(item => item.wallBacked !== true).map(item => <g key={item.id} role={preview ? undefined : "button"} tabIndex={preview ? undefined : 0} aria-label={preview ? item.name : `${item.name}を選択`} aria-pressed={preview ? undefined : selected === item.id}
       className="plan-furniture" transform={`translate(${item.x} ${item.z})`}
