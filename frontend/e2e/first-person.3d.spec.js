@@ -96,13 +96,23 @@ for (const [name,width,layout] of [['PC版',1440,'desktop'],['スマホ版',390,
     const box=await canvas.boundingBox();
     await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5); await page.mouse.down();
     await page.mouse.move(box.x+box.width*.5+25,box.y+box.height*.5+20,{steps:4}); await page.mouse.up();
-    await waitForSceneToSettle(page);
-    const original=await canvas.screenshot(), saved=await page.evaluate(()=>localStorage.getItem('syncterior.personal-room'));
-    await slider.press('End'); await expect(slider).toHaveValue('2.2'); await waitForSceneToSettle(page);
-    expect(original.equals(await canvas.screenshot()),'高さが変わって描画も変わる').toBe(false);
+    const captureScene = async () => {
+      // 要素のスクリーンショットには重なるHTMLとフォーカス枠も写る。
+      // 視点を動かさず、Canvas外の同じボタンにフォーカスとホバーを揃える。
+      const viewButton=page.getByRole('button',{name:'一人称',exact:true});
+      await viewButton.focus(); await viewButton.hover();
+      await waitForSceneToSettle(page);
+      return canvas.screenshot();
+    };
+    const original=await captureScene(), saved=await page.evaluate(()=>localStorage.getItem('syncterior.personal-room'));
+    await slider.press('End'); await expect(slider).toHaveValue('2.2');
+    expect(original.equals(await captureScene()),'高さが変わって描画も変わる').toBe(false);
     await page.getByRole('button',{name:'目の高さを戻す',exact:true}).click();
-    await expect(slider).toHaveValue('1.6'); await waitForSceneToSettle(page);
-    expect(original.equals(await canvas.screenshot()),'高さだけを戻すと同じ位置・向きの描画へ戻る').toBe(true);
+    await expect(slider).toHaveValue('1.6');
+    const restored=await captureScene();
+    await test.info().attach('高さを変更する前の視点',{body:original,contentType:'image/png'});
+    await test.info().attach('高さを戻した視点',{body:restored,contentType:'image/png'});
+    expect(original.equals(restored),'高さだけを戻すと同じ位置・向きの描画へ戻る').toBe(true);
     await canvas.focus(); await page.keyboard.press('Escape');
     await expect(slider).toHaveCount(0);
     await expect(canvas).not.toHaveAttribute('aria-label','一人称視点の操作');
