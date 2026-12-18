@@ -1,26 +1,29 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { calibrateFloorPlan, calibrateFloorPlanByPolygon, calibrationInputError } from '../utils/floor-plan-calibration';
 
 export function DrawingCalibration({ plan, points, byArea, onMethod, onReset, onApply, onCancel, candidates, onSelect }) {
+  const id = useId();
   const [length, setLength] = useState('');
   const [tatami, setTatami] = useState('');
   const [areaPerTatami, setAreaPerTatami] = useState('1.62');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   return <div className="drawing-annotation-tools" role="region" aria-label="図面全体のサイズ補正">
-    <label>補正の方法<select value={byArea ? 'tatami' : 'length'} onChange={event => {
+    <label htmlFor={`${id}-method`}>補正の方法</label>
+    <select id={`${id}-method`} value={byArea ? 'tatami' : 'length'} onChange={event => {
       onMethod(event.target.value === 'tatami'); setError(''); setMessage('');
-    }}><option value="length">2点間の実測値</option><option value="tatami">部屋の帖数（概算）</option></select></label>
+    }}><option value="length">2点間の実測値</option><option value="tatami">部屋の帖数（概算）</option></select>
     <p>{byArea ? '部屋の輪郭を3〜64点で囲むか、登録した部屋・部屋候補を選んでください。白い点で輪郭を調整できます。' : '実測した区間の2点を図面上で指定してください。白い点はドラッグ・矢印キーで調整できます。'}</p>
     {byArea && <>
-      <label>補正に使う部屋<select value="" onChange={event => {
+      <label htmlFor={`${id}-room`}>補正に使う部屋</label>
+      <select id={`${id}-room`} value="" onChange={event => {
         const entries = [...(plan.annotations?.rooms ?? []), ...candidates.candidates];
         const target = entries.find(entry => entry.id === event.target.value);
         if (target) { onSelect(target); setError(''); setMessage(''); }
       }}><option value="">部屋を選択</option>
         {(plan.annotations?.rooms ?? []).map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
         {candidates.candidates.map((room, index) => <option key={room.id} value={room.id}>部屋候補{index + 1}</option>)}
-      </select></label>
+      </select>
       <p role="status">{candidates.message}</p>
     </>}
     <button type="button" className="sharing-text-button" onClick={() => { onReset(); setError(''); setMessage(''); }}>補正の点を選び直す</button>

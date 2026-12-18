@@ -14,11 +14,26 @@ export const editDrawing = page => page.getByRole('group', { name: '下絵と間
 export async function pickEditPoint(page, point) {
   const drawing = editDrawing(page);
   await drawing.scrollIntoViewIfNeeded();
-  const position = await drawing.evaluate((svg, [x, y]) => {
-    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM()), box = svg.getBoundingClientRect();
-    return { x: p.x - box.left, y: p.y - box.top };
+  // 実マウスのクリックはブラウザの入力側で座標が量子化され、補正のような
+  // 精密な検証で誤差が出る。同じPointerEvent経路を正確な座標で発火させる。
+  // elementFromPointで実クリックと同じ最前面の要素へ届け、壁などの
+  // 子要素のハンドラも実クリック同様に通す。
+  await drawing.evaluate((svg, [x, y]) => {
+    const p = new DOMPoint(x, y).matrixTransform(svg.getScreenCTM());
+    const target = document.elementFromPoint(p.x, p.y) ?? svg;
+    // 実クリック同様に図面へフォーカスを移し、Escapeなどのキー操作を有効にする。
+    svg.focus({ preventScroll: true });
+    // 合成ポインタイベントには実在するポインターがないため、キャプチャ要求は無効化する。
+    const capture = Element.prototype.setPointerCapture;
+    Element.prototype.setPointerCapture = function () {};
+    try {
+      for (const type of ['pointerdown', 'pointerup']) {
+        target.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, clientX: p.x, clientY: p.y, button: 0, buttons: type === 'pointerdown' ? 1 : 0,
+          pointerId: 1, isPrimary: true }));
+      }
+    } finally { Element.prototype.setPointerCapture = capture; }
   }, point);
-  await drawing.click({ position });
 }
 export async function importDrawingImage(page) {
   const png = await page.evaluate(() => {
