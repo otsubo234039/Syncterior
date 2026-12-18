@@ -1,3 +1,4 @@
+import { isTextureLibrary, isTextureId } from '../utils/surface-texture.js';
 const concreteSurface = { name: 'コンクリート', image: '/textures/concrete-surface.jpg', color: '#c9c8c4' };
 
 export const surfacePresets = {
@@ -35,29 +36,30 @@ const MAX_ROOM_SURFACES = 100;
 const ROOM_SURFACE_KINDS = ['floor', 'wall'];
 
 // 1部屋分の上書き設定。floor / wall のどちらか、または両方を持てる。
-function isRoomSurface(value) {
+function isRoomSurface(value, textures) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const keys = Object.keys(value);
   return keys.length >= 1 && keys.every(key => ROOM_SURFACE_KINDS.includes(key))
-    && (value.floor === undefined || selectableFloorPresets.includes(value.floor))
-    && (value.wall === undefined || Object.hasOwn(surfacePresets.wall, value.wall));
+    && (value.floor === undefined || (selectableFloorPresets.includes(value.floor) || hasTexture(textures, value.floor)))
+    && (value.wall === undefined || (Object.hasOwn(surfacePresets.wall, value.wall) || hasTexture(textures, value.wall)));
 }
 
 // rooms は図面モードで名前を付けた部屋のID（annotations.rooms[].id）をキーにした、部屋ごとの上書き設定。
-function isRoomSurfaces(rooms) {
+function isRoomSurfaces(rooms, textures) {
   if (!rooms || typeof rooms !== 'object' || Array.isArray(rooms)) return false;
   const entries = Object.entries(rooms);
   return entries.length >= 1 && entries.length <= MAX_ROOM_SURFACES
-    && entries.every(([id, value]) => ROOM_ID.test(id) && isRoomSurface(value));
+    && entries.every(([id, value]) => ROOM_ID.test(id) && isRoomSurface(value, textures));
 }
 
 export function isSurfaceSettings(value) {
   return Boolean(value
-    && Object.hasOwn(surfacePresets.floor, value.floor)
-    && Object.hasOwn(surfacePresets.wall, value.wall)
+    && (Object.hasOwn(surfacePresets.floor, value.floor) || hasTexture(value.textures, value.floor))
+    && (Object.hasOwn(surfacePresets.wall, value.wall) || hasTexture(value.textures, value.wall))
     && Object.hasOwn(wallModes, value.wallMode)
-    && Object.keys(value).every(key => ['floor', 'wall', 'wallMode', 'rooms'].includes(key))
-    && (value.rooms === undefined || isRoomSurfaces(value.rooms)));
+    && Object.keys(value).every(key => ['floor', 'wall', 'wallMode', 'rooms', 'textures'].includes(key))
+    && (value.textures === undefined || isTextureLibrary(value.textures))
+    && (value.rooms === undefined || isRoomSurfaces(value.rooms, value.textures)));
 }
 
 // 部屋ごとの床テクスチャ。未設定なら undefined を返し、呼び出し側は全体の設定を使う。
@@ -65,7 +67,7 @@ export function roomFloorPreset(surfaces, roomId) {
   const rooms = surfaces?.rooms;
   if (!rooms || !Object.hasOwn(rooms, roomId)) return undefined;
   const preset = rooms[roomId]?.floor;
-  return selectableFloorPresets.includes(preset) ? preset : undefined;
+  return selectableFloorPresets.includes(preset) || hasTexture(surfaces.textures, preset) ? preset : undefined;
 }
 
 // 部屋ごとの壁テクスチャ。未設定なら undefined を返し、呼び出し側は全体の設定を使う。
@@ -73,7 +75,7 @@ export function roomWallPreset(surfaces, roomId) {
   const rooms = surfaces?.rooms;
   if (!rooms || !Object.hasOwn(rooms, roomId)) return undefined;
   const preset = rooms[roomId]?.wall;
-  return Object.hasOwn(surfacePresets.wall, preset) ? preset : undefined;
+  return Object.hasOwn(surfacePresets.wall, preset) || hasTexture(surfaces.textures, preset) ? preset : undefined;
 }
 
 // 部屋の床または壁のテクスチャを変えた新しい設定を返す（元の設定は変更しない）。
@@ -102,4 +104,14 @@ export function migrateSurfaceSettings(value) {
     wall: legacyWallPresets[value.wall] ?? value.wall,
     wallMode: Object.hasOwn(wallModes, value.wallMode) ? value.wallMode : 'ghost',
   };
+}
+
+export function hasTexture(textures, id) {
+  return isTextureId(id) && Boolean(textures && Object.hasOwn(textures, id));
+}
+
+export function surfaceOptions(kind, surfaces) {
+  return [...Object.entries(surfacePresets[kind]).filter(([id]) => kind !== 'floor' || selectableFloorPresets.includes(id))
+    .map(([id, entry]) => ({ id, name: entry.name })),
+    ...Object.entries(surfaces?.textures ?? {}).map(([id, entry]) => ({ id, name: entry.name }))];
 }

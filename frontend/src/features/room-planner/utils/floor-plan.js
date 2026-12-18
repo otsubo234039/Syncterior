@@ -1,3 +1,4 @@
+import { isNorthDirection } from './north-direction.js';
 // 取込画像に依存しない実寸モデル。座標と長さはメートル、表示倍率は含めない。
 export const CUSTOM_PLAN_KEY = 'custom';
 export const ROOM_NAME_MAX_LENGTH = 10;
@@ -43,8 +44,9 @@ export function isSimplePolygon(points) {
 }
 
 export function isFloorPlan(plan) {
-  if (!fields(plan, ['version', 'name', 'w', 'd', 'h', 'wallThickness', 'floors', 'walls', 'annotations']) || plan.version !== 1 || typeof plan.name !== 'string' || !plan.name.trim() || plan.name.length > 80
+  if (!fields(plan, ['version', 'name', 'w', 'd', 'h', 'wallThickness', 'floors', 'walls', 'annotations', 'north']) || plan.version !== 1 || typeof plan.name !== 'string' || !plan.name.trim() || plan.name.length > 80
     || !finite(plan.w, 1, 100) || !finite(plan.d, 1, 100) || !finite(plan.h, .5, 10)
+    || (plan.north !== undefined && !isNorthDirection(plan.north))
     || !finite(plan.wallThickness, .05, 1)
     || !Array.isArray(plan.floors) || plan.floors.length < 1 || plan.floors.length > 20
     || !Array.isArray(plan.walls) || plan.walls.length > 300) return false;

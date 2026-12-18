@@ -257,7 +257,7 @@ test('重複・逆向き・壁厚内で位置と角度が少しずれた同じ�
 });
 
 test('斜めの二室を表裏で分け、別の斜め壁を越えない', () => {
-  const wall = { id: 'diagonal', start: [1,0], end: [5,4], openings: [] };
+  const wall = { id: 'diagonal', start: [1.5,.5], end: [4.5,3.5], openings: [] };
   const plan = planWith([room('a', [[0,0],[1,0],[5,4],[0,4]]), room('b', [[1,0],[6,0],[6,4],[5,4]])], [wall]);
   assert.deepEqual(new Set(sidesOf(single(plan, { rooms: { a: { wall: 'gray' }, b: { wall: 'beige' } } }))), new Set(['gray', 'beige']));
   const blocked = planWith([room('far', [[0,1],[4,1],[6,3],[6,4],[0,4]])], [north.walls[0],
@@ -287,4 +287,14 @@ test('壁表面から1mの許容境界と厚い壁でも探索範囲を広げす
     const far = { ...near, annotations: { dimensions: [], rooms: [room('far', [[0,start+.001],[6,start+.001],[6,4],[0,4]])] } };
     assert.deepEqual(sidesOf(single(far, surfaces)), [undefined, undefined]);
   }
+});
+
+
+test('斜め壁の端で部屋の輪郭外へ出る面には壁紙を割り当てない', () => {
+  const wall = { id: 'diagonal-edge', start: [1,0], end: [5,4], openings: [] };
+  const plan = planWith([room('a', [[0,0],[1,0],[5,4],[0,4]]), room('b', [[1,0],[6,0],[6,4],[5,4]])], [wall]);
+  const segments = segmentsOf(plan, { rooms: { a: { wall: 'gray' }, b: { wall: 'beige' } } });
+  assert.deepEqual(sidesOf(segments[0]), ['gray', undefined]);
+  assert.ok(segments.some(segment => segment.front === 'gray' && segment.back === 'beige'));
+  assert.deepEqual(sidesOf(segments.at(-1)), [undefined, 'beige']);
 });

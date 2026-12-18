@@ -398,3 +398,23 @@ test("図面の間取りでも家具の移動ができる", async () => {
   assert.equal(moved.x, 1);
   assert.equal(moved.z, 0.5);
 });
+
+test('北の方向を含む図面を欠落なく保存し、未設定と0度を区別する', async () => {
+  const { create, get } = setup();
+  for (const north of [0, 90, 359.5]) {
+    const customPlan = { ...drawnPlan, north };
+    const created = await create({ planKey: 'custom', customPlan, items: [] });
+    assert.equal(created.statusCode, 201);
+    assert.equal((await get(created.json.id)).json.customPlan.north, north);
+  }
+  const unset = await create({ planKey: 'custom', customPlan: drawnPlan, items: [] });
+  assert.equal(Object.hasOwn(unset.json.customPlan, 'north'), false);
+});
+
+test('図面の範囲外・文字列・nullの北方向を拒否する', async () => {
+  const { create } = setup();
+  for (const north of [-1, 360, '90', null]) {
+    const response = await create({ planKey: 'custom', customPlan: { ...drawnPlan, north }, items: [] });
+    assert.equal(response.statusCode, 400);
+  }
+});

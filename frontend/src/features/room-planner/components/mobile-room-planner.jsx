@@ -137,6 +137,8 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
               selected={planner.selected} setSelected={planner.setSelected} removeItem={planner.removeItem}
               editable={editable} canAdd={items.length < 200} custom={Boolean(planner.customPlan)}
               surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+              textureImport={planner.textureImport} surfaceImageError={planner.surfaceImageError}
+              surfaceRooms={planner.plan.annotations?.rooms ?? []} changeRoomSurface={planner.changeRoomSurface}
               wallConvertible={collaboration.status === 'local' && !planner.customPlan} />
           </>}
           <div className="workspace-bottom">

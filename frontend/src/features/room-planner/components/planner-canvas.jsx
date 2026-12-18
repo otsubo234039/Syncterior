@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { NorthIndicator } from './north-indicator';
 import { walkingWorld, walkingStart } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
 import { planGridStep } from '../utils/plan-grid';
@@ -37,7 +38,8 @@ export function PlannerCanvas({
   enablePlanZoom = false,
   onViewChange,
   placementError = '',
-  surfaces
+  surfaces,
+  surfaceImages = {}
 }) {
   const [view, setView] = useState(initialView);
   const [viewportMounted, setViewportMounted] = useState(initialView !== 'plan');
@@ -114,8 +116,9 @@ export function PlannerCanvas({
   </div>{view === 'walk' && !start && <p role="status">歩ける場所がありません。家具や床・壁を調整してください。</p>}<div className={`canvas-wrap${fullscreen ? ' canvas-expanded' : ''}`} ref={wrapRef} role="region" aria-label={view === 'plan' ? '部屋の平面プレビュー' : '部屋の3Dプレビュー'}>
     {view === 'plan' && <PlanView planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} showGrid={showGrid} showRoomNames={showRoomNames} zoom={enablePlanZoom ? planView.zoom : 1} zoomFocus={enablePlanZoom ? [planView.focusX, planView.focusY] : undefined} onZoomAnchorChange={enablePlanZoom ? setZoomAnchor : undefined} onViewChange={enablePlanZoom ? setPlanView : undefined} />}
     {viewportMounted && <div className={`viewport-layer${view === 'plan' ? ' hidden' : ''}`} aria-hidden={view === 'plan'} aria-busy={!previewReady}><ViewportErrorBoundary onContinue={() => selectView('plan')}><Suspense fallback={<ViewportLoading />}>
-      <PlannerViewport onReadyChange={setPreviewReady} active={view !== 'plan'} pan={pan} planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} walking={view === 'walk' && Boolean(start)} walkMove={walkMove} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} showRoomNames={showRoomNames && view === '3d'} />
+      <PlannerViewport surfaceImages={surfaceImages} onReadyChange={setPreviewReady} active={view !== 'plan'} pan={pan} planKey={planKey} plan={plan} items={items} selected={viewReadOnly ? null : selected} setSelected={viewReadOnly ? ignoreSelection : setSelected} moveItem={moveItem} onMoveStart={beginMoveHistory} onMoveEnd={finishMoveHistory} editable={canEdit} walking={view === 'walk' && Boolean(start)} walkMove={walkMove} world={world} walkStart={start} onExitWalking={exitWalking} surfaces={surfaces} showGrid={showGrid} showRoomNames={showRoomNames && view === '3d'} />
     </Suspense></ViewportErrorBoundary></div>}
+    {view === 'plan' && <NorthIndicator bearing={plan.north} className="north-view-indicator" />}
     <div className="canvas-status">
       <div className="canvas-label"><span className="live-dot" /> {view === 'plan' ? `平面図・1目盛 ${planGridStep(plan)} m` : view === 'walk' ? viewReadOnly ? '方向ボタンで移動・画面ドラッグで見回す' : '画面を選択 → WASD／矢印で移動・ドラッグで見回す・Escで終了' : '3D・ドラッグで視点を変更'}</div>
       {placementError && <p className="canvas-placement-error" role="alert">{placementError}</p>}
