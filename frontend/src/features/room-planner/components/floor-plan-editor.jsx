@@ -12,12 +12,14 @@ import { initialDrawingView, moveDrawingView, zoomDrawingView } from '../utils/d
 import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing-annotations';
 import { snapRoomOutlinePoint } from '../utils/room-outline-snap';
 import { DrawingAnnotations } from './drawing-annotations';
+import { DrawingCalibration } from './drawing-calibration';
 
 export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
   const [mode, setMode] = useState('select'), [selected, setSelected] = useState(null);
+  const [calibrating, setCalibrating] = useState(false);
   const roomCandidates = useDrawingRoomCandidates(draft, mode === 'room');
   const modeRef = useRef(mode); modeRef.current = mode;
   const [pending, setPending] = useState(null), [error, setError] = useState('');
@@ -78,7 +80,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
   const [roomManual, setRoomManual] = useState(false);
   const [nameRequest, setNameRequest] = useState(0);
   const manualRef = useRef(roomManual); manualRef.current = roomManual;
-  const ocrScope = mode === 'room' && image?.pixels && isRoomOutline(draft, sketch)
+  const ocrScope = mode === 'room' && !calibrating && image?.pixels && isRoomOutline(draft, sketch)
     ? JSON.stringify(sketch.map(([x,y]) => [x / draft.w,y / draft.d])) : '';
   useEffect(() => {
     if (imageImporting) return;
@@ -307,7 +309,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
-      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
+      {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={!calibrating && mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setCalibrating(false); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
         finishDrag(true); const previous = history[history.length - 1], before = snapshot(current.current, previous.kind);
         if (!restoreEdit(previous)) return;
@@ -320,6 +322,23 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
         setHistory(values => recordDrawingEdit(values, before)); setFuture(values => values.slice(0, -1));
       }}>やり直す</button>
     </div>
+    <button type="button" className="sharing-button" aria-pressed={calibrating} onClick={() => {
+      finishDrag(true); finishPan(); discardSketch(); setSelected(null); setPending(null); setError('');
+      setCalibrating(true); setMode('measure');
+    }}>図面全体のサイズを補正</button>
+    {calibrating && <DrawingCalibration plan={draft} points={sketch} byArea={mode === 'room'}
+      candidates={roomCandidates} onSelect={selectRoomCandidate}
+      onCancel={() => { finishDrag(true); discardSketch(); setCalibrating(false); setMode('select'); setError(''); }}
+      onMethod={byArea => { finishDrag(true); discardSketch(); setMode(byArea ? 'room' : 'measure'); setError(''); }}
+      onReset={() => { finishDrag(true); changeSketch([], { manual: true }); setError(''); }}
+      onApply={next => {
+        finishDrag(true); finishPan();
+        const before = current.current, entry = snapshot(before);
+        if (!replaceDraft(next)) { setError(''); return false; }
+        const factor = next.w / before.w;
+        replaceSketch(sketchRef.current.map(p => p.map(n => n * factor)));
+        setHistory(values => recordDrawingEdit(values, entry)); setFuture([]); setError(''); return true;
+      }} />}
     {image ? <div className="floor-underlay-controls"><label><input type="checkbox" checked={showImage} onChange={event => setShowImage(event.target.checked)} />下絵を表示</label>
       <label>下絵の濃さ<input type="range" min="0" max="1" step=".05" value={opacity} onChange={event => setOpacity(Number(event.target.value))} /></label><span>下絵の位置・縮尺は固定</span></div>
       : null}
@@ -331,7 +350,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
           finishDrag(true); setAnnotationVisibility(value => ({ ...value, [key]: event.target.checked })); setSelected(null);
         }} />{label}</label>)}
     </div>
-    {mode === 'measure' && <div className="drawing-annotation-tools">
+    {mode === 'measure' && !calibrating && <div className="drawing-annotation-tools">
       <output aria-live="polite">{measured === null ? sketch.length === 2 ? '2点は0.02 m以上離してください。' : '図面上の2点を指定してください。' : `計測距離：${measured.toFixed(2)} m`}</output>
       <button type="button" className="sharing-button" disabled={measured === null} onClick={() => {
         finishDrag(); const id = uid();
@@ -342,7 +361,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       }}>寸法線として記録</button>
       <button type="button" className="sharing-button" disabled={!sketch.length} onClick={() => { finishDrag(true); changeSketch([]); setError(''); }}>計測を取り消す</button>
     </div>}
-    {mode === 'room' && <DrawingRoomRegistration plan={draft} image={imageImporting ? null : image} sketch={sketch} name={roomName} focusNameRequest={roomNameFocusRequest}
+    {mode === 'room' && !calibrating && <DrawingRoomRegistration plan={draft} image={imageImporting ? null : image} sketch={sketch} name={roomName} focusNameRequest={roomNameFocusRequest}
       onName={setRoomName} candidates={roomCandidates} ocr={imageImporting ? { ...ocr, words: [], busy: false, phase: 'idle', message: '' } : ocr} manual={roomManual}
       snap={roomSnap} onSnap={value => { finishDrag(true); setRoomSnap(value); }}
       onOcrCancel={ocr.cancel}
@@ -359,7 +378,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       }} />}
     {(draft.annotations?.rooms?.length ?? 0) > 0 && <div className="drawing-annotation-tools drawing-room-selection"><label>登録した部屋<select aria-label="登録した部屋" value={selected?.kind === 'rooms' ? selected.annotationId : ''}
       onChange={event => {
-        finishDrag(true); discardSketch(); setMode('select'); setPending(null);
+        finishDrag(true); discardSketch(); setCalibrating(false); setMode('select'); setPending(null);
         setSelected(event.target.value ? { kind: 'rooms', annotationId: event.target.value } : null);
       }}><option value="">部屋を選択</option>{draft.annotations.rooms.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}</select></label></div>}
     {mode === 'select' && annotation && selected.kind === 'rooms' && <form className="drawing-annotation-tools" key={annotation.id + annotation.name}
