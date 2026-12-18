@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { calibrateFloorPlan, calibrateFloorPlanByPolygon, calibrationInputError } from '../utils/floor-plan-calibration';
 
-export function DrawingCalibration({ plan, points, byArea, onMethod, onReset, onApply, onCancel, candidates, onSelect }) {
+export function DrawingCalibration({ id, plan, points, byArea, onMethod, onReset, onApply, candidates, onSelect }) {
   const [length, setLength] = useState('');
   const [tatami, setTatami] = useState('');
   const [areaPerTatami, setAreaPerTatami] = useState('1.62');
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  return <div className="drawing-annotation-tools" role="region" aria-label="図面全体のサイズ補正">
+  return <div id={id} className="drawing-annotation-tools drawing-calibration" role="region" aria-label="図面全体のサイズ補正">
     <label>補正の方法<select value={byArea ? 'tatami' : 'length'} onChange={event => {
       onMethod(event.target.value === 'tatami'); setError(''); setMessage('');
     }}><option value="length">2点間の実測値</option><option value="tatami">部屋の帖数（概算）</option></select></label>
@@ -47,6 +47,5 @@ export function DrawingCalibration({ plan, points, byArea, onMethod, onReset, on
     <p>幅・奥行き1〜100m、壁厚0.05〜1mの範囲で補正します。高さと通常家具の寸法・位置は維持します。元に戻す・やり直すで補正も取り消せます。</p>
     {error && <p role="alert" className="floor-error">{error}</p>}
     {message && <p role="status">{message}</p>}
-    <button type="button" className="sharing-text-button" onClick={onCancel}>サイズ補正を終了</button>
   </div>;
 }

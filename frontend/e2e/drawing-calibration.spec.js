@@ -67,6 +67,41 @@ test('不正入力・家具が収まらない補正を拒否し、終了・方�
   await expect(page.getByRole('button', { name: '部屋指定点1', exact: true })).toHaveCount(0);
   await panel(page).getByLabel('選択した部屋の帖数', { exact: true }).fill('6'); await apply(page);
   await expect(panel(page).getByRole('alert')).toContainText('輪郭・帖数・換算値');
-  await panel(page).getByRole('button', { name: 'サイズ補正を終了', exact: true }).click();
+  await page.getByRole('button', { name: '図面全体のサイズを補正', exact: true }).click();
+  await expect(panel(page)).toHaveCount(0);
   expect(await savedPlan(page)).toEqual(before);
+});
+
+
+test('サイズ補正を同じボタンで開閉し、入力欄と壁への吸着チェックを領域内へ整える', async ({ page }, testInfo) => {
+  await seedEditablePlan(page); await page.goto('/planner');
+  const toggle = page.getByRole('button', { name: '図面全体のサイズを補正', exact: true });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel(page)).toHaveAttribute('id', await toggle.getAttribute('aria-controls'));
+  await panel(page).getByLabel('補正の方法', { exact: true }).selectOption('tatami');
+  for (const control of [panel(page).getByLabel('補正の方法', { exact: true }),
+    panel(page).getByLabel('補正に使う部屋', { exact: true }), panel(page).getByLabel('選択した部屋の帖数', { exact: true })]) {
+    await control.scrollIntoViewIfNeeded();
+    await expect(control).toHaveCSS('border-top-width', '1px');
+    const box = await control.boundingBox(), container = await panel(page).boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(40);
+    expect(box.x).toBeGreaterThanOrEqual(container.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(container.x + container.width + 1);
+  }
+  await testInfo.attach('サイズ補正のフォーム', { body: await panel(page).screenshot(), contentType: 'image/png' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel(page)).toHaveCount(0);
+  await toggle.click(); await expect(panel(page)).toBeVisible();
+  await page.getByRole('button', { name: '部屋を登録', exact: true }).click();
+  const snap = page.getByRole('checkbox', { name: '輪郭の点を壁に合わせる', exact: true });
+  await snap.scrollIntoViewIfNeeded();
+  const box = await snap.boundingBox();
+  expect(box.width).toBe(16); expect(box.height).toBe(16);
+  await snap.uncheck(); await expect(snap).not.toBeChecked();
+  await snap.check(); await expect(snap).toBeChecked();
+  await expect(snap.locator('..')).toHaveCSS('display', 'flex');
+  await testInfo.attach('壁への吸着チェック', { body: await snap.locator('..').screenshot(), contentType: 'image/png' });
 });

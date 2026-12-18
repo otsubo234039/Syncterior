@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useDrawingRoomCandidates } from '../hooks/use-drawing-room-candidates';
 import { DrawingRoomRegistration } from './drawing-room-registration';
 import { withoutSketchEdits, recordDrawingEdit, sameSketch } from '../utils/drawing-edit-history';
@@ -13,6 +13,7 @@ import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing
 import { snapRoomOutlinePoint } from '../utils/room-outline-snap';
 import { DrawingAnnotations } from './drawing-annotations';
 import { DrawingCalibration } from './drawing-calibration';
+import { ChevronDown, Ruler } from 'lucide-react';
 
 export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
@@ -20,6 +21,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
   const current = useRef(draft); current.current = draft;
   const [mode, setMode] = useState('select'), [selected, setSelected] = useState(null);
   const [calibrating, setCalibrating] = useState(false);
+  const calibrationId = useId();
   const roomCandidates = useDrawingRoomCandidates(draft, mode === 'room');
   const modeRef = useRef(mode); modeRef.current = mode;
   const [pending, setPending] = useState(null), [error, setError] = useState('');
@@ -322,13 +324,12 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
         setHistory(values => recordDrawingEdit(values, before)); setFuture(values => values.slice(0, -1));
       }}>やり直す</button>
     </div>
-    <button type="button" className="sharing-button" aria-pressed={calibrating} onClick={() => {
-      finishDrag(true); finishPan(); discardSketch(); setSelected(null); setPending(null); setError('');
-      setCalibrating(true); setMode('measure');
-    }}>図面全体のサイズを補正</button>
-    {calibrating && <DrawingCalibration plan={draft} points={sketch} byArea={mode === 'room'}
+    <button type="button" className="sharing-button drawing-calibration-toggle" aria-expanded={calibrating} aria-controls={calibrationId} onClick={() => {
+      finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setSelected(null); setPending(null); setError('');
+      setCalibrating(value => !value); setMode(calibrating ? 'select' : 'measure');
+    }}><Ruler size={16} aria-hidden="true" /><span>図面全体のサイズを補正</span><ChevronDown className="drawing-calibration-chevron" size={16} aria-hidden="true" /></button>
+    {calibrating && <DrawingCalibration id={calibrationId} plan={draft} points={sketch} byArea={mode === 'room'}
       candidates={roomCandidates} onSelect={selectRoomCandidate}
-      onCancel={() => { finishDrag(true); discardSketch(); setCalibrating(false); setMode('select'); setError(''); }}
       onMethod={byArea => { finishDrag(true); discardSketch(); setMode(byArea ? 'room' : 'measure'); setError(''); }}
       onReset={() => { finishDrag(true); changeSketch([], { manual: true }); setError(''); }}
       onApply={next => {

@@ -2829,7 +2829,7 @@ header .header-auth-action:focus-visible {
   gap: 6px
 }
 
-.drawing-room-registration input,
+.drawing-room-registration input:not([type=checkbox]),
 .drawing-room-registration select,
 .drawing-room-selection select {
   box-sizing: border-box;
@@ -2843,6 +2843,88 @@ header .header-auth-action:focus-visible {
   background: #fff;
   color: inherit;
   font: inherit
+}
+
+
+.drawing-room-registration .drawing-room-snap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer
+}
+
+.drawing-room-snap input[type=checkbox] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #347b65
+}
+
+.drawing-room-snap span {
+  min-width: 0;
+  line-height: 1.5
+}
+
+.drawing-calibration-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left
+}
+
+.drawing-calibration-toggle svg {
+  flex-shrink: 0
+}
+
+.drawing-calibration-chevron {
+  margin-left: auto
+}
+
+.drawing-calibration-toggle[aria-expanded=true] {
+  background: #e7f2eb;
+  border-color: #7da58c;
+  color: #285f4b
+}
+
+.drawing-calibration-toggle[aria-expanded=true] .drawing-calibration-chevron {
+  transform: rotate(180deg)
+}
+
+.drawing-calibration {
+  display: grid;
+  gap: 12px;
+  min-width: 0
+}
+
+.drawing-calibration label,
+.drawing-calibration form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0
+}
+
+.drawing-calibration input,
+.drawing-calibration select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid #cddccc;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit
+}
+
+.drawing-calibration p {
+  margin: 0;
+  line-height: 1.6
 }
 
 .drawing-room-candidate {
