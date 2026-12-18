@@ -1,7 +1,12 @@
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from './fixtures/test.js';
 import { pickEditPoint, editDrawing, importDrawingImage } from './fixtures/plan-edit.js';
-import { openDrawingTools } from './fixtures/workspace.js';
+import { openDrawingTools, finishDrawingReplacement } from './fixtures/workspace.js';
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(plan => { if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })); }, newDrawing());
+});
 
 const editor = page => page.getByRole('region', { name: '図面の編集', exact: true });
 const saved = page => page.evaluate(() => ({ drawing: localStorage.getItem('syncterior.drawing'), room: localStorage.getItem('syncterior.personal-room') }));
@@ -72,7 +77,7 @@ test('部屋名・面積・斜めの寸法線を記録し表示切替・保存�
     plan.annotations.dimensions[0][side].forEach((n, axis) => expect(n).toBeCloseTo(expected[axis], 1));
   }
   expect(plan.floors[0].points).toEqual([[0,0],[8,0],[8,6],[0,6]]);
-  expect(plan.walls).toEqual([]); expect(before.room).toBeNull();
+  expect(plan.walls).toEqual([]); expect(JSON.parse(before.room).room.customPlan).toEqual(plan);
   for (const [label, text] of [['部屋名を表示','リビング'], ['部屋の面積を表示','12.00 m²'], ['寸法線を表示','5.00 m']]) {
     await page.getByLabel(label, { exact: true }).uncheck();
     await expect(editDrawing(page).getByText(text, { exact: true })).toHaveCount(0);
@@ -106,6 +111,7 @@ test('部屋名・面積・斜めの寸法線を記録し表示切替・保存�
   await expect(editDrawing(page).getByText('リビング', { exact: true })).toBeVisible();
   await openDrawingTools(page);
   await page.getByLabel('図面ファイルを開く', { exact: true }).setInputFiles({ name: 'annotations.json', mimeType: 'application/json', buffer: data });
+  await finishDrawingReplacement(page);
   await expect(editDrawing(page).getByText('5.00 m', { exact: true })).toBeVisible();
   expect(await saved(page)).toEqual(before);
 });

@@ -1,12 +1,14 @@
 
 import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from 'react';
-import { walkingWorld, walkingStart } from '../utils/first-person';
+import { NorthIndicator } from './north-indicator';
+import { walkingWorld, walkingStart, walkingEyeHeight } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
 import { planGridStep } from '../utils/plan-grid';
 import { outletReachExceeded } from '../utils/outlet-reach';
 import { initialPlanView, MAX_PLAN_ZOOM, MIN_PLAN_ZOOM, zoomPlanView } from '../utils/plan-view-zoom';
 import { PlanView } from './plan-view';
 import { CameraPanButtons } from './camera-pan-buttons';
+import { FirstPersonHeight } from './first-person-height';
 import { FirstPersonTouchControls } from './first-person-touch-controls';
 import { ViewportLoading } from './viewport-loading';
 import { ViewportErrorBoundary } from './viewport-error-boundary';
@@ -42,17 +44,24 @@ export function PlannerCanvas({
   iconOnlyRoomName = false,
   onViewChange,
   placementError = '',
-  surfaces
+  surfaces,
+  surfaceImages = {}
 }) {
   const [view, setView] = useState(initialView);
   const [viewportMounted, setViewportMounted] = useState(initialView !== 'plan');
   const [walkMove, setWalkMove] = useState({ forward: 0, right: 0 });
+  const [walkHeight, setWalkHeight] = useState(1.6);
+  const [heightError, setHeightError] = useState('');
+  const eyeHeight = walkingEyeHeight(plan, walkHeight);
+  const rejectHeight = useCallback(height => {
+    setWalkHeight(height); setHeightError('この位置では、その高さへ変更できません。');
+  }, []);
   const [previewReady, setPreviewReady] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [showRoomNames, setShowRoomNames] = useState(true);
   const [planView, setPlanView] = useState(initialPlanView);
   const [zoomAnchor, setZoomAnchor] = useState([0.5, 0.5]);
-  const wrapRef = useRef(null);
+  const wrapRef = useRef(null), northArrow = useRef(null);
 
   useEffect(() => {
     setPlanView(initialPlanView);
@@ -149,6 +158,7 @@ export function PlannerCanvas({
   const selectView = nextView => {
     if (nextView !== 'walk') setWalkMove({ forward: 0, right: 0 });
     if (nextView !== 'plan') setViewportMounted(true);
+    setHeightError('');
     setView(nextView);
   };
 
@@ -233,6 +243,10 @@ export function PlannerCanvas({
             <ViewportErrorBoundary onContinue={() => selectView('plan')}>
               <Suspense fallback={<ViewportLoading />}>
                 <PlannerViewport
+                  northArrow={northArrow}
+                  surfaceImages={surfaceImages}
+                  eyeHeight={eyeHeight}
+                  onHeightRejected={rejectHeight}
                   onReadyChange={setPreviewReady}
                   active={view !== 'plan'}
                   pan={pan}
@@ -262,14 +276,13 @@ export function PlannerCanvas({
         <div className="canvas-status">
           <div className="canvas-label">
             <span className="live-dot" />
-            {' '}
-            {view === 'plan'
+            <span className="canvas-help-text">{view === 'plan'
               ? `平面図・1目盛 ${planGridStep(plan)} m`
               : view === 'walk'
                 ? viewReadOnly
                   ? '方向ボタンで移動・画面ドラッグで見回す'
                   : '画面を選択 → WASD／矢印で移動・ドラッグで見回す・Escで終了'
-                : '3D・ドラッグで視点を変更'}
+                : '3D・ドラッグで視点を変更'}</span>
           </div>
 
           {placementError && (
@@ -278,6 +291,7 @@ export function PlannerCanvas({
             </p>
           )}
 
+          <NorthIndicator key={view} bearing={plan.north} arrowRef={northArrow} className="north-view-indicator" />
           {outletWarning && (
             <p
               className="canvas-placement-error canvas-outlet-warning"
@@ -415,6 +429,8 @@ export function PlannerCanvas({
           <CameraPanButtons onPan={panCamera} onStop={stopPan} />
         )}
 
+        {view === 'walk' && start && <FirstPersonHeight plan={plan} height={eyeHeight} defaultHeight={world.eye} disabled={!previewReady}
+          error={heightError} onChange={height => { setHeightError(''); setWalkHeight(height); }} />}
         {viewReadOnly && view === 'walk' && start && (
           <FirstPersonTouchControls onMoveChange={setWalkMove} />
         )}

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js';
-import { openImageImport, acceptChange } from './fixtures/workspace.js';
+import { openImageImport, finishDrawingReplacement, acceptChange } from './fixtures/workspace.js';
 import { editDrawing, pickEditPoint } from './fixtures/plan-edit.js';
 import { trackRoomNameOcr,ocrCalls,replyRoomNameOcr } from './fixtures/room-name-ocr.js';
 
@@ -15,10 +15,10 @@ async function importJapanesePlan(page, rotation = 0, convert = true, replacing 
   }, rotation);
   await openImageImport(page);
   await page.getByLabel('間取り画像',{exact:true}).setInputFiles({name:'japanese.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-  if (replacing) await acceptChange(page, '画像を切り替える');
   await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
   if (!convert) return;
   await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
 }
 
@@ -45,12 +45,15 @@ async function chooseSide(page, side) {
 }
 
 test('部屋を選ぶと部屋名候補を表示し、押して入力・選び直し・キャッシュ・手入力の保護と保存を保つ',async({page},info)=>{
-  await trackRoomNameOcr(page);
+  await trackRoomNameOcr(page,{hold:true});
   await page.goto('/planner');
   await importJapanesePlan(page,0,false);
   await expect.poll(()=>ocrCalls(page,'init')).toBe(1);
-  await expect.poll(()=>page.evaluate(()=>window.__roomOcr.results.filter(result=>result.type==='predict').length)).toBe(1);
+  await replyRoomNameOcr(page,'init');
+  await expect.poll(()=>ocrCalls(page,'predict')).toBe(1);
+  await replyRoomNameOcr(page,'predict',{words:[{name:'洋室',x:.25,y:.4},{name:'LDK',x:.75,y:.4}]});
   await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+  await finishDrawingReplacement(page);
   await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   const external=[];
   page.on('request',request=>{if(!request.url().startsWith('http://127.0.0.1:4173/') && !request.url().startsWith('data:')) external.push(request.url());});
@@ -77,6 +80,8 @@ test('部屋を選ぶと部屋名候補を表示し、押して入力・選び�
   await expect(page.getByRole('button',{name:'画像から部屋名候補を読む',exact:true})).toHaveCount(0);
   await input.fill('洋室A');await chooseSide(page,'right');await expect(suggestion('LDK')).toBeVisible();await expect(input).toHaveValue('洋室A');
   await chooseSide(page,'left');await expect(input).toHaveValue('洋室A');
+  await input.clear();await chooseSide(page,'right');await expect(input).toBeEmpty();
+  await chooseSide(page,'left');await expect(input).toBeEmpty();await input.fill('洋室A');
   await info.attach('部屋の登録と部屋名候補',{body:await page.getByRole('region',{name:'図面モード',exact:true}).screenshot({path:info.outputPath('room-registration.png')}),contentType:'image/png'});
   await page.getByRole('button',{name:'この部屋を登録',exact:true}).click();
   await page.getByRole('button',{name:'図面を保存',exact:true}).click();
@@ -88,7 +93,7 @@ test('部屋を選ぶと部屋名候補を表示し、押して入力・選び�
   expect(external).toEqual([]);
 });
 
-test('回転した部屋名も候補で表示し、利用者が修正・空欄にした名前を自動で戻さない',async({page})=>{
+test('回転した部屋名も候補で表示し、利用者が修正・空欄にした名前を自動で戻さない',{tag:['@quality','@quality-only']},async({page})=>{
   await page.goto('/planner'); await importJapanesePlan(page,90); await selectLeftRoom(page);
   const input=page.getByLabel('部屋名',{exact:true});await expect(page.getByRole('button',{name:'部屋名候補「洋室」を入力',exact:true})).toBeVisible();await expect(input).toBeEmpty();
   await input.fill('自由な部屋名');await chooseSide(page,'right');await expect(input).toHaveValue('自由な部屋名');
@@ -137,6 +142,7 @@ test('図面へ変換する前に3Dへ切り替えた画像は破棄し、戻っ
   await replyRoomNameOcr(page,'init');
   expect(await page.evaluate(()=>window.__roomOcr.workers[0].__ended)).toBe(true);
   await page.getByRole('button',{name:'図面モード',exact:true}).click();
-  await expect(page.getByRole('status').filter({hasText:'「図面へ変換」で編集を始められます。'})).toBeVisible();
+  await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('ワンルーム');
+  await expect(page.getByRole('group',{name:'壁候補と計測区間の図',exact:true})).toHaveCount(0);
   expect(await ocrCalls(page,'init')).toBe(1);
 });

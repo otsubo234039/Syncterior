@@ -1,8 +1,8 @@
-import { acceptChange, generateDrawing, enterLayout, openDrawingTools, openImageImport } from './fixtures/workspace.js';
+import { acceptChange, generateDrawing, enterLayout, openDrawingTools, openImageImport, finishDrawingReplacement } from './fixtures/workspace.js';
 import { test, expect } from './fixtures/test.js';
 import { seedEditablePlan, savedPlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
 
-test('下絵を固定表示して壁を調整し、図面保存と3D配置への反映を分ける', async ({ page }) => {
+test('下絵を固定表示して壁を調整し、図面と3D配置へ即時反映する', async ({ page }) => {
   await seedEditablePlan(page); await page.goto('/planner');
   const before = await savedPlan(page);
   await importDrawingImage(page);
@@ -23,17 +23,19 @@ test('下絵を固定表示して壁を調整し、図面保存と3D配置への
   const expected = [point[0], point[1] + .1];
   await endpoint.focus(); await page.keyboard.press('Shift+ArrowDown');
   await expect(endpoint).toHaveAttribute('transform', `translate(${expected.join(' ')})`);
-  expect(await savedPlan(page)).toEqual(before);
+  expect((await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
   await page.locator('.drawing-editor').screenshot({ path: test.info().outputPath('underlay-editor.png') });
   await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  expect(await savedPlan(page)).toEqual(before);
+  expect((await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
   await generateDrawing(page);
   await expect.poll(async () => (await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
-  expect(JSON.stringify(await savedPlan(page))).not.toContain('data:image');
+  expect(JSON.stringify((await savedPlan(page)).room)).not.toContain('data:image');
+  const preview = (await savedPlan(page)).image.preview;
+  expect(preview).toMatch(/^data:image\/png;base64,/);
   await page.reload();
   expect((await savedPlan(page)).room.customPlan.walls.at(-1).end).toEqual(expected);
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
-  await expect(editDrawing(page).locator('image')).toHaveCount(0);
+  await expect(editDrawing(page).locator('image')).toHaveAttribute('href', preview);
 });
 
 test('壁と開口を2点で追加し、取消・元に戻す・やり直すを利用できる', async ({ page }) => {
@@ -50,7 +52,7 @@ test('壁と開口を2点で追加し、取消・元に戻す・やり直すを�
   await expect(page.getByRole('button', { name: '扉1を選択', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   await expect(page.getByRole('button', { name: '扉1を選択', exact: true })).toBeVisible();
-  expect(await savedPlan(page)).toEqual(before);
+  expect((await savedPlan(page)).room.customPlan.walls.at(-1).openings).toHaveLength(1);
   await openDrawingTools(page);
   await page.getByRole('button', { name: '保存した図面を開く', exact: true }).click();
   await acceptChange(page, '図面を置き換える');
@@ -79,8 +81,6 @@ test('家具に重なる壁を適用せず家具と保存内容を維持する',
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [2,2]); await pickEditPoint(page, [2,4]);
-  await page.getByRole('button', { name: '図面を保存', exact: true }).click();
-  await generateDrawing(page);
   await expect(page.getByRole('alert')).toContainText('家具が新しい床や壁に収まりません');
   expect(await savedPlan(page)).toEqual(before);
 });
@@ -100,12 +100,14 @@ test('破損画像は拒否し、有効な別画像は元の図面の縦横比�
   });
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles({ name: 'square.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
   await expect(page.getByRole('status').filter({ hasText: '解析できました。サイズを合わせてください。' })).toBeVisible();
-  await expect(editDrawing(page)).toHaveCount(0);
+  await expect(editDrawing(page)).toBeVisible();
+  expect(await savedPlan(page)).toEqual(before);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: '図面へ変換', exact: true }).click();
+  await finishDrawingReplacement(page);
   await expect(editDrawing(page).locator('image')).toBeVisible();
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeDisabled();
-  expect(await savedPlan(page)).toEqual(before);
+  expect((await savedPlan(page)).room.customPlan.walls.length).toBeGreaterThan(1);
 });
 
 test('窓の開口を追加・端点編集・削除・復元し、位置と高さを保存できる', async ({ page }) => {
@@ -157,7 +159,7 @@ test('グリッドを目安に壁の線を追加・削除し、元に戻して�
   await expect(dialog.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '元に戻す', exact: true }).click();
   await expect(dialog.getByRole('button', { name: '壁2を選択', exact: true })).toBeVisible();
-  expect(await savedPlan(page)).toEqual(before);
+  expect((await savedPlan(page)).room.customPlan.walls).toHaveLength(2);
   await dialog.screenshot({ path: test.info().outputPath('grid-editor.png') });
   await dialog.getByRole('button', { name: '図面を保存', exact: true }).click();
   await generateDrawing(page);

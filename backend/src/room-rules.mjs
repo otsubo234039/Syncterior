@@ -1,5 +1,5 @@
 // このファイルは自動生成です。手で直さないでください。
-// 元: frontend/src/features/room-planner/utils/room-state.js と data/plans.js
+// 元: frontend/src/features/room-planner/utils/room-state.js・floor-plan.js・imported-furniture.js と data/plans.js
 // 作り直し: backend で npm run build:rules(確認だけなら npm run check:rules)
 // ../frontend/src/features/room-planner/data/plans.js
 var plans = {
@@ -41,6 +41,9 @@ var plans = {
   }
 };
 
+// ../frontend/src/features/room-planner/utils/north-direction.js
+var isNorthDirection = (value) => Number.isFinite(value) && value >= 0 && value < 360;
+
 // ../frontend/src/features/room-planner/utils/floor-plan.js
 var CUSTOM_PLAN_KEY = "custom";
 var ROOM_NAME_MAX_LENGTH = 10;
@@ -78,7 +81,7 @@ function isSimplePolygon(points) {
   return true;
 }
 function isFloorPlan(plan) {
-  if (!fields(plan, ["version", "name", "w", "d", "h", "wallThickness", "floors", "walls", "annotations"]) || plan.version !== 1 || typeof plan.name !== "string" || !plan.name.trim() || plan.name.length > 80 || !finite(plan.w, 1, 100) || !finite(plan.d, 1, 100) || !finite(plan.h, 0.5, 10) || !finite(plan.wallThickness, 0.05, 1) || !Array.isArray(plan.floors) || plan.floors.length < 1 || plan.floors.length > 20 || !Array.isArray(plan.walls) || plan.walls.length > 300) return false;
+  if (!fields(plan, ["version", "name", "w", "d", "h", "wallThickness", "floors", "walls", "annotations", "north"]) || plan.version !== 1 || typeof plan.name !== "string" || !plan.name.trim() || plan.name.length > 80 || !finite(plan.w, 1, 100) || !finite(plan.d, 1, 100) || !finite(plan.h, 0.5, 10) || plan.north !== void 0 && !isNorthDirection(plan.north) || !finite(plan.wallThickness, 0.05, 1) || !Array.isArray(plan.floors) || plan.floors.length < 1 || plan.floors.length > 20 || !Array.isArray(plan.walls) || plan.walls.length > 300) return false;
   const point = (p) => Array.isArray(p) && p.length === 2 && finite(p[0], 0, plan.w) && finite(p[1], 0, plan.d);
   const ids = /* @__PURE__ */ new Set();
   const unique = (id) => validId(id) && !ids.has(id) && Boolean(ids.add(id));
@@ -159,6 +162,18 @@ var catalog = [{
   d: 0.6,
   h: 0.74,
   color: "#a99176"
+}, {
+  type: "shelf",
+  name: "棚",
+  category: "リビング・インテリア",
+  surface: true,
+  w: 0.9,
+  d: 0.35,
+  h: 1.8,
+  shelfTiers: 4,
+  shelfInsetX: 0.1,
+  shelfInsetZ: 0.08,
+  color: "#a9825a"
 }, {
   type: "chair",
   name: "ダイニングチェア",
@@ -422,6 +437,28 @@ var EPS = 1e-8;
 var catalogFlags = new Map(catalog.map((entry) => [entry.type, entry]));
 var hasFurnitureFlag = (item, key) => item?.[key] === true || catalogFlags.get(item?.type)?.[key] === true;
 var surfaceItems = (items) => (items ?? []).filter((item) => hasFurnitureFlag(item, "surface"));
+var shelfTierInfo = (surface) => {
+  const entry = catalogFlags.get(surface?.type);
+  const tiers = Number.isInteger(entry?.shelfTiers) && entry.shelfTiers > 0 ? entry.shelfTiers : 0;
+  if (!tiers || !Number.isFinite(surface.h)) return null;
+  return {
+    tiers,
+    levelYs: Array.from({ length: tiers }, (_, i) => surface.h * (i + 1) / (tiers + 1)),
+    gap: surface.h / (tiers + 1),
+    insetX: Number.isFinite(entry.shelfInsetX) ? entry.shelfInsetX : 0.1,
+    insetZ: Number.isFinite(entry.shelfInsetZ) ? entry.shelfInsetZ : 0.08
+  };
+};
+var shelfSupportBase = (surface, shelf, item) => {
+  const requested = item.shelfLevel === void 0 ? 0 : item.shelfLevel;
+  const level = Number.isInteger(requested) && requested >= 0 && requested < shelf.tiers && item.h <= shelf.gap - 0.02 ? requested : -1;
+  return {
+    base: level >= 0 ? shelf.levelYs[level] : surface.h,
+    tierIndex: level >= 0 ? level : null,
+    usableW: level >= 0 ? surface.w - shelf.insetX : surface.w,
+    usableD: level >= 0 ? surface.d - shelf.insetZ : surface.d
+  };
+};
 var cross2 = (a, b) => a[0] * b[1] - a[1] * b[0];
 var sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
 function corners(x, z, w, d, rotation) {
@@ -470,14 +507,19 @@ function furnitureSupport(item, surfaces) {
   let support = null, area = Infinity;
   for (const other of surfaces ?? []) {
     if (!other || other === item || !hasFurnitureFlag(other, "surface") || other.wallBacked === true || hasFurnitureFlag(other, "flat") || hasFurnitureFlag(other, "wallMount") || !validRect(other)) continue;
+    const shelf = shelfTierInfo(other);
     const c = Math.cos(other.rot), s = Math.sin(other.rot);
-    const inside = rect.every(([x, z]) => {
+    const fits = (uw, ud) => rect.every(([x, z]) => {
       const dx = x - other.x, dz = z - other.z;
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
-      return Math.abs(lx) <= other.w / 2 + EPS && Math.abs(lz) <= other.d / 2 + EPS;
+      return Math.abs(lx) <= uw / 2 + EPS && Math.abs(lz) <= ud / 2 + EPS;
     });
-    if (inside && other.w * other.d < area) {
-      support = other;
+    const topTarget = { base: other.h, tierIndex: null, usableW: other.w, usableD: other.d };
+    const target = shelf ? shelfSupportBase(other, shelf, item) : topTarget;
+    const chosen = shelf && !fits(target.usableW, target.usableD) ? topTarget : target;
+    if (!fits(chosen.usableW, chosen.usableD)) continue;
+    if (other.w * other.d < area) {
+      support = shelf ? { ...other, h: chosen.base, tierIndex: chosen.tierIndex, shelfTiers: shelf.tiers } : other;
       area = other.w * other.d;
     }
   }
@@ -496,9 +538,12 @@ function snapFurnitureToSurface(item, surfaces) {
     const dc = Math.cos(delta), ds = Math.sin(delta);
     const ex = (item.w * Math.abs(dc) + item.d * Math.abs(ds)) / 2;
     const ez = (item.w * Math.abs(ds) + item.d * Math.abs(dc)) / 2;
-    const limX = surface.w / 2 - ex, limZ = surface.d / 2 - ez;
+    const shelf = shelfTierInfo(surface);
+    const usableW = shelf ? surface.w - shelf.insetX : surface.w;
+    const usableD = shelf ? surface.d - shelf.insetZ : surface.d;
+    const limX = usableW / 2 - ex, limZ = usableD / 2 - ez;
     if (limX < -EPS || limZ < -EPS) continue;
-    if (Math.abs(lx) > surface.w / 2 + ex + EPS || Math.abs(lz) > surface.d / 2 + ez + EPS) continue;
+    if (Math.abs(lx) > usableW / 2 + ex + EPS || Math.abs(lz) > usableD / 2 + ez + EPS) continue;
     const cx = Math.min(Math.max(lx, -limX), limX);
     const cz = Math.min(Math.max(lz, -limZ), limZ);
     const distance = (cx - lx) ** 2 + (cz - lz) ** 2;
@@ -520,7 +565,11 @@ function furnitureRectanglesOverlap(a, b, items = null) {
   if (a.id && b.id && a.id === b.id) return false;
   if (hasFurnitureFlag(a, "flat") || hasFurnitureFlag(b, "flat") || hasFurnitureFlag(a, "wallMount") || hasFurnitureFlag(b, "wallMount")) return false;
   if (!validRect(a) || !validRect(b)) return false;
-  if (items && !heightOverlap(a, b, surfaceItems(items))) return false;
+  if (items) {
+    const surfaces = surfaceItems(items);
+    if (furnitureSupport(a, surfaces)?.id === b.id || furnitureSupport(b, surfaces)?.id === a.id) return false;
+    if (!heightOverlap(a, b, surfaces)) return false;
+  }
   return overlaps(
     corners(a.x, a.z, a.w, a.d, a.rot),
     corners(b.x, b.z, b.w, b.d, b.rot)
@@ -755,14 +804,14 @@ function sCandidates(proj) {
     proj.lo + span * 0.75
   ].map((s) => Math.min(proj.hi, Math.max(proj.lo, s))))].sort((a, b) => Math.abs(a - proj.s) - Math.abs(b - proj.s));
 }
-function findWallMountPosition(item, plan) {
+function findWallMountPosition(item, plan, acceptPose = () => true) {
   if (!plan || ![item.x, item.z, item.w, item.d].every(Number.isFinite) || item.w <= 0 || item.d <= 0) return null;
   const walls = mountWalls(plan).map((wall) => ({ wall, proj: projectOnWall(item, wall) })).filter((entry) => entry.proj).sort((a, b) => distanceToWall(item, a.wall) - distanceToWall(item, b.wall));
   for (const { wall, proj } of walls) {
     for (const s of sCandidates(proj)) {
       for (const side of [1, -1]) {
         const pose = poseOnWall(item, wall, s, side);
-        if (poseValid(item, pose, plan)) return pose;
+        if (acceptPose(pose) && poseValid(item, pose, plan)) return pose;
       }
     }
   }
@@ -834,6 +883,12 @@ function applyRoomOperation(room, operation) {
     }
     case "update":
     case "rotate": {
+      if (operation.type === "update") {
+        const patch = operation.patch ?? {};
+        if (Object.keys(patch).length > 0 && Object.keys(patch).every((key) => key === "color" || key === "variant") && room.items.some((item) => item.id === operation.id)) {
+          return { ...room, items: room.items.map((item) => item.id === operation.id ? { ...item, ...patch } : item) };
+        }
+      }
       const wallUpdates = /* @__PURE__ */ new Map();
       const layoutPlan = room.planKey === CUSTOM_PLAN_KEY ? room.customPlan : plans[room.planKey];
       const items = room.items.map((item) => {
@@ -901,10 +956,11 @@ function isRoomLayout(value) {
     "laptop",
     "desktop",
     "keyboard",
+    "shelf",
     "floor",
     "hallfloor",
     "outlet"
-  ].includes(item.type) ? !["assetId", "modelUp", "modelFront"].some((key) => Object.hasOwn(item, key)) && item.wallBacked !== true && item.wallId === void 0 : WALL_ITEM_TYPES.includes(item.type) ? item.wallBacked === true && wallItemConsistent(item, value.customPlan) : item.type === "model" && isModelReference(item) && modelDimensionsValid(item)) && typeof item.name === "string" && item.name.length <= 80 && ["w", "d", "h", "x", "z", "rot"].every((key) => Number.isFinite(item[key]) && Math.abs(item[key]) < 1e4) && item.w > 0 && item.d > 0 && item.h > 0 && typeof item.color === "string" && /^#[\da-f]{6}$/i.test(item.color) && (item.mountY === void 0 || Number.isFinite(item.mountY) && item.mountY > 0 && item.mountY < 100) && (value.planKey !== CUSTOM_PLAN_KEY || isWallBackedItem(item) || (() => {
+  ].includes(item.type) ? !["assetId", "modelUp", "modelFront"].some((key) => Object.hasOwn(item, key)) && item.wallBacked !== true && item.wallId === void 0 : WALL_ITEM_TYPES.includes(item.type) ? item.wallBacked === true && wallItemConsistent(item, value.customPlan) : item.type === "model" && isModelReference(item) && modelDimensionsValid(item)) && typeof item.name === "string" && item.name.length <= 80 && ["w", "d", "h", "x", "z", "rot"].every((key) => Number.isFinite(item[key]) && Math.abs(item[key]) < 1e4) && item.w > 0 && item.d > 0 && item.h > 0 && typeof item.color === "string" && /^#[\da-f]{6}$/i.test(item.color) && (item.mountY === void 0 || Number.isFinite(item.mountY) && item.mountY > 0 && item.mountY < 100) && (item.shelfLevel === void 0 || Number.isInteger(item.shelfLevel) && item.shelfLevel >= -1 && item.shelfLevel <= 20) && (value.planKey !== CUSTOM_PLAN_KEY || isWallBackedItem(item) || (() => {
     const bounded = constrainFurnitureToRoom(item, value.customPlan);
     return bounded && Math.abs(bounded.x - item.x) < 1e-9 && Math.abs(bounded.z - item.z) < 1e-9;
   })())));
@@ -918,8 +974,12 @@ function isRoomSnapshot(value) {
   return Boolean(isRoomLayout(value) && !hasImportedFurniture(value) && value.planKey !== CUSTOM_PLAN_KEY && /^[a-zA-Z0-9_-]{32}$/.test(value.id) && Number.isSafeInteger(value.revision) && value.revision >= 0 && Number.isSafeInteger(value.planVersion) && value.planVersion >= 0 && Array.isArray(value.appliedOperationIds) && value.appliedOperationIds.every((id) => typeof id === "string"));
 }
 export {
+  CUSTOM_PLAN_KEY,
   MAX_ROOM_MEMO_LENGTH,
   applyRoomOperation,
+  hasImportedFurniture,
+  isFloorPlan,
+  isRoomLayout,
   isRoomMemo,
   isRoomSnapshot,
   plans

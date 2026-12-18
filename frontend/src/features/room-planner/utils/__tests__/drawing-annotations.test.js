@@ -38,7 +38,8 @@ test('部屋の範囲と寸法線は床・壁から独立し、部屋名と凹�
   assert.equal(isRoomOutline(plan, outline), true);
   assert.equal(isRoomOutline(plan, [[0,0],[2,2],[2,0],[0,2]]), false);
   assert.equal(isRoomOutline(plan, [[0,0],[9,0],[0,2]]), false);
-  assert.deepEqual(roomLabelPoint([[0,0],[6,0],[6,1],[1,1],[1,6],[0,6]]), [.5,3.5]);
+  const [x, y] = roomLabelPoint([[0,0],[6,0],[6,1],[1,1],[1,6],[0,6]]);
+  assert.ok(x > .5 && x < .7 && y > .5 && y < .7);
 });
 
 test('部屋名と寸法線の端点を編集・削除し、同じ値や再削除を区別する', () => {

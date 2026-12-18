@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw } from 'lucide-react';
+import { Copy, RotateCw } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { outletVariants } from '../data/catalog';
 import { mountHeight } from '../utils/furniture';
@@ -26,6 +26,8 @@ export function FurnitureProperties({
   items = [],
   plan,
   rotate,
+  duplicateSelected,
+  canDuplicate = true,
   update,
   beginColorChange,
   finishColorChange,
@@ -38,6 +40,7 @@ export function FurnitureProperties({
     ? furnitureSupport(active, surfaceItems(items)) : null;
   return <div className="properties">
       <div className="property-title"><div><h3>{active ? active.name : '家具を選択してください'}</h3>{active && roomNames.length > 0 && <p className="property-room-name">部屋：{roomNames.join('・')}</p>}</div>{active && <button className="rotate-btn" disabled={!editable} onClick={rotate}><RotateCw size={15} /> 90° 回転</button>}</div>
+      {active && <button className="rotate-btn" disabled={!editable || !canDuplicate} onClick={duplicateSelected}><Copy size={15} /> 家具を複製</button>}
       {active ? <fieldset className="property-grid" disabled={!editable} aria-label="家具のプロパティ">
         {dimensions.map(([key, label]) => <label key={key}>{label}<div className="value-box">{active.wallBacked ? <>{active[key].toFixed(2)} <small>m</small></> : <><DimensionInput active={active} dimension={key}
             label={label} update={update} disabled={!canResize} /><small>m</small></>}</div></label>)}
@@ -54,11 +57,17 @@ export function FurnitureProperties({
             value={active.variant ?? '2'}
             onChange={e => update(active.id, { variant: e.target.value })}>{outletVariants.map(option =>
               <option key={option.id} value={option.id}>{option.label}</option>)}</select></div></label>}
+        {support?.shelfTiers > 0 && <label>段<div className="value-box"><select aria-label="棚の段"
+            value={support.tierIndex != null ? String(support.tierIndex) : 'top'}
+            onChange={e => update(active.id, { shelfLevel: e.target.value === 'top' ? -1 : Number(e.target.value) })}>
+            <option value="top">天板</option>
+            {Array.from({ length: support.shelfTiers }, (_, i) => <option key={i} value={i}>{i + 1}段目</option>)}
+          </select></div></label>}
         {!active.wallBacked && <label>{active.type === 'model' ? '色味（白で元の色）' : '色'}<div className="value-box color-box"><input aria-label="家具の色" type="color" value={active.color} onFocus={() => beginColorChange(active.id)} onBlur={finishColorChange} onChange={e => update(active.id, {
             color: e.target.value
           })} /><span>{active.color.toUpperCase()}</span></div></label>}
       </fieldset> : <div className="empty-property">カタログから追加するか、画面内の家具を選択してください。</div>}
-      {active && support && <p className="property-note">設置面：{support.name}の天板（はみ出すと床に戻ります）</p>}
+      {active && support && <p className="property-note">設置面：{support.name}の{support.tierIndex != null ? `${support.tierIndex + 1}段目` : '天板'}（はみ出すと床に戻ります）</p>}
       {active && !canResize && <p className="property-note">家具のサイズ変更は個人編集で利用できます。共有中は変更できません。</p>}
     </div>;
 }

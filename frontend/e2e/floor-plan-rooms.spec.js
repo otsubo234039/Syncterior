@@ -19,8 +19,8 @@ async function chooseTatami(page, mode = 'room') {
   await page.getByRole('combobox', { name: '帖数の対象', exact: true }).selectOption(mode);
 }
 
-for (const [name, file, included, excluded] of references) {
-  test(`${name}の部屋を自動認識し、隣室と分けて輪郭の面積から帖数補正できる`, async ({ page }, testInfo) => {
+for (const [index, [name, file, included, excluded]] of references.entries()) {
+  test(`${name}の部屋を自動認識し、隣室と分けて輪郭の面積から帖数補正できる`, { tag: index === 0 ? ['@quality', '@desktop-only'] : ['@quality', '@quality-only'] }, async ({ page }, testInfo) => {
     await page.addInitScript(() => {
       const OriginalWorker = window.Worker;
       window.Worker = class extends OriginalWorker {

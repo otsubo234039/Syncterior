@@ -1,6 +1,8 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace, TextureLoader } from 'three';
 import { useLoader } from '@react-three/fiber';
+import { SurfaceImageContext } from './surface-image-context';
+import { isTextureId } from '../utils/surface-texture';
 import { surfacePresets } from '../data/surfaces';
 
 function drawPattern(kind, preset) {
@@ -41,6 +43,10 @@ function drawPattern(kind, preset) {
 }
 
 export function SurfaceMaterial({ kind, preset, repeat = [4, 4], roughness = 1, side, transparent = false, opacity = 1, attach }) {
+  const images = useContext(SurfaceImageContext);
+  if (isTextureId(preset)) return images[preset]
+    ? <ImageSurfaceMaterial image={images[preset]} repeat={repeat} rotation={0} roughness={roughness} side={side} transparent={transparent} opacity={opacity} attach={attach} />
+    : <meshStandardMaterial color="#d3d7cf" roughness={roughness} side={side} transparent={transparent} opacity={opacity} attach={attach} />;
   const surface = surfacePresets[kind][preset];
   if (surface.image) return <ImageSurfaceMaterial image={surface.image} repeat={repeat} rotation={surface.rotation ?? 0} roughness={roughness} side={side} transparent={transparent} opacity={opacity} attach={attach} />;
   return <PatternSurfaceMaterial kind={kind} preset={preset} repeat={repeat} roughness={roughness} side={side} transparent={transparent} opacity={opacity} attach={attach} />;
@@ -58,7 +64,10 @@ function ImageSurfaceMaterial({ image, repeat, rotation, roughness, side, transp
   texture.rotation = rotation;
   texture.colorSpace = SRGBColorSpace;
   texture.needsUpdate = true;
-  useEffect(() => () => texture.dispose(), [texture]);
+  useEffect(() => () => {
+    texture.dispose();
+    if (image.startsWith('blob:')) useLoader.clear(TextureLoader, image);
+  }, [texture, image]);
   return (
   <meshStandardMaterial
     map={texture}

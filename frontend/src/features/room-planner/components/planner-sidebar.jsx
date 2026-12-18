@@ -3,19 +3,13 @@ import React, { useRef, useState } from 'react';
 import {
   AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box,
   BrickWall, Brush, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive,
-  Keyboard, Lamp, LampDesk, Laptop, Microwave, Monitor, Plug,
+  Keyboard, Lamp, LampDesk, Laptop, Library, Microwave, Monitor, Plug,
   RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa,
   Speaker, Square, SquareStack, Trash2, Tv, WashingMachine
 } from 'lucide-react';
 import { furnitureRoomNames } from '../utils/drawing-annotations';
 import { catalog, categories } from '../data/catalog';
-import {
-  roomFloorPreset,
-  roomWallPreset,
-  selectableFloorPresets,
-  surfacePresets,
-  wallModes
-} from '../data/surfaces';
+import { SurfaceControls } from './surface-controls';
 import { plans } from '../data/plans';
 
 const furnitureIcons = {
@@ -23,6 +17,7 @@ const furnitureIcons = {
   bed: BedDouble,
   table: Box,
   desk: Monitor,
+  shelf: Library,
   chair: Armchair,
   tv: Tv,
   tvstand: SquareStack,
@@ -70,17 +65,14 @@ export function PlannerSidebar({
   catalogOnly = false,
   surfaces,
   changeSurface,
+  textureImport,
+  surfaceImageError,
   surfaceRooms = [],
   changeRoomSurface,
   children,
   mobileSurfaceOrder = false,
 }) {
   const [category, setCategory] = useState(categories[0]);
-  const [surfaceTarget, setSurfaceTarget] = useState('');
-
-  const targetRoom = changeRoomSurface
-    ? surfaceRooms.find(room => room.id === surfaceTarget)
-    : undefined;
 
   const tabDrag = useRef(null);
   const suppressTabClick = useRef(false);
@@ -153,161 +145,8 @@ export function PlannerSidebar({
         </label>
       )}
 
-            {surfaces && (
-        <div
-          className="surface-controls"
-          role="group"
-          aria-label="床・壁のテクスチャ"
-        >
-          <div className="section-heading">
-            <span className="step">01</span>
-            <div>
-              <h2>床・壁のテクスチャ</h2>
-            </div>
-          </div>
-
-          {/* 適用先 */}
-          {changeRoomSurface && surfaceRooms.length > 0 && (
-            <label className="surface-target">
-              適用先
-              <select
-                disabled={!editable}
-                value={targetRoom ? targetRoom.id : ''}
-                onChange={event => setSurfaceTarget(event.target.value)}
-              >
-                <option value="">全体</option>
-                {surfaceRooms.map(room => (
-                  <option key={room.id} value={room.id}>
-                    {room.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          {/* スマホ版では床・壁より前に表示 */}
-          {mobileSurfaceOrder && (
-            <label>
-              壁の表示
-              <select
-                disabled={!editable}
-                value={surfaces.wallMode}
-                onChange={event =>
-                  changeSurface('wallMode', event.target.value)
-                }
-              >
-                {Object.entries(wallModes).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          {targetRoom ? (
-            <>
-              <label>
-                床
-                <select
-                  disabled={!editable}
-                  value={roomFloorPreset(surfaces, targetRoom.id) ?? ''}
-                  onChange={event =>
-                    changeRoomSurface(targetRoom.id, 'floor', event.target.value)
-                  }
-                >
-                  <option value="">全体と同じ</option>
-                  {selectableFloorPresets.map(key => (
-                    <option key={key} value={key}>
-                      {surfacePresets.floor[key].name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label>
-                壁
-                <select
-                  disabled={!editable}
-                  value={roomWallPreset(surfaces, targetRoom.id) ?? ''}
-                  onChange={event =>
-                    changeRoomSurface(targetRoom.id, 'wall', event.target.value)
-                  }
-                >
-                  <option value="">全体と同じ</option>
-                  {Object.entries(surfacePresets.wall).map(([key, preset]) => (
-                    <option key={key} value={key}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <p className="surface-note">
-                壁は、この部屋に面した側だけに適用されます。
-              </p>
-            </>
-          ) : (
-            <>
-              <label>
-                床
-                <select
-                  disabled={!editable}
-                  value={surfaces.floor}
-                  onChange={event =>
-                    changeSurface('floor', event.target.value)
-                  }
-                >
-                  {Object.entries(surfacePresets.floor)
-                    .filter(([key]) => key !== 'wood' && key !== 'stone')
-                    .map(([key, preset]) => (
-                      <option key={key} value={key}>
-                        {preset.name}
-                      </option>
-                    ))}
-                </select>
-              </label>
-
-              <label>
-                壁
-                <select
-                  disabled={!editable}
-                  value={surfaces.wall}
-                  onChange={event =>
-                    changeSurface('wall', event.target.value)
-                  }
-                >
-                  {Object.entries(surfacePresets.wall).map(([key, preset]) => (
-                    <option key={key} value={key}>
-                      {preset.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </>
-          )}
-
-          {/* PC版では床・壁の後ろに表示 */}
-          {!mobileSurfaceOrder && (
-            <label>
-              壁の表示
-              <select
-                disabled={!editable}
-                value={surfaces.wallMode}
-                onChange={event =>
-                  changeSurface('wallMode', event.target.value)
-                }
-              >
-                {Object.entries(wallModes).map(([key, label]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
+      <SurfaceControls surfaces={surfaces} changeSurface={changeSurface} surfaceRooms={surfaceRooms} changeRoomSurface={changeRoomSurface}
+        textureImport={textureImport} surfaceImageError={surfaceImageError} editable={editable} mobileSurfaceOrder={mobileSurfaceOrder} />
 
       <div className="section-heading furniture-heading">
         <span className="step">02</span>

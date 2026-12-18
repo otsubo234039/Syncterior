@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { House } from 'lucide-react';
 
 export function getLandingUrl() {
-  return import.meta.env.VITE_LANDING_URL ?? '/';
+  return import.meta.env.VITE_LANDING_URL?.trim() || '/';
 }
 
 export function AppLayout({

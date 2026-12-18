@@ -1,5 +1,6 @@
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { test, expect } from './fixtures/test.js';
-import { acceptChange } from './fixtures/workspace.js';
+import { acceptChange, finishDrawingReplacement } from './fixtures/workspace.js';
 import { editablePlan, editDrawing, pickEditPoint, importDrawingImage } from './fixtures/plan-edit.js';
 import { readFileSync } from 'node:fs';
 
@@ -19,11 +20,13 @@ test('扉付きの報告図面でLDKの候補を選択・登録でき、壁と�
   await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),source);
   await page.goto('/planner');await detect(page);
   await expect(candidateSelect(page)).toHaveAttribute('aria-busy','false');
-  const outlines=await editDrawing(page).getByRole('button',{name:/^部屋候補\d+を選択$/}).evaluateAll(nodes=>nodes.map(node=>({
+  const readOutlines=()=>editDrawing(page).getByRole('button',{name:/^部屋候補\d+を選択$/}).evaluateAll(nodes=>nodes.map(node=>({
     label:node.getAttribute('aria-label'),
     points:node.querySelector('polygon').getAttribute('points').split(' ').map(point=>point.split(',').map(Number)),
   })));
-  const ldk=outlines.filter(candidate=>candidate.points.every(([,y])=>y>11.5));
+  // busy=falseは検出開始前にも成立するため、実際の候補が届くまで待つ。
+  await expect.poll(async()=> (await readOutlines()).filter(candidate=>candidate.points.every(([,y])=>y>11.5)).length).toBe(1);
+  const ldk=(await readOutlines()).filter(candidate=>candidate.points.every(([,y])=>y>11.5));
   expect(ldk).toHaveLength(1);
   await pickEditPoint(page,[6,13]);
   await expect(page.getByRole('button',{name:ldk[0].label,exact:true})).toHaveAttribute('aria-pressed','true');
@@ -80,6 +83,7 @@ test('壁候補の検出・再実行・取消は保存を変えず、選択し�
 });
 
 test('候補なしでも手動指定を保ち、画像から変換した壁からも検出を実行できる',async({page})=>{
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),newDrawing());
   await page.goto('/planner');await page.getByRole('button',{name:'部屋を登録',exact:true}).click();
   await pickEditPoint(page,[1,1]);await detect(page);
   await expect(candidates(page)).toContainText('部屋候補がありません');
@@ -142,7 +146,7 @@ test('取消・再実行・壁編集・別図面への切替で古いWorker結�
 });
 
 for(const image of ['monochrome.jpg','colored.jpg','dark-background.jpg','textured.jpg','holdout/cottage.png','holdout/riverside.png']) {
-  test(`実画像 ${image} の変換後の壁から候補を出し、画像マスク候補と輪郭を比較する`,async({page},info)=>{
+  test(`実画像 ${image} の変換後の壁から候補を出し、画像マスク候補と輪郭を比較する`,{tag:['@quality','@quality-only']},async({page},info)=>{
     const {fileURLToPath}=await import('node:url');
     const {openImageImport}=await import('./fixtures/workspace.js');
     await page.goto('/planner');await openImageImport(page);
@@ -152,13 +156,14 @@ for(const image of ['monochrome.jpg','colored.jpg','dark-background.jpg','textur
     const mask=await page.locator('.floor-room-candidate').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('points')));
     await info.attach('画像マスク候補',{body:await page.locator('.floor-drawing').screenshot(),contentType:'image/png'});
     await page.getByRole('button',{name:'図面へ変換',exact:true}).click();
+    await finishDrawingReplacement(page);
     await page.getByRole('button',{name:'図面を保存',exact:true}).click();
     const before=await page.evaluate(()=>localStorage.getItem('syncterior.drawing'));
     await detect(page);
     await expect(candidateSelect(page)).toHaveAttribute('aria-busy','false');
     const graph=await editDrawing(page).locator('polygon[stroke-dasharray]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('points')));
     expect(await page.evaluate(()=>localStorage.getItem('syncterior.drawing'))).toBe(before);
-    expect(await page.evaluate(()=>localStorage.getItem('syncterior.personal-room'))).toBeNull();
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.personal-room')).room.customPlan)).toEqual(JSON.parse(before).plan);
     await info.attach('壁接続候補',{body:await editDrawing(page).screenshot(),contentType:'image/png'});
     await info.attach('輪郭比較',{body:JSON.stringify({image,plan:JSON.parse(before).plan,mask,graph}),contentType:'application/json'});
     console.log(`部屋候補比較 ${info.project.name} ${image}: 画像マスク ${mask.length} / 壁接続 ${graph.length}`);

@@ -2,10 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import { wallLength } from '../utils/floor-plan';
 import { calibrateFloorPlan, calibrateFloorPlanByTatami, calibrateFloorPlanByPolygon, calibrationInputError, measurementArea, measurementLength, measurementPolygonArea } from '../utils/floor-plan-calibration';
 import { readFloorPlanImage, recognizeFloorPlan } from '../utils/floor-plan-image';
+import { restoreDrawingImage } from '../utils/drawing-image';
+import { fullImageCrop } from '../utils/floor-plan-image-crop';
+import { ImageAnalysisCrop } from './image-analysis-crop';
 
-export function FloorPlanImporter({ customPlan, sourceImage, generation, onImageRequest, onNewImage, onImageAnalyzed, convertToDrawing, disabled, compact = false }) {
+export function FloorPlanImporter({ customPlan, sourceImage, generation, importing = false, onImageRequest, isImageRequestCurrent, onNewImage, onImageAnalyzed, onSelectionChange, convertToDrawing, disabled, compact = false }) {
   const [draft, setDraft] = useState(customPlan);
   const [image, setImage] = useState(null);
+  const [scope, setScope] = useState('all');
+  const [source, setSource] = useState(null);
+  const [selection, setSelection] = useState(null);
+  const selectionChange = useRef(onSelectionChange); selectionChange.current = onSelectionChange;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -29,36 +36,58 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
     };
     const observer = new ResizeObserver(update); observer.observe(svg); update();
     return () => observer.disconnect();
-  }, [draft?.w, draft?.d]);
+  }, [draft?.w, draft?.d, Boolean(selection)]);
   const request = useRef(null), dragging = useRef(null), suppressClick = useRef(false);
   const newDocument = useRef(false);
   useEffect(() => {
-    // 新しい画像の読み込みで親の旧図面を消しても、その画像の解析は継続する。
-    if (!customPlan) return;
+    // 変換を確定するまで、現在の図面の編集と画像解析を独立して維持する。
+    if (!customPlan || importing) return;
     request.current?.abort(); releaseDrag(); setBusy(false);
+    setSelection(null); selectionChange.current?.(false);
+    if (sourceImage?.preview !== image?.preview) setSource(null);
     setDraft(customPlan); setImage(sourceImage ?? null); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null);
     setClosed(false);
     setError(''); setMessage('');
     newDocument.current = false;
-  }, [customPlan, sourceImage, generation]);
-  useEffect(() => () => { request.current?.abort(); releaseDrag(); }, []);
+  }, [customPlan, sourceImage?.preview, generation, importing]);
+  useEffect(() => () => { request.current?.abort(); releaseDrag(); selectionChange.current?.(false); }, []);
   useEffect(() => { if (disabled) { request.current?.abort(); releaseDrag(); setBusy(false); } }, [disabled]);
 
-  async function analyze(file) {
+  function cancelSelection() {
+    request.current?.abort(); setBusy(false);
+    setMessage(selection?.previousMessage ?? ''); setSelection(null); selectionChange.current?.(false);
+  }
+  function selectSource() {
+    if (!source) return;
+    request.current?.abort(); releaseDrag(); setBusy(false); setError('');
+    onImageRequest?.(); setSelection({ ...source, previousMessage: message });
+    selectionChange.current?.(true); setMessage('解析する範囲を指定してください。');
+  }
+  async function analyze(file, crop) {
     releaseDrag(); request.current?.abort();
     const controller = new AbortController(); request.current = controller;
     const ticket = file ? onImageRequest?.() : undefined;
     setBusy(true); setError(''); setMessage('画像を解析中…');
     try {
-      const nextImage = file ? await readFloorPlanImage(file) : image;
+      const nextImage = file ? await readFloorPlanImage(file, { crop, signal: controller.signal,
+        backgroundImage: selection?.image ?? source?.image }) : image?.pixels ? image : await restoreDrawingImage(image, { signal: controller.signal });
       if (controller.signal.aborted) return;
+      if (file && isImageRequestCurrent?.(ticket) === false) {
+        setBusy(false); setMessage(''); controller.abort(); return;
+      }
+      if (file && scope === 'area' && !crop) {
+        setSelection({ file, image: nextImage, crop: { ...fullImageCrop }, previousMessage: message });
+        selectionChange.current?.(true); setMessage('解析する範囲を指定してください。'); return;
+      }
       if (file) {
         if (onNewImage && !await onNewImage(ticket)) {
           if (!controller.signal.aborted) { setBusy(false); setMessage(''); }
           controller.abort(); return;
         }
         if (controller.signal.aborted) return;
-        newDocument.current = !onNewImage;
+        setSource({ file, image: selection?.image ?? nextImage, crop: crop ?? { ...fullImageCrop } });
+        setSelection(null); selectionChange.current?.(false);
+        newDocument.current = true;
         setImage(nextImage); setDraft(null); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null);
         setClosed(false);
       }
@@ -69,7 +98,9 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
       setImage(analyzedImage); setDraft(result.plan); setPoints([]); setTarget(0); setLength(''); setTatami(''); setUndo(null); setClosed(false);
       setMessage('解析できました。サイズを合わせてください。');
     } catch (cause) {
-      if (!controller.signal.aborted) { setError(cause.message || '画像を読み込めませんでした。'); setMessage(''); }
+      if (!controller.signal.aborted) {
+        setError(cause.message || '画像を読み込めませんでした。'); setMessage('');
+      }
     } finally { if (!controller.signal.aborted) setBusy(false); }
   }
   function location(event) {
@@ -113,8 +144,8 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
       : byArea ? '部屋の対角2点を選んでください。広告の帖数は壁の中心を目安にします。'
         : '実測した区間の始点・終点を選んでください。';
   const pointInstruction = compact
-    ? `点はドラッグで微調整できます。${!image ? '画像は保存されず、復元時は認識形状を表示します。' : ''}`
-    : `点はドラッグ、または選択して矢印キーで微調整できます。${!image ? '元画像は保存されないため、復元後は認識された形状を表示しています。' : ''}`;
+    ? `点はドラッグで微調整できます。${!image ? '下絵がないため、図面の形状を表示しています。' : ''}`
+    : `点はドラッグ、または選択して矢印キーで微調整できます。${!image ? '下絵がないため、図面の形状を表示しています。' : ''}`;
   const measurementStatus = byPolygon
     ? measured === null
       ? compact ? '候補を選ぶか、3〜64点で輪郭を指定して閉じてください。' : '部屋候補を選ぶか、交差しない輪郭を3〜64点で指定して閉じてください。'
@@ -129,15 +160,26 @@ export function FloorPlanImporter({ customPlan, sourceImage, generation, onImage
     <p>{compact ? '画像を解析し、実測値か帖数で縮尺を調整します。' : '画像を端末内で解析し、長さか帖数でサイズを合わせます。'}</p>
     {disabled && <p role="status">{compact ? '個人編集でのみ使えます。' : '図面への変換は個人編集中に利用できます。'}</p>}
     <fieldset disabled={disabled || busy} className="floor-import-controls">
+      <label>解析範囲<select value={scope} onChange={event => {
+        setScope(event.target.value);
+        if (event.target.value === 'area') selectSource(); else if (selection) cancelSelection();
+      }}><option value="all">画像全体</option><option value="area">範囲を指定</option></select></label>
       <label>間取り画像<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {
         const file = event.target.files?.[0]; event.target.value = ''; if (file) void analyze(file);
       }} /></label>
-      <button className="sharing-button" disabled={!image} onClick={() => analyze()}>画像を再解析</button>
+      <button className="sharing-button" disabled={!image || Boolean(selection)} onClick={() => analyze()}>画像を再解析</button>
+      {source && !selection && <button className="sharing-button" onClick={() => { setScope('area'); selectSource(); }}>解析範囲を変更</button>}
     </fieldset>
+    {selection && <ImageAnalysisCrop image={selection.image} crop={selection.crop} disabled={disabled || busy}
+      onChange={crop => setSelection(previous => previous ? { ...previous, crop } : previous)}
+      onAnalyze={() => analyze(selection.file, selection.crop)} onCancel={cancelSelection} />}
     {busy && <button className="sharing-button" onClick={() => { request.current?.abort(); setBusy(false); setMessage('解析を中止しました。'); }}>解析を中止</button>}
     <p role="status" aria-live="polite">{message}</p>
+    {!busy && !selection && image?.backgroundMask && draft?.walls.length === 0 && <p role="status" className="floor-error">
+      壁の候補が見つかりませんでした。解析範囲を広げて再解析するか、図面へ変換した後に壁を追加してください。
+    </p>}
     {error && <p role="alert" className="floor-error">{error}</p>}
-    {draft && <fieldset disabled={disabled || busy} className="floor-editor">
+    {draft && !selection && <fieldset disabled={disabled || busy} className="floor-editor">
       <div className="floor-editor-grid">
         <div>
           <svg ref={drawingRef} className="floor-drawing" viewBox={`0 0 ${draft.w} ${draft.d}`} role="group" aria-label="壁候補と計測区間の図" onPointerDownCapture={() => { if (!dragging.current) suppressClick.current = false; }} onClick={pick}>

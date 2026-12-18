@@ -1,3 +1,4 @@
+import { newDrawing } from '../src/features/room-planner/utils/drawing-document.js';
 import { test, expect } from './fixtures/test.js';
 import { addCatalogItem, openLayout, openImageImport, startWithEmptyRoom, acceptChange } from './fixtures/workspace.js';
 import { pickEditPoint } from './fixtures/plan-edit.js';
@@ -6,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 const modal = page => page.locator('.change-confirmation');
 const personal = page => page.evaluate(() => localStorage.getItem('syncterior.personal-room'));
 
-test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }) => {
+test('保存した配置の読込を取り消すと現在の配置と選択済みの保存候補を維持する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await startWithEmptyRoom(page); await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await page.getByRole('button', { name: '名前を付けて配置を保存', exact: true }).click();
@@ -27,40 +29,73 @@ test('保存した配置の読込を取り消すと現在の配置と選択済�
 });
 
 test('共同編集の間取り変更は全員への影響を確認し、取消や確認中の同期後は送信しない', async ({ page, request }) => {
+  const sentOperations = [];
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      try {
+        const parsed = JSON.parse(String(message));
+        if (parsed.action === 'sendOperation') sentOperations.push(parsed);
+      } catch {
+        // ignore
+      }
+      server.send(message);
+    });
+  });
+
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });
   const shared = await response.json();
   await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   const selector = page.getByRole('combobox', { name: '間取り', exact: true });
-  const posts = [];
-  page.on('request', req => { if (req.method() === 'POST' && req.url().includes('/operations')) posts.push(req); });
   await selector.selectOption('family');
   await expect(modal(page)).toContainText('共同編集中の部屋全体が変わり、他の参加者にも反映されます');
   await page.keyboard.press('Escape');
-  expect(posts).toHaveLength(0);
+  expect(sentOperations).toHaveLength(0);
   await selector.selectOption('family');
-  const updated = await request.post(`/api/rooms/${shared.id}/operations`, { data: {
-    id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
-  } });
+  const updated = await request.post(`/api/rooms/${shared.id}/operations`, {
+    data: {
+      id: 'confirmation-remote-memo', planVersion: shared.planVersion, operation: { type: 'set-memo', memo: '確認中に他の参加者が編集' },
+    }
+  });
   expect(updated.ok()).toBe(true);
   await expect(page.locator('textarea')).toHaveValue('確認中に他の参加者が編集');
   await acceptChange(page, '初期化して変更');
-  expect(posts).toHaveLength(0);
+  expect(sentOperations).toHaveLength(0);
   await expect(selector).toHaveValue('studio');
   await selector.selectOption('family');
   await acceptChange(page, '初期化して変更');
   await expect.poll(async () => (await (await request.get(`/api/rooms/${shared.id}`)).json()).planKey).toBe('family');
-  expect(posts).toHaveLength(1);
+  expect(sentOperations).toHaveLength(1);
   await expect(page.locator('.sharing-summary')).toContainText('変更は同期済み');
 });
 
 test('未送信の家具を持つ共同編集からの退出は取消で維持し、承認後だけ未確定の家具を捨てる', async ({ page, request }) => {
+  let blockOperations = false;
+  await page.routeWebSocket(/\/api/, ws => {
+    const server = ws.connectToServer();
+    ws.onMessage(message => {
+      if (blockOperations) {
+        try {
+          const parsed = JSON.parse(String(message));
+          if (parsed.action === 'sendOperation') {
+            ws.close();
+            return;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      server.send(message);
+    });
+  });
+
   const response = await request.post('/api/rooms', { data: { planKey: 'studio', items: [] } });
   const shared = await response.json();
   await openLayout(page, `/planner?room=${shared.id}`);
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   const before = await personal(page);
-  await page.route('**/api/rooms/*/operations', route => route.abort('failed'));
+  blockOperations = true;
   await addCatalogItem(page, 'デスク');
   await expect(page.locator('.sharing-summary')).toContainText('再接続中');
   await page.getByRole('button', { name: '未送信の変更を破棄して退出', exact: true }).click();
@@ -90,7 +125,8 @@ test('スマホ版でも間取り変更の確認を画面内に表示し、取�
   expect(await personal(page)).toBe(before);
 });
 
-test('別画像への差し替えを取り消すと未保存の図面・履歴を保ち、画像解析を始めない', async ({ page }) => {
+test('画像解析後の図面への変換を取り消すと未保存の図面・履歴・配置を保つ', async ({ page }) => {
+  await page.addInitScript(plan=>localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan})),newDrawing());
   await page.goto('/planner');
   await page.getByRole('button', { name: '壁を追加', exact: true }).click();
   await pickEditPoint(page, [1, 1]); await pickEditPoint(page, [7, 1]);
@@ -98,11 +134,15 @@ test('別画像への差し替えを取り消すと未保存の図面・履歴�
   page.on('request', req => { if (/opencv/.test(req.url())) requests.push(req.url()); });
   await openImageImport(page);
   await page.getByLabel('間取り画像', { exact: true }).setInputFiles(fileURLToPath(new URL('./fixtures/floor-plans/monochrome.jpg', import.meta.url)));
+  await expect(page.getByRole('status').filter({hasText:'解析できました。サイズを合わせてください。'})).toBeVisible();
+  const before = await personal(page);
+  await page.getByRole('button', {name:'図面へ変換',exact:true}).click();
   await expect(modal(page)).toContainText('未保存の図面・下絵・編集履歴が失われます');
   await modal(page).getByRole('button', { name: 'キャンセル', exact: true }).click();
   await expect(page.getByRole('button', { name: '壁1を選択', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: '元に戻す', exact: true })).toBeEnabled();
-  expect(requests).toEqual([]);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(await personal(page)).toBe(before);
 });
 
 test('図面名の入力途中も新規作成前に確認し、取消で入力と保存内容を維持する', async ({ page }) => {

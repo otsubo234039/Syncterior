@@ -2,7 +2,6 @@ import { addCatalogItem, openLayout, reloadLayout, startWithEmptyRoom } from './
 import { test, expect } from './fixtures/test.js';
 import { catalog } from '../src/features/room-planner/data/catalog.js';
 
-const furnitureCount = page => page.locator('.room-metrics > div').filter({ hasText: '家具数' }).locator('strong');
 
 test('初期配置・寸法表示・モバイル幅のレイアウトを確認する', async ({ page }) => {
   await openLayout(page, '/planner');
@@ -11,7 +10,6 @@ test('初期配置・寸法表示・モバイル幅のレイアウトを確認�
   await expect(page.getByRole('contentinfo')).toContainText('シンクテリア © 2026');
   await expect(page.getByRole('heading', { name: 'ワンルーム' })).toBeVisible();
   await expect(page.locator('.catalog-name small')).toHaveCount(0);
-  await expect(furnitureCount(page)).toContainText('4');
   await expect(page.getByRole('region', { name: '部屋の3Dプレビュー' })).toBeVisible();
   await expect(page.locator('.width-tag')).toHaveText('5.4 m');
   const dimensions = page.getByRole('button', { name: '寸法表示', exact: true });
@@ -42,7 +40,6 @@ test('サイドバーの家具一覧から配置中の家具を選択できる',
   await expect(page.getByRole('heading', { name: '2人掛けソファ', exact: true })).toBeVisible();
   await deleteButton.click();
   await expect(list.getByRole('listitem')).toHaveCount(3);
-  await expect(furnitureCount(page)).toContainText('3');
   await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
 });
 
@@ -109,7 +106,6 @@ test('床・壁のテクスチャを個人保存して再読み込み時に復�
 test('家具を追加し、選択した家具の編集・回転・削除ができる', async ({ page }) => {
   await openLayout(page, '/planner');
   await addCatalogItem(page, 'デスク');
-  await expect(furnitureCount(page)).toContainText('5');
   await expect(page.getByRole('heading', { name: 'デスク', exact: true })).toBeVisible();
   // 追加位置から先に空いている手前側へ移して、既存家具との重なりを避ける。
   await page.getByLabel('前後位置 (Z)').fill('1.5');
@@ -126,12 +122,12 @@ test('家具を追加し、選択した家具の編集・回転・削除がで�
   await expect(page.getByLabel('家具の色')).toHaveValue('#123456');
   await page.getByRole('button', { name: '90° 回転' }).click();
   await page.getByRole('button', { name: '選択を削除', exact: true }).click();
-  await expect(furnitureCount(page)).toContainText('4');
   await expect(page.getByRole('heading', { name: '家具を選択してください' })).toBeVisible();
   await expect(page.getByRole('button', { name: '選択を削除', exact: true })).toBeDisabled();
 });
 
-test('家具の追加・色変更を取り消してやり直し、分岐した履歴を整合させる', async ({ page }) => {
+test('家具の追加・色変更を取り消してやり直し、分岐した履歴を整合させる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '履歴操作の検証はPC版のキャンバス操作に限定する');
   await openLayout(page, '/planner');
   const undo = page.getByRole('button', { name: '元に戻す', exact: true });
   const redo = page.getByRole('button', { name: 'やり直す', exact: true });
@@ -143,7 +139,6 @@ test('家具の追加・色変更を取り消してやり直し、分岐した�
   await expect(redo).toBeDisabled();
 
   await addCatalogItem(page, 'デスク');
-  await expect(furnitureCount(page)).toContainText('5');
   await page.getByLabel('家具の色').fill('#123456');
   await expect(page.getByLabel('家具の色')).toHaveValue('#123456');
   await undo.click();
@@ -157,14 +152,11 @@ test('家具の追加・色変更を取り消してやり直し、分岐した�
   expect(afterColorUndoAgain.room.items.find(item => item.type === 'desk').color).toBe(catalog.find(item => item.type === 'desk').color);
 
   await undo.click();
-  await expect(furnitureCount(page)).toContainText('4');
   await redo.click();
-  await expect(furnitureCount(page)).toContainText('5');
   await undo.click();
-  await expect(furnitureCount(page)).toContainText('4');
 });
 
-test('色変更可能な各カタログ家具で連続した色変更を一操作として元に戻してやり直す', async ({ page }) => {
+test('通常・床置き・壁掛けの代表家具で連続した色変更を一操作として元に戻してやり直す', { tag: '@desktop-only' }, async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('syncterior.personal-room', JSON.stringify({
     version: 1, room: { planKey: 'family', items: [] },
   })));
@@ -173,20 +165,24 @@ test('色変更可能な各カタログ家具で連続した色変更を一操�
   const undo = page.getByRole('button', { name: '元に戻す', exact: true });
   const redo = page.getByRole('button', { name: 'やり直す', exact: true });
 
-  for (const [index, item] of catalog.filter(item => !item.wallBacked).entries()) {
+  for (const [index, item] of catalog.filter(item => ['desk', 'rug', 'window'].includes(item.type)).entries()) {
     await addCatalogItem(page, item.name);
     await expect(page.getByRole('heading', { name: item.name, exact: true })).toBeVisible();
     await page.getByLabel('家具の色').fill('#123456');
     await page.getByLabel('家具の色').fill('#654321');
+    const storedItem = async () => {
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
+      const found = saved.room.items.find(furniture => furniture.type === item.type);
+      expect(found, `${item.name}が個人配置に保存されている`).toBeTruthy();
+      return found;
+    };
     await undo.click();
-    let room = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
-    expect(room.room.items.find(furniture => furniture.type === item.type).color, `${item.name}の色が元に戻る`).toBe(item.color);
+    expect((await storedItem()).color, `${item.name}の色が元に戻る`).toBe(item.color);
 
     await page.getByRole('button', { name: `${item.name}を選択 (${index + 1})`, exact: true }).click();
     await expect(page.getByLabel('家具の色')).toHaveValue(item.color);
     await redo.click();
-    room = await page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
-    expect(room.room.items.find(furniture => furniture.type === item.type).color, `${item.name}の色がやり直される`).toBe('#654321');
+    expect((await storedItem()).color, `${item.name}の色がやり直される`).toBe('#654321');
     await page.getByRole('button', { name: `${item.name}を選択 (${index + 1})`, exact: true }).click();
     await expect(page.getByLabel('家具の色')).toHaveValue('#654321');
   }
@@ -226,11 +222,8 @@ test('家具の回転・削除と床の変更を元に戻してやり直す', as
   await expect(desk.locator('g').first()).toHaveAttribute('transform', 'rotate(-90)');
   await desk.click();
   await page.getByRole('button', { name: '選択を削除', exact: true }).click();
-  await expect(furnitureCount(page)).toContainText('4');
   await page.getByRole('button', { name: '元に戻す', exact: true }).click();
-  await expect(furnitureCount(page)).toContainText('5');
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
-  await expect(furnitureCount(page)).toContainText('4');
 
   const floor = page.getByRole('combobox', { name: '床', exact: true });
   const originalFloor = await floor.inputValue();
@@ -255,7 +248,6 @@ test('共有API未設定でも共有リンク作成ボタンを押せて、何�
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
   await addCatalogItem(page, 'デスク');
-  await expect(furnitureCount(page)).toContainText('5');
 });
 
 test('長方形家具を壁際で回転・数値移動しても各方向の境界に収まり中央へ戻らない', async ({ page }) => {

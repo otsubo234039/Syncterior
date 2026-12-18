@@ -364,6 +364,8 @@ export function MobileRoomPlanner({
                         active={planner.active}
                         items={items}
                         plan={plan}
+                        duplicateSelected={planner.duplicateSelected}
+                        canDuplicate={items.length < 200}
                         rotate={planner.rotate}
                         update={planner.update}
                         beginColorChange={planner.beginColorChange}
@@ -387,9 +389,11 @@ export function MobileRoomPlanner({
                     canAdd={items.length < 200}
                     custom={Boolean(planner.customPlan)}
                     surfaces={planner.surfaces}
+                    textureImport={planner.textureImport}
+                    surfaceImageError={planner.surfaceImageError}
                     mobileSurfaceOrder
                     changeSurface={planner.changeSurface}
-                    surfaceRooms={planner.customPlan?.annotations?.rooms ?? []}
+                    surfaceRooms={planner.plan.annotations?.rooms ?? []}
                     changeRoomSurface={planner.changeRoomSurface}
                     wallConvertible={
                       collaboration.status === 'local' &&

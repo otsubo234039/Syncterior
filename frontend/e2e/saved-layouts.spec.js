@@ -11,6 +11,7 @@ async function saveAs(page, name) {
 }
 
 test('名前付き配置を複数保存し2Dプレビューから家具の位置・回転・色と床壁を復元する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await startWithEmptyRoom(page);
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
@@ -45,9 +46,12 @@ test('名前付き配置を複数保存し2Dプレビューから家具の位置
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.items[0].rot)).toBeCloseTo(Math.PI / 2);
   await reloadLayout(page);
   await expect(page.getByRole('button', { name: 'デスクを選択 (1)', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '図面モード', exact: true }).click();
+  await expect(page.locator('.drawing-metadata-panel > summary')).toContainText('ワンルーム');
 });
 
-test('空の一覧と空白の名前を扱い、閉じる・Escでは現在の配置を変えない', async ({ page }) => {
+test('空の一覧と空白の名前を扱い、閉じる・Escでは現在の配置を変えない', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await openLayout(page);
   await page.getByRole('button', { name: '保存した配置を読み込む', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('保存した配置はありません');
@@ -60,7 +64,8 @@ test('空の一覧と空白の名前を扱い、閉じる・Escでは現在の�
   expect(await page.evaluate(key => localStorage.getItem(key), KEY)).toBeNull();
 });
 
-test('保存領域の拒否と一覧の破損を案内し、再試行できる', async ({ page }) => {
+test('保存領域の拒否と一覧の破損を案内し、再試行できる', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await page.addInitScript(key => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (name, value) {
@@ -86,7 +91,8 @@ test('保存領域の拒否と一覧の破損を案内し、再試行できる',
   await page.getByRole('button', { name: '閉じる', exact: true }).click();
 });
 
-test('一覧表示後に保存データが不正になると現在の配置を維持する', async ({ page }) => {
+test('一覧表示後に保存データが不正になると現在の配置を維持する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
   await openLayout(page);
   await saveAs(page, '元の配置');
   await page.getByRole('button', { name: '保存した配置を読み込む', exact: true }).click();
@@ -104,10 +110,17 @@ test('一覧表示後に保存データが不正になると現在の配置を�
   await page.getByRole('button', { name: '閉じる', exact: true }).click();
 });
 
-test('図面の形状を含む配置を復元し、図面の再反映でも家具を維持する', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('syncterior.personal-room', JSON.stringify({ version: 2,
-    room: { planKey: 'custom', items: [], customPlan: { version: 1, name: '保存用の部屋', w: 6, d: 5, h: 2.5,
-      wallThickness: .1, floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [6, 0], [6, 5], [0, 5]] }], walls: [] } } })));
+test('図面の形状を含む配置を復元し、図面の再反映でも家具を維持する', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile', '名前付き保存はPC版だけの操作です');
+  await page.addInitScript(() => localStorage.setItem('syncterior.personal-room', JSON.stringify({
+    version: 2,
+    room: {
+      planKey: 'custom', items: [], customPlan: {
+        version: 1, name: '保存用の部屋', w: 6, d: 5, h: 2.5,
+        wallThickness: .1, floors: [{ id: 'floor', kind: 'room', points: [[0, 0], [6, 0], [6, 5], [0, 5]] }], walls: []
+      }
+    }
+  })));
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
   await saveAs(page, '図面の配置');

@@ -67,7 +67,7 @@ test('候補なしでも手動編集用の床を作り、壊れた解析結果�
   }
 });
 
-test('取込間取りは個人保存の第2版で復元し、画像・表示倍率・共有情報は保存しない', () => {
+test('下絵を指定しない取込間取りは第2版で復元し、表示倍率・共有情報を保存しない', () => {
   const data = new Map(), storage = createLocalRoomStorage(() => ({ getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) }));
   const value = layout();
   assert.equal(storage.save({ ...value, displayScale: 50, revision: 2 }).error, '');

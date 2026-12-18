@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -34,7 +36,69 @@ jobs:
       - run: npm run build
 
   e2e:
-    name: UI and 3D E2E (Chromium)
+    name: E2E (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, mobile, 3d]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run test:e2e:install
+      # 各ジョブは独立したランナー。3DのUI依存プロジェクトを再実行しない。
+      # 各ランナー内は1 workerで、API・公開設定・描画品質・再試行は維持する。
+      - run: npm run test:e2e -- --project=${{ matrix.project }} --no-deps
+      - name: Upload browser report and failure traces
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-${{ matrix.project }}
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          retention-days: 7
+
+  quality-scope:
+    name: Select recognition quality checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      enabled: ${{ steps.scope.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Fetch comparison base only
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
+        env:
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$QUALITY_BASE" =~ ^[a-fA-F0-9]{40,64}$ ]] && [[ ! "$QUALITY_BASE" =~ ^0+$ ]]; then
+            if ! git fetch --no-tags --depth=1 origin "$QUALITY_BASE"; then
+              echo "::warning::差分を取得できない場合は品質評価を実行します。"
+            fi
+          fi
+      - id: scope
+        env:
+          QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          QUALITY_HEAD: ${{ github.sha }}
+        run: node frontend/scripts/e2e-quality-scope.mjs
+
+  quality:
+    name: Recognition quality (Chromium)
+    needs: quality-scope
+    if: needs.quality-scope.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -49,16 +113,38 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run test:e2e:install
-      # UIと実WebGLで、3Dの読み込み・完了・中断・失敗、視点移動と停止、スマホのハンバーガーメニュー、平面図での家具追加・移動と3D閲覧専用、一人称方向ボタン、メモの個人保存・テストAPI内の共同編集同期、家具操作・保存・共有、名前付き配置の保存・2Dプレビュー・復元に加え、間取り画像の取り込み・補正・枠表示・部分評価を検証する。共同編集メモの実サーバー連携は未実装。
-      # 部屋の図上選択・共通Undo/Redo・壁のみの候補検出と、端末内OCRの先読み・保存後の再利用・読取中の手入力と部屋名候補のクリック入力も両画面幅で確認する。
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --project=quality --no-deps
       - run: npm run test:floor-plan
-      - name: Upload browser report and failure traces
+      - name: Upload recognition quality report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-results
+          name: playwright-quality
           path: |
             frontend/playwright-report/
             frontend/test-results/
           retention-days: 7
+
+  e2e-status:
+    # 既存の必須チェック名を維持し、子ジョブの失敗を成功扱いしない。
+    name: UI and 3D E2E (Chromium)
+    needs: [e2e, quality-scope, quality]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check all browser jobs
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+          SCOPE_RESULT: ${{ needs.quality-scope.result }}
+          QUALITY_ENABLED: ${{ needs.quality-scope.outputs.enabled }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+        run: |
+          test "$E2E_RESULT" = success
+          test "$SCOPE_RESULT" = success
+          if [ "$QUALITY_ENABLED" = true ]; then
+            test "$QUALITY_RESULT" = success
+          else
+            test "$QUALITY_ENABLED" = false
+            test "$QUALITY_RESULT" = skipped
+          fi

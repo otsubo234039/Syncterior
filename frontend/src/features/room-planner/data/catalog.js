@@ -54,6 +54,18 @@ export const catalog = [{
   h: .74,
   color: '#a99176'
 }, {
+  type: 'shelf',
+  name: '棚',
+  category: 'リビング・インテリア',
+  surface: true,
+  w: .9,
+  d: .35,
+  h: 1.8,
+  shelfTiers: 4,
+  shelfInsetX: .1,
+  shelfInsetZ: .08,
+  color: '#a9825a'
+}, {
   type: 'chair',
   name: 'ダイニングチェア',
   category: 'リビング・インテリア',
