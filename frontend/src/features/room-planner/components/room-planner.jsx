@@ -67,6 +67,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
         </div>
         {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
           <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
+            duplicateSelected={planner.duplicateSelected} canDuplicate={items.length < 200}
             beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
             editable={editable} canResize={collaboration.status === 'local'} />
           <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />

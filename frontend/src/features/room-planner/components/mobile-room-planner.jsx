@@ -129,6 +129,7 @@ export function MobileRoomPlanner({ generateFurnitureModel = null, layoutReposit
           {canvasView === 'plan' && <>
             {planner.active && <section className="mobile-furniture-properties" aria-label="選択中の家具">
               <FurnitureProperties active={planner.active} items={items} plan={plan} rotate={planner.rotate} update={planner.update}
+                duplicateSelected={planner.duplicateSelected} canDuplicate={items.length < 200}
                 beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
                 editable={editable} canResize={collaboration.status === 'local'} />
             </section>}

@@ -21,6 +21,7 @@ import { useFurnitureGeneration } from './use-furniture-generation';
 import { useRoomNameIndex } from './use-room-name-index';
 import { roomForDrawing } from '../utils/drawing-room-sync';
 import { createChangeConfirmation } from '../utils/change-confirmation';
+import { duplicateFurnitureOperation } from '../utils/duplicate-furniture';
 
 export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository = null,
   initialWorkspaceMode = 'drawing', onLeaveGuardChange = null } = {}) {
@@ -431,6 +432,23 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     if (!item) return;
     if (dispatchRoomOperation({ type: 'add', item })) setSelected(item.id);
   };
+  const duplicateSelected = () => {
+    if (!editable || !selected) return;
+    const room = session.getSnapshot().room;
+    if (room.items.length >= 200) {
+      setPlacementError('家具は200個まで配置できます。');
+      return;
+    }
+    const operation = duplicateFurnitureOperation(room, selected);
+    if (!operation) {
+      setPlacementError('家具を複製できません。同じ向きとサイズで配置できる空き場所が必要です。');
+      return;
+    }
+    if (dispatchRoomOperation(operation)) {
+      setSelected(operation.item?.id ?? operation.items.at(-1).id);
+      setPlacementError('');
+    }
+  };
   const dispatchPlacement = operation => {
     const room = session.getSnapshot().room;
     const before = room.items.find(item => item.id === operation.id);
@@ -654,7 +672,7 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
   return {
     planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface, changeRoomSurface,
     beginColorChange, finishColorHistory,
-    changePlan, addItem, update, moveItem, rotate, setSelected, removeItem, removeSelected,
+    changePlan, addItem, duplicateSelected, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,
     toggleSizes: () => setShowSizes(value => !value),
     toggleGrid: () => setShowGrid(value => !value),
