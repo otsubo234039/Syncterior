@@ -2919,7 +2919,7 @@ header .header-auth-action:focus-visible {
   gap: 6px
 }
 
-.drawing-room-registration input,
+.drawing-room-registration input:not([type=checkbox]),
 .drawing-room-registration select,
 .drawing-room-selection select {
   box-sizing: border-box;
@@ -2933,6 +2933,88 @@ header .header-auth-action:focus-visible {
   background: #fff;
   color: inherit;
   font: inherit
+}
+
+
+.drawing-room-registration .drawing-room-snap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer
+}
+
+.drawing-room-snap input[type=checkbox] {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: #347b65
+}
+
+.drawing-room-snap span {
+  min-width: 0;
+  line-height: 1.5
+}
+
+.drawing-calibration-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left
+}
+
+.drawing-calibration-toggle svg {
+  flex-shrink: 0
+}
+
+.drawing-calibration-chevron {
+  margin-left: auto
+}
+
+.drawing-calibration-toggle[aria-expanded=true] {
+  background: #e7f2eb;
+  border-color: #7da58c;
+  color: #285f4b
+}
+
+.drawing-calibration-toggle[aria-expanded=true] .drawing-calibration-chevron {
+  transform: rotate(180deg)
+}
+
+.drawing-calibration {
+  display: grid;
+  gap: 12px;
+  min-width: 0
+}
+
+.drawing-calibration label,
+.drawing-calibration form {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  min-width: 0
+}
+
+.drawing-calibration input,
+.drawing-calibration select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid #cddccc;
+  border-radius: 5px;
+  background: #fff;
+  color: inherit;
+  font: inherit
+}
+
+.drawing-calibration p {
+  margin: 0;
+  line-height: 1.6
 }
 
 .drawing-room-candidate {
@@ -3557,4 +3639,54 @@ header .header-auth-action:focus-visible {
 
 .image-analysis-crop .floor-toolbar {
   flex-wrap: wrap;
+}
+/* 方位の編集は図面内、表示は各ビューの独立したマークにする。 */
+.north-editor { position: relative; display: inline-flex; }
+.north-toggle { display: inline-flex; align-items: center; gap: 5px; }
+.north-toggle.is-set { color: #286247; border-color: #87ab94; background: #e7f2eb; }
+.north-popover { position: fixed; z-index: 45; width: 176px; padding: 12px; border: 1px solid #ccdacf; border-radius: 12px; background: #fff; box-shadow: 0 8px 24px #213a2b26; }
+.north-dial { width: 150px; height: 150px; touch-action: none; cursor: grab; border-radius: 50%; }
+.north-dial:active { cursor: grabbing; }
+.north-dial:focus-visible { outline: 2px solid #347b65; outline-offset: 3px; }
+.north-indicator { width: 100%; height: 100%; display: block; pointer-events: none; }
+.north-dial.is-unset .north-indicator { opacity: .4; }
+.north-value { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 13px; }
+.north-view-indicator { position: absolute; left: 12px; top: 62px; width: 54px; height: 54px; pointer-events: none; }
+.drawing-stage { position: relative; }
+.drawing-stage > .north-view-indicator { top: 72px; }
+.surface-import-controls { display: grid; grid-column: 1/-1; gap: 7px; margin-top: 10px; }
+.surface-import-action { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.surface-controls .surface-import-label { position: relative; display: inline-flex; flex-direction: row; justify-content: flex-start; align-items: center; gap: 6px; font-size: 11px; cursor: pointer; }
+.surface-import-label.is-disabled { opacity: .5; cursor: default; }
+.surface-file-input { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.surface-import-label:focus-within { outline: 2px solid #347b65; outline-offset: 2px; }
+.surface-import-controls p { margin: 0; font-size: 11px; line-height: 1.5; }
+.drawing-surface-panel { padding: 8px 0; font-size: 12px; }
+.drawing-surface-panel > summary { cursor: pointer; }
+.drawing-surface-panel .surface-controls { margin: 10px 0; }
+@media(max-width:720px) {
+  .north-popover { width: 160px; padding: 10px; }
+  .north-dial { width: 138px; height: 138px; }
+  .north-view-indicator { width: 44px; height: 44px; top: 68px; }
+}
+
+/* 案内と方位は縦に並べ、操作ボタンからも領域を分ける。 */
+.canvas-wrap { container-type: inline-size; }
+.canvas-status,
+.layout-workspace .canvas-status {
+  top: 14px;
+  left: 12px;
+  right: 350px;
+  max-width: none;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.canvas-status .canvas-label { width: fit-content; max-width: 100%; line-height: 1.5; }
+.canvas-status .live-dot { flex: 0 0 7px; }
+.canvas-help-text { min-width: 0; overflow-wrap: break-word; }
+.canvas-status .north-view-indicator { position: static; flex: none; }
+.canvas-status .canvas-placement-error { flex-basis: auto; max-width: 100%; }
+@container (max-width: 520px) {
+  .layout-workspace .canvas-status { top: 58px; right: 12px; }
 }

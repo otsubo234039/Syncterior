@@ -30,13 +30,16 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   projects: [
-    { name: 'desktop', testIgnore: ['**/*.desktop.spec.js', '**/*.3d.spec.js'],
+    { name: 'desktop', testIgnore: ['**/*.desktop.spec.js', '**/*.3d.spec.js'], grepInvert: /@quality-only/,
       use: { viewport: { width: 1440, height: 1000 }, sceneMode: 'ui' } },
-    { name: 'mobile', testIgnore: ['**/*.desktop.spec.js', '**/*.3d.spec.js'],
+    { name: 'mobile', testIgnore: ['**/*.desktop.spec.js', '**/*.3d.spec.js'], grepInvert: /@quality-only|@desktop-only/,
       use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, sceneMode: 'ui' } },
     { name: '3d', testMatch: ['**/*.desktop.spec.js', '**/*.3d.spec.js'], workers: 1,
       dependencies: ['desktop', 'mobile'],
       use: { viewport: { width: 1440, height: 1000 }, sceneMode: 'full' } },
+    // 全画像の評価は1つの画面幅で行う。通常コマンドはこのプロジェクトも含む。
+    { name: 'quality', testIgnore: ['**/*.desktop.spec.js', '**/*.3d.spec.js'], grep: /@quality/,
+      use: { viewport: { width: 1440, height: 1000 }, sceneMode: 'ui' } },
   ],
   webServer: [
     { command: 'node e2e/fixtures/room-api-server.js', url: 'http://127.0.0.1:4175/health', reuseExistingServer: false, timeout: 120_000 },

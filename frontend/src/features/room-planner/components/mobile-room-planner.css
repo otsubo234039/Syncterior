@@ -1142,3 +1142,10 @@
     white-space: normal;
   }
 }
+.mobile-room-planner .canvas-status {
+  top: 10px;
+  left: 10px;
+  right: 90px;
+  max-width: none;
+}
+.mobile-room-planner .canvas-status .canvas-label { max-width: 100%; }

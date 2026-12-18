@@ -18,6 +18,15 @@ export async function enterLayout(page) {
   await layoutButton.click();
   await finishDrawingPreview(page);
 }
+// スマホ版は家具配置から始まるため、図面を使うテストは入口を明示する。
+export async function enterDrawing(page) {
+  const button = page.getByRole('button', { name: '図面モード', exact: true });
+  const menu = page.locator('.mobile-menu-toggle');
+  await expect(button.or(menu).first()).toBeVisible();
+  if (!await button.isVisible()) await menu.click();
+  await button.click();
+  await expect(page.getByRole('region', { name: '図面の編集', exact: true })).toBeVisible();
+}
 export async function acceptChange(page, name) {
   const dialog = page.locator('.change-confirmation');
   await expect(dialog).toBeVisible();

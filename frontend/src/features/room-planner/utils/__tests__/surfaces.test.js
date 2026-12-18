@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import {
   defaultSurfaces,
@@ -367,4 +368,13 @@ test('部屋ごとの設定は最大100部屋まで受理する', () => {
     isSurfaceSettings({ ...base, rooms: rooms101 }),
     false
   );
+});
+
+test('全ての組み込み素材にJPEGまたはPNGの画像本体がある', async () => {
+  const images = new Set(Object.values(surfacePresets).flatMap(presets => Object.values(presets).map(preset => preset.image).filter(Boolean)));
+  for (const image of images) {
+    const data = await readFile(new URL(`../../../../../public${image}`, import.meta.url));
+    const signatures = [Buffer.from([137,80,78,71,13,10,26,10]), Buffer.from([255,216,255])];
+    assert.ok(signatures.some(signature => data.subarray(0,signature.length).equals(signature)), `${image} がJPEG・PNG画像ではない`);
+  }
 });

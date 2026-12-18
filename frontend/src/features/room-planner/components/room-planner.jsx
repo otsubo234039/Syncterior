@@ -36,6 +36,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
         collapsible collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed(value => !value)}
         editable={editable} canAdd={items.length < 200}
         surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+        textureImport={planner.textureImport} surfaceImageError={planner.surfaceImageError}
         surfaceRooms={planner.customPlan?.annotations?.rooms ?? []} changeRoomSurface={planner.changeRoomSurface}
         items={items} selected={planner.selected} setSelected={planner.setSelected} removeItem={removeItem}>
         {collaboration.status === 'local' && <div className="local-save-bar" role="region" aria-label="個人配置の保存">

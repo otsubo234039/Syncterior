@@ -21,6 +21,8 @@ import { useFurnitureGeneration } from './use-furniture-generation';
 import { useRoomNameIndex } from './use-room-name-index';
 import { roomForDrawing } from '../utils/drawing-room-sync';
 import { createChangeConfirmation } from '../utils/change-confirmation';
+import { useSurfaceImages } from './use-surface-images';
+import { useSurfaceImport } from './use-surface-import';
 import { duplicateFurnitureOperation } from '../utils/duplicate-furniture';
 import { drawingImageDocument, restoreDrawingImage } from '../utils/drawing-image';
 
@@ -696,8 +698,26 @@ export function useRoomPlanner({ generateFurnitureModel = null, layoutRepository
     return true;
   };
 
+  const surfaceImages = useSurfaceImages(surfaces.textures);
+  const textureImport = useSurfaceImport({ scope: JSON.stringify([workspaceMode, planKey, sceneDrawingId.current, customPlan]),
+    enabled: collaboration.status === 'local', textures: surfaces.textures,
+    apply: ({ id, entry, kind, roomId }) => {
+      if (session.getSnapshot().status !== 'local') return false;
+      const current = surfacesRef.current;
+      let next = { ...current, textures: { ...current.textures, [id]: entry } };
+      if (roomId) {
+        const roomIds = (session.getSnapshot().room.customPlan?.annotations?.rooms ?? []).map(room => room.id);
+        if (!roomIds.includes(roomId)) return false;
+        next = withRoomSurface(next, roomId, kind, id, roomIds);
+      } else next = { ...next, [kind]: id };
+      if (!isSurfaceSettings(next)) return false;
+      finishColorHistory(); const before = captureEditorState();
+      surfacesRef.current = next; setSurfaces(next); localLayoutChanged.current = true;
+      setLocalSave({ ...local.storage.save(session.getSnapshot().room, sceneDrawingId.current, next, sceneImage.current), message: '素材を配置に保存しました。' });
+      recordHistory(before); return true;
+    } });
   return {
-    planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface, changeRoomSurface,
+    planKey, plan, items, selected, active, showSizes, showGrid, editable, surfaces, changeSurface, changeRoomSurface, textureImport, surfaceImages: surfaceImages.images, surfaceImageError: surfaceImages.error,
     beginColorChange, finishColorHistory,
     changePlan, addItem, duplicateSelected, update, moveItem, rotate, setSelected, removeItem, removeSelected,
     history: historyState, undo, redo, beginMoveHistory, finishMoveHistory,

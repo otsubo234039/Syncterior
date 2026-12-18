@@ -11,7 +11,7 @@ const references = [
   ['dark-background.jpg',['LDK','寝室']],
   ['textured.jpg',['玄関','トイレ','洗面室','浴室','脱衣室','子供室','寝室','LDK']],
 ];
-for (const [file, expected] of references) test(`日本語図面 ${file} の実OCRで部屋名の取り逃がしと誤候補を記録する`,async({page},info)=>{
+for (const [file, expected] of references) test(`日本語図面 ${file} の実OCRで部屋名の取り逃がしと誤候補を記録する`,{tag:['@quality','@quality-only']},async({page},info)=>{
   await trackRoomNameOcr(page);
   await page.goto('/planner');await openImageImport(page);
   await page.getByLabel('間取り画像',{exact:true}).setInputFiles(fileURLToPath(new URL(`./fixtures/floor-plans/${file}`,import.meta.url)));
