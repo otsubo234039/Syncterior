@@ -15,8 +15,8 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
     await waitForSceneToSettle(page);
     const canvas = page.locator('canvas'), before = await canvas.screenshot();
     const controls = page.getByRole('group', { name: '床・壁のテクスチャ', exact: true });
-    await controls.getByLabel('適用先', { exact: true }).selectOption('target-room');
-    await controls.getByLabel('壁', { exact: true }).selectOption('darkWood');
+    await controls.getByRole('combobox', { name: '適用先', exact: true }).selectOption('target-room');
+    await controls.getByRole('combobox', { name: '壁', exact: true }).selectOption('darkWood');
     await expect.poll(async () => await page.locator('.viewport-scene').getAttribute('aria-busy') !== 'false'
       || before.equals(await canvas.screenshot())).toBe(false);
     await waitForSceneToSettle(page);
@@ -25,9 +25,9 @@ for (const [name, width] of [['デスクトップ', 1440], ['モバイル幅', 3
     expect(saved.room.customPlan).toEqual(reportedWallSurfacePlan);
     await info.attach('別の壁を挟んだ部屋の壁紙', { body: await canvas.screenshot(), contentType: 'image/png' });
     await reloadLayout(page); await waitForSceneToSettle(page);
-    await controls.getByLabel('適用先', { exact: true }).selectOption('target-room');
-    await expect(controls.getByLabel('壁', { exact: true })).toHaveValue('darkWood');
-    await controls.getByLabel('適用先', { exact: true }).selectOption('');
-    await expect(controls.getByLabel('壁', { exact: true })).toHaveValue('white');
+    await controls.getByRole('combobox', { name: '適用先', exact: true }).selectOption('target-room');
+    await expect(controls.getByRole('combobox', { name: '壁', exact: true })).toHaveValue('darkWood');
+    await controls.getByRole('combobox', { name: '適用先', exact: true }).selectOption('');
+    await expect(controls.getByRole('combobox', { name: '壁', exact: true })).toHaveValue('white');
   });
 }

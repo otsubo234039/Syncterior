@@ -1,12 +1,16 @@
 import { test, expect } from './fixtures/test.js';
 import { editablePlan } from './fixtures/plan-edit.js';
-import { enterLayout, reloadPlanner } from './fixtures/workspace.js';
+import { enterDrawing, enterLayout, reloadPlanner } from './fixtures/workspace.js';
 import { textureImage, storedTextureCount } from './fixtures/surface-image.js';
 
 const plan = { ...editablePlan, annotations: { rooms: [{ id: 'living', name: '居間', points: [[0,0],[4,0],[4,6],[0,6]] }], dimensions: [] } };
 const controls = page => page.getByRole('group', { name: '床・壁のテクスチャ', exact: true });
 const saved = page => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')));
-async function openControls(page) { await page.locator('.drawing-surface-panel > summary').click(); }
+async function openControls(page) {
+  await enterDrawing(page);
+  const panel = page.locator('.drawing-surface-panel');
+  if (!await panel.evaluate(node => node.open)) await panel.locator(':scope > summary').click();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(plan => { if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing', JSON.stringify({ version: 1, plan })); }, plan);
@@ -23,7 +27,7 @@ test('画像を全体の床と部屋の壁の素材にして参照だけを保�
   expect(first.room.customPlan).toEqual(plan);
   expect(JSON.stringify(first)).not.toContain('data:image');
   expect(await storedTextureCount(page)).toBe(1);
-  await controls(page).getByLabel('適用先', { exact: true }).selectOption('living');
+  await controls(page).getByRole('combobox', { name: '適用先', exact: true }).selectOption('living');
   await controls(page).getByLabel('壁の画像を取り込む', { exact: true }).setInputFiles(image);
   await expect.poll(async () => (await saved(page)).surfaces.rooms?.living?.wall).toBe(id);
   expect((await saved(page)).surfaces.wall).toBe('white');
@@ -34,9 +38,9 @@ test('画像を全体の床と部屋の壁の素材にして参照だけを保�
   await page.getByRole('button', { name: 'やり直す', exact: true }).click();
   await expect.poll(async () => (await saved(page)).surfaces.rooms?.living?.wall).toBe(id);
   await reloadPlanner(page); await openControls(page);
-  await expect(controls(page).getByLabel('床', { exact: true })).toHaveValue(id);
-  await controls(page).getByLabel('適用先', { exact: true }).selectOption('living');
-  await expect(controls(page).getByLabel('壁', { exact: true })).toHaveValue(id);
+  await expect(controls(page).getByRole('combobox', { name: '床', exact: true })).toHaveValue(id);
+  await controls(page).getByRole('combobox', { name: '適用先', exact: true }).selectOption('living');
+  await expect(controls(page).getByRole('combobox', { name: '壁', exact: true })).toHaveValue(id);
   await expect(controls(page).getByRole('alert')).toHaveCount(0);
 });
 
@@ -49,10 +53,10 @@ test('不正な画像を拒否し、保存を拒否された画像も画面内�
   await controls(page).getByLabel('床の画像を取り込む', { exact: true }).setInputFiles(await textureImage(page));
   await expect(controls(page).getByRole('alert')).toContainText('この画面では使えます');
   const id = (await saved(page)).surfaces.floor;
-  await expect(controls(page).getByLabel('床', { exact: true })).toHaveValue(id);
+  await expect(controls(page).getByRole('combobox', { name: '床', exact: true })).toHaveValue(id);
   await reloadPlanner(page); await openControls(page);
   await expect(controls(page).getByRole('alert')).toContainText('保存した素材を読み込めません');
-  await controls(page).getByLabel('床', { exact: true }).selectOption('natural');
+  await controls(page).getByRole('combobox', { name: '床', exact: true }).selectOption('natural');
   expect((await saved(page)).surfaces.floor).toBe('natural');
   // 同じ画像・同じ名前の再取り込みでも、欠落した参照の再読み込みを行う。
   await controls(page).getByLabel('床の画像を取り込む', { exact: true }).setInputFiles(await textureImage(page));

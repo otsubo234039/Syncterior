@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures/test.js';
 import { editablePlan } from './fixtures/plan-edit.js';
-import { enterLayout, openDrawingTools, reloadPlanner } from './fixtures/workspace.js';
+import { enterDrawing, enterLayout, openDrawingTools, reloadPlanner } from './fixtures/workspace.js';
 import { readFile } from 'node:fs/promises';
 
 const editor = page => page.getByRole('region', { name: '図面の編集', exact: true });
@@ -14,6 +14,7 @@ test.beforeEach(async ({ page }) => {
 
 test('図面のコンパスを開閉して北を記録し、履歴・保存・平面図・JSONで維持する', async ({ page }) => {
   await page.goto(`/planner?layout=${test.info().project.name === 'mobile' ? 'mobile' : 'desktop'}`);
+  await enterDrawing(page);
   const toggle = page.getByRole('button', { name: '方位を設定', exact: true });
   await expect(page.getByRole('img', { name: '記録した北の方向' })).toHaveCount(0);
   await toggle.click();
@@ -38,7 +39,7 @@ test('図面のコンパスを開閉して北を記録し、履歴・保存・�
   await expect(toggle).toHaveCount(0);
   await page.getByRole('button', { name: '平面図', exact: true }).click();
   await expect(page.locator('.north-view-indicator > g')).toHaveAttribute('transform', 'rotate(15 50 50)');
-  await reloadPlanner(page);
+  await reloadPlanner(page); await enterDrawing(page);
   await expect(page.locator('.drawing-stage > .north-view-indicator > g')).toHaveAttribute('transform', 'rotate(15 50 50)');
   await toggle.click(); await page.getByRole('button', { name: '方位の記録を消す', exact: true }).click();
   await expect.poll(() => savedNorth(page)).toBeNull();
@@ -47,6 +48,7 @@ test('図面のコンパスを開閉して北を記録し、履歴・保存・�
 
 test('コンパスのドラッグは終了時だけ記録し取消や画面外への解放で途中の値を保存しない', async ({ page }) => {
   await page.goto(`/planner?layout=${test.info().project.name === 'mobile' ? 'mobile' : 'desktop'}`);
+  await enterDrawing(page);
   const toggle = page.getByRole('button', { name: '方位を設定', exact: true });
   await toggle.click();
   const dial = page.getByRole('slider', { name: '北の方向', exact: true });
