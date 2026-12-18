@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { applyRoomOperation, isRoomSnapshot, projectRoom } from '../room-state.js';
+import { createRoomHistory } from '../room-history.js';
 import { initialFurniture } from '../furniture.js';
 import { plans } from '../../data/plans.js';
 import { catalog } from '../../data/catalog.js';
@@ -144,3 +145,18 @@ const invalidSnapshots = [
 for (const [description, value] of invalidSnapshots) {
   test(`${description}を含むスナップショットを拒否する`, () => assert.equal(isRoomSnapshot(value), false));
 }
+
+
+test('全カタログ家具の色変更と履歴で位置・向き・寸法を維持する', () => {
+  for (const { category, ...entry } of catalog.filter(item => !item.wallBacked)) {
+    const original = { ...room(), planKey: 'family', items: [{ ...entry, id: 'color-item', x: .4, z: -.3, rot: .2 }] };
+    const history = createRoomHistory(); history.record(original);
+    const first = applyRoomOperation(original, { type: 'update', id: 'color-item', patch: { color: '#123456' } });
+    const final = applyRoomOperation(first, { type: 'update', id: 'color-item', patch: { color: '#654321' } });
+    assert.deepEqual(final.items[0], { ...original.items[0], color: '#654321' }, entry.type);
+    assert.equal(original.items[0].color, entry.color, entry.type);
+    const restored = history.undo(final);
+    assert.deepEqual(restored, original, entry.type);
+    assert.deepEqual(history.redo(restored), final, entry.type);
+  }
+});

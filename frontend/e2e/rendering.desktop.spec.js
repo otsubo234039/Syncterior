@@ -23,9 +23,7 @@ test('床と壁の画像テクスチャを選択すると対応する実画像�
   let previous = await canvas.screenshot();
   const viewport = page.locator('.viewport-scene');
   for (const [kind, preset] of [
-    ['床', 'oak'], ['床', 'natural'], ['床', 'dark'], ['床', 'tatami'],
-    ['床', 'whiteTile'], ['床', 'concrete'], ['壁', 'darkWood'],
-    ['壁', 'concrete'], ['床', 'carpet'],
+    ['床', 'dark'], ['床', 'natural'], ['壁', 'concrete'],
   ]) {
     await page.getByRole('combobox', { name: kind, exact: true }).selectOption(preset);
     // 非同期の画像読み込み中も直前の描画は静止するため、停止だけで完了としない。

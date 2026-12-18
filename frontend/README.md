@@ -243,11 +243,11 @@ npx playwright show-report
 
 E2Eは本番ビルドを一度だけ`dist-e2e/app/`へ作成し、実行時設定でAPIの有効・無効を切り替えます。Viteのプレビューを4173番（API設定あり）と4174番（API未設定）、テスト専用のメモリ内APIを4175番で自動起動します。設定の混在を防ぐため既存サーバーは再利用しません。利用中の場合は停止するか、Playwright設定・テスト内URL・E2EのViteプロキシのポートを整合させてください。
 
-`desktop`と`mobile`は3D描画モジュールだけを置換して次のmicrotaskで準備完了を通知し、React UI・状態管理・HTTP/SSEを検証します。既存PC版のシナリオは画面幅やプロジェクト名によらず、共通fixtureで`/planner`に`layout=desktop`を補います。スマホ版・自動切替は`layout=mobile`・`layout=auto`を明示し、元のorigin・共有クエリ・ハッシュを保ちます。`3d`は実際のCanvas/WebGLでドラッグ、静止時の描画停止と操作時の更新、デスクトップ幅・モバイル幅での2画面同期を検証します。3DはUIの完了後に1 workerで実行し、ソフトウェア描画の競合を避けます。3Dの読み込みはモジュール・HDR取得を明示的に保留して表示・完了・中断・失敗を検証します。R3Fがcatch済みエラーを`reportError`へ通知するため、デスクトップ・モバイル幅でHDRの503を注入するケースだけ`expectedPageErrors`で内容と件数を厳密に検証します。その他のケースはブラウザエラー0件を維持します。外部HDR環境画像は小さなRGBE画像、フォントは空のCSSへ置き換え、外部ネットワークに依存させません。共同編集では実際のHTTP/SSEでブラウザとテスト専用APIを接続しますが、APIの保存・競合処理はテスト用の簡略実装です。AWS・実サーバー・本番認証・実機タッチ操作・他ブラウザへの対応を保証するテストではありません。
+`desktop`と`mobile`は3D描画モジュールだけを置換して次のmicrotaskで準備完了を通知し、React UI・状態管理・HTTP/SSEを検証します。既存PC版のシナリオは画面幅やプロジェクト名によらず、共通fixtureで`/planner`に`layout=desktop`を補います。スマホ版・自動切替は`layout=mobile`・`layout=auto`を明示し、元のorigin・共有クエリ・ハッシュを保ちます。`3d`は実際のCanvas/WebGLでドラッグ、静止時の描画停止と操作時の更新、デスクトップ幅・モバイル幅での2画面同期を検証します。ローカルの全件実行では3DをUIの完了後に1 workerで実行します。CIではPC・モバイル・3Dを別ランナーに分離して同時実行し、各ランナー内は1 workerでソフトウェア描画の競合を避けます。3Dの読み込みはモジュール・HDR取得を明示的に保留して表示・完了・中断・失敗を検証します。R3Fがcatch済みエラーを`reportError`へ通知するため、デスクトップ・モバイル幅でHDRの503を注入するケースだけ`expectedPageErrors`で内容と件数を厳密に検証します。その他のケースはブラウザエラー0件を維持します。外部HDR環境画像は小さなRGBE画像、フォントは空のCSSへ置き換え、外部ネットワークに依存させません。共同編集では実際のHTTP/SSEでブラウザとテスト専用APIを接続しますが、APIの保存・競合処理はテスト用の簡略実装です。AWS・実サーバー・本番認証・実機タッチ操作・他ブラウザへの対応を保証するテストではありません。
 
 失敗時のスクリーンショットとCI初回リトライのトレースは`test-results/`、HTMLレポートは`playwright-report/`に出力します。これらと`dist-e2e/`はGit管理対象外です。
 
-[Frontend CI](../.github/workflows/frontend-ci.yml)はmainへのPR・push、および手動実行に対応します。Ubuntu 24.04・Node.js 22でユニットテストと本番ビルド、ChromiumでのUI E2Eを別ジョブとして実行し、ブラウザのレポートと失敗時成果物を7日間保存します。バックエンドの資格情報やCodespaces固有の設定は不要です。
+[Frontend CI](../.github/workflows/frontend-ci.yml)はmainへのPR・push、および手動実行に対応します。Ubuntu 24.04・Node.js 22でUnit＋本番ビルド、PC・モバイル・実3DのE2Eを別ジョブで並列実行します。画像認識・OCRの関連変更時、毎日03:17 UTC、手動実行では、全画像の品質評価と`test:floor-plan`を専用ジョブで実行します。差分を取得できない場合も品質評価を実行します。レポートと失敗時成果物はプロジェクト別に7日間保存し、既存の「UI and 3D E2E (Chromium)」チェックへ結果を集約します。バックエンドの資格情報やCodespaces固有の設定は不要です。
 
 ### Chromiumを起動できず全件失敗する場合
 
@@ -259,9 +259,31 @@ E2Eは本番ビルドを一度だけ`dist-e2e/app/`へ作成し、実行時設�
 
 2クライアントのシナリオではゲスト画面を専用fixtureで管理し、画面離脱後の参加人数を確認してからブラウザコンテキストを破棄します。ソフトウェア3D描画の終了処理にはテスト本体とは別の時間枠を設けています。
 
+### E2Eの実行範囲
+
+通常の`npm run test:e2e --prefix frontend`は、PC・モバイル・実3Dに加え、1つの画面幅で全画像の`quality`プロジェクトも実行します。全画像比較は削除せず、PRで毎回動かす操作検証から分離しています。
+
+```bash
+# PRの通常チェックに対応する範囲（同じ作業ディレクトリでは順番に実行）
+npm run test:e2e --prefix frontend -- --project=desktop --no-deps
+npm run test:e2e --prefix frontend -- --project=mobile --no-deps
+npm run test:e2e --prefix frontend -- --project=3d --no-deps
+
+# 全画像の認識品質・実OCRと、従来の部分評価
+npm run test:e2e --prefix frontend -- --project=quality --no-deps
+npm run test:floor-plan --prefix frontend
+```
+
+- `@quality-only`は全画像比較・回転OCRなどの追加評価で、通常PC・モバイルから除外します。`quality`は`@quality`付きの全データを1画面幅で実行します。
+- 実OCRと画像からの部屋認識は代表画像をPCの通常チェックにも残します。`@desktop-only`の共通契約はPCだけで確認し、モバイル固有の操作・レイアウト・タッチ入力は維持します。
+- OCR候補の選択・手入力保護・キャッシュのUIテストは固定したWorker応答を使います。実WASM・モデルによる認識は代表画像と品質評価で区別して確認します。
+- 全カタログ家具の色・履歴と、全組込素材の画像本体はUnitテストで検証します。UIでは通常・床置き・壁掛けの代表家具、実3Dでは床の向きが異なる代表素材と壁、別シナリオで取込画像の描画を確認します。
+
+CIでは各ランナーが独立してビルドとテスト専用APIを起動します。`--no-deps`で3Dの依存UIプロジェクトを再実行せず、同じディレクトリ内の排他制御は維持します。品質評価の対象判定は`scripts/e2e-quality-scope.mjs`で行い、認識・図面・OCR・関連fixture・依存関係・CI設定の変更を対象にします。
+
 ### E2Eの性能確認
 
-比較結果・採用理由は[改善実験の記録](docs/e2e-performance.md)を参照してください。`test-results/run-timing.json`にビルド・Playwright・合計の時間を保存します（npmとブラウザ事前確認の時間は含みません）。3Dだけを再確認する場合は`npm run test:e2e -- --project=3d --no-deps`を使います。通常の全件実行も必ず確認してください。部屋名OCRの画像比較を含む全件の実行に合わせ、全体の上限は35分、各ケースは60秒です。CIのE2Eジョブは依存関係の導入と間取りの部分評価を含め45分を上限とします。
+比較結果・採用理由は[改善実験の記録](docs/e2e-performance.md)を参照してください。`test-results/run-timing.json`にビルド・Playwright・合計の時間を保存します（npmとブラウザ事前確認の時間は含みません）。3Dだけを再確認する場合は`npm run test:e2e -- --project=3d --no-deps`を使います。通常の全件実行も必ず確認してください。部屋名OCRの画像比較を含む全件の実行に合わせ、全体の上限は35分、各ケースは60秒です。CIの各ブラウザジョブは45分を上限とします。全体35分・各ケース60秒・再試行1回の設定は維持しています。
 
 3D描画は`frameloop="demand"`で変更時だけ行います。新しいアニメーションや外部からの直接変更を追加する場合は、必要な`invalidate()`と停止条件を確認してください。
 
