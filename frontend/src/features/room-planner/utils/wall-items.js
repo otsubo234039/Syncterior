@@ -122,8 +122,7 @@ export function wallSegmentFits(item, plan, ignoreWallId) {
 
 // 追加候補の位置と向きを探す。中央からの距離順に試し、見つからなければnull。
 // occupied の通常家具と重なる候補は除く（壁家具どうしは壁判定が担う）。
-export function findWallItemPosition(item, plan, occupied = []) {
-  const rotations = [0, Math.PI / 2, Math.PI, Math.PI * 1.5];
+export function findWallItemPosition(item, plan, occupied = [], rotations = [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
   const step = Math.max(.15, Math.max(plan.w, plan.d) / 80);
   const furniture = occupied.filter(value => value.wallBacked !== true);
   const candidates = [];

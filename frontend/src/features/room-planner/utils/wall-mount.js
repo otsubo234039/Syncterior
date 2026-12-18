@@ -77,7 +77,7 @@ function sCandidates(proj) {
 }
 
 // 壁掛け家具の有効な取付位置を、近い壁から順に探す。追加・ドラッグ・数値移動で共通。
-export function findWallMountPosition(item, plan) {
+export function findWallMountPosition(item, plan, acceptPose = () => true) {
   if (!plan || ![item.x, item.z, item.w, item.d].every(Number.isFinite) || item.w <= 0 || item.d <= 0) return null;
   const walls = mountWalls(plan)
     .map(wall => ({ wall, proj: projectOnWall(item, wall) }))
@@ -87,7 +87,7 @@ export function findWallMountPosition(item, plan) {
     for (const s of sCandidates(proj)) {
       for (const side of [1, -1]) {
         const pose = poseOnWall(item, wall, s, side);
-        if (poseValid(item, pose, plan)) return pose;
+        if (acceptPose(pose) && poseValid(item, pose, plan)) return pose;
       }
     }
   }
