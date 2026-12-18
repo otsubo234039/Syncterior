@@ -13,7 +13,7 @@ for (const [name, width] of [['デスクトップ',1440],['モバイル幅',390]
     await page.goto('/planner'); await enterLayout(page); await waitForSceneToSettle(page);
     const controls = page.getByRole('group',{name:'床・壁のテクスチャ',exact:true});
     const canvas = page.locator('canvas');
-    await controls.getByLabel('壁の表示',{exact:true}).selectOption('solid');
+    await controls.getByRole('combobox', { name: '壁の表示', exact: true }).selectOption('solid');
     await waitForSceneToSettle(page);
     const before = await canvas.screenshot();
     const image = await textureImage(page);
@@ -34,13 +34,13 @@ for (const [name, width] of [['デスクトップ',1440],['モバイル幅',390]
     const saved = await page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.personal-room')).surfaces);
     await reloadLayout(page); await waitForSceneToSettle(page);
     await expect.poll(() => page.evaluate(() => window.textureUploads.filter(([w,h])=>w===128 && h===64).length)).toBeGreaterThan(0);
-    await expect(controls.getByLabel('床',{exact:true})).toHaveValue(saved.floor);
-    await expect(controls.getByLabel('壁',{exact:true})).toHaveValue(saved.wall);
+    await expect(controls.getByRole('combobox', { name: '床', exact: true })).toHaveValue(saved.floor);
+    await expect(controls.getByRole('combobox', { name: '壁', exact: true })).toHaveValue(saved.wall);
     await expect(controls.getByRole('alert')).toHaveCount(0);
     // 参照の選択だけでなく、復元後も画像が実際に描かれていることを比較する。
     const restored = await canvas.screenshot();
-    await controls.getByLabel('床',{exact:true}).selectOption('natural');
-    await controls.getByLabel('壁',{exact:true}).selectOption('white');
+    await controls.getByRole('combobox', { name: '床', exact: true }).selectOption('natural');
+    await controls.getByRole('combobox', { name: '壁', exact: true }).selectOption('white');
     await expect.poll(async () => restored.equals(await canvas.screenshot())).toBe(false);
   });
 
@@ -50,7 +50,7 @@ for (const [name, width] of [['デスクトップ',1440],['モバイル幅',390]
       if (!localStorage.getItem('syncterior.drawing')) localStorage.setItem('syncterior.drawing',JSON.stringify({version:1,plan}));
     },{...editablePlan,north:90});
     await page.goto('/planner'); await enterLayout(page); await waitForSceneToSettle(page);
-    const arrow = page.locator('.viewport-scene .north-view-indicator > g');
+    const arrow = page.locator('.canvas-status .north-view-indicator > g');
     await expect(arrow).toBeVisible();
     const before = await arrow.getAttribute('transform');
     const canvas = await page.locator('canvas').boundingBox();
@@ -60,7 +60,7 @@ for (const [name, width] of [['デスクトップ',1440],['モバイル幅',390]
     await expect(arrow).not.toHaveAttribute('transform',before);
     await waitForSceneToSettle(page);
     await page.getByRole('button',{name:'平面図',exact:true}).click();
-    await expect(page.locator('.canvas-wrap > .north-view-indicator > g')).toHaveAttribute('transform','rotate(90 50 50)');
+    await expect(page.locator('.canvas-status .north-view-indicator > g')).toHaveAttribute('transform','rotate(90 50 50)');
     await expect(page.getByRole('button',{name:'方位を設定',exact:true})).toHaveCount(0);
     expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('syncterior.drawing')).plan.north)).toBe(90);
   });

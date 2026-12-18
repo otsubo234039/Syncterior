@@ -8,21 +8,19 @@ import { Room } from './room';
 import { FirstPersonControls } from './first-person-controls';
 import { CameraPanControls } from './camera-pan-controls';
 import { MOUSE, Vector3 } from 'three';
-import { NorthIndicator } from './north-indicator';
 import { relativeNorth } from '../utils/north-direction';
 import { ViewportLoading } from './viewport-loading';
 
-export default function PlannerViewport({ pan, planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, walking, walkMove, world, walkStart, onExitWalking, onReadyChange, surfaces, surfaceImages, showGrid, showRoomNames, active = true }) {
+export default function PlannerViewport({ pan, planKey, plan, items, selected, setSelected, moveItem, onMoveStart, onMoveEnd, editable, walking, walkMove, eyeHeight, onHeightRejected, world, walkStart, onExitWalking, onReadyChange, surfaces, surfaceImages, northArrow, showGrid, showRoomNames, active = true }) {
   const [ready, setReady] = useState(false);
-  const northArrow = useRef(null);
   useLayoutEffect(() => { onReadyChange(ready); }, [ready, onReadyChange]);
   useLayoutEffect(() => () => onReadyChange(false), [onReadyChange]);
   return <><div className="viewport-scene" aria-busy={!ready}><Canvas frameloop="demand" shadows camera={{
       position: [8, 7, 9],
       fov: 42
     }} onPointerMissed={() => { if (!walking) setSelected(null); }}>
-      <Suspense fallback={null}><color attach="background" args={['#f1f0eb']} /><ambientLight intensity={1.4} /><directionalLight position={[5, 9, 4]} intensity={2.2} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} /><group><SurfaceImageContext.Provider value={surfaceImages}><Room plan={plan} planKey={planKey} items={items} selected={active && !walking ? selected : null} setSelected={active && !walking ? setSelected : ignoreSelection} moveItem={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={active && editable && !walking} surfaces={surfaces} showGrid={showGrid} /></SurfaceImageContext.Provider></group><RoomNameLabels plan={plan} visible={showRoomNames && active && !walking} /><SceneNorth north={plan.north} arrow={northArrow} /><FramePlan planKey={planKey} plan={plan} active={active && !walking} /><OrbitControls enableDamping={false} enabled={active && !walking} makeDefault target={[0, .5, 0]} minDistance={5} maxDistance={16} maxPolarAngle={Math.PI * .49} screenSpacePanning={false} mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} /><CameraPanControls request={pan} active={active && !walking} />{walking && active && <FirstPersonControls world={world} start={walkStart} moveInput={walkMove} onExit={onExitWalking} />}<EnvironmentBoundary><Environment preset="apartment" /></EnvironmentBoundary><SceneReady onReady={setReady} /></Suspense>
-    </Canvas>{active && <NorthIndicator bearing={plan.north} arrowRef={northArrow} className="north-view-indicator" />}</div>{!ready && <ViewportLoading />}</>;
+      <Suspense fallback={null}><color attach="background" args={['#f1f0eb']} /><ambientLight intensity={1.4} /><directionalLight position={[5, 9, 4]} intensity={2.2} castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} /><group><SurfaceImageContext.Provider value={surfaceImages}><Room plan={plan} planKey={planKey} items={items} selected={active && !walking ? selected : null} setSelected={active && !walking ? setSelected : ignoreSelection} moveItem={moveItem} onMoveStart={onMoveStart} onMoveEnd={onMoveEnd} editable={active && editable && !walking} surfaces={surfaces} showGrid={showGrid} /></SurfaceImageContext.Provider></group><RoomNameLabels plan={plan} visible={showRoomNames && active && !walking} /><SceneNorth north={plan.north} arrow={northArrow} active={active} /><FramePlan planKey={planKey} plan={plan} active={active && !walking} /><OrbitControls enableDamping={false} enabled={active && !walking} makeDefault target={[0, .5, 0]} minDistance={5} maxDistance={16} maxPolarAngle={Math.PI * .49} screenSpacePanning={false} mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} /><CameraPanControls request={pan} active={active && !walking} />{walking && active && <FirstPersonControls eyeHeight={eyeHeight} onHeightRejected={onHeightRejected} world={world} start={walkStart} moveInput={walkMove} onExit={onExitWalking} />}<EnvironmentBoundary><Environment preset="apartment" /></EnvironmentBoundary><SceneReady onReady={setReady} /></Suspense>
+    </Canvas></div>{!ready && <ViewportLoading />}</>;
 }
 
 // useFrameは描画の直前に呼ばれる。次のブラウザフレームで初回描画の完了を通知する。
@@ -79,10 +77,10 @@ function FramePlan({ planKey, plan, active }) {
 }
 
 
-function SceneNorth({ north, arrow }) {
+function SceneNorth({ north, arrow, active }) {
   const direction = useRef(new Vector3());
   useFrame(({ camera }) => {
-    if (!arrow.current || north === undefined) return;
+    if (!active || !arrow?.current || north === undefined) return;
     camera.getWorldDirection(direction.current);
     const heading = Math.atan2(direction.current.x, -direction.current.z) * 180 / Math.PI;
     arrow.current.setAttribute('transform', `rotate(${relativeNorth(north, heading)} 50 50)`);

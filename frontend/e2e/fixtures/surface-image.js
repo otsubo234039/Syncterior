@@ -29,12 +29,15 @@ export async function observeTextureUploads(page) {
       const context = getContext.apply(this, args);
       if (context && /webgl/.test(args[0]) && !seen.has(context)) {
         seen.add(context);
-        const upload = context.texImage2D.bind(context);
-        context.texImage2D = (...values) => {
-          const image = values.at(-1);
-          if (image instanceof HTMLImageElement && image.src.startsWith('blob:')) window.textureUploads.push([image.width, image.height]);
-          return upload(...values);
-        };
+        // WebGL 2ではtexStorage2Dで確保した領域へtexSubImage2Dで画像を転送する。
+        for (const name of ['texImage2D', 'texSubImage2D']) {
+          const upload = context[name].bind(context);
+          context[name] = (...values) => {
+            const image = values.at(-1);
+            if (image instanceof HTMLImageElement && image.src.startsWith('blob:')) window.textureUploads.push([image.width, image.height]);
+            return upload(...values);
+          };
+        }
       }
       return context;
     };
