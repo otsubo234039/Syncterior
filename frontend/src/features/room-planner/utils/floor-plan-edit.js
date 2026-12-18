@@ -1,3 +1,4 @@
+import { isNorthDirection } from './north-direction.js';
 import { isFloorPlan, wallLength } from './floor-plan.js';
 
 export function distanceAlongWall(wall, point) {
@@ -46,6 +47,12 @@ export function editFloorPlan(plan, action) {
     case 'remove-annotation':
       if (!annotation) return null;
       next = { ...plan, annotations: { ...annotations, [annotationKind]: annotations[annotationKind].filter(entry => entry !== annotation) } };
+      break;
+    case 'set-north':
+      if (action.north !== null && !isNorthDirection(action.north)) return null;
+      if (action.north === null) {
+        const { north, ...rest } = plan; next = rest;
+      } else next = { ...plan, north: action.north };
       break;
     case 'update-metadata':
       next = { ...plan, name: action.name, h: action.height };

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SurfaceControls } from './surface-controls';
 import { FloorPlanEditor } from './floor-plan-editor';
 import { FloorPlanImporter } from './floor-plan-importer';
 import { restoreDrawingImage } from '../utils/drawing-image';
@@ -87,6 +88,9 @@ export function DrawingWorkspace({ planner, noticeNearEditor = false }) {
       {notice?.error ? <p role="alert" className="floor-error">{notice.message}</p> : notice && <p role="status">{notice.message}</p>}
     </div>}
     {drawing.plan ? <FloorPlanEditor key={`${drawing.generation}:${drawing.historyBoundary ?? 0}`} plan={drawing.plan} image={drawing.image} cancelEdit={cancelEdit} imageImporting={drawing.importing} ocr={planner.roomNameIndex}
+      surfaceControls={<SurfaceControls compact surfaces={planner.surfaces} changeSurface={planner.changeSurface}
+        surfaceRooms={drawing.plan.annotations?.rooms ?? []} changeRoomSurface={planner.changeRoomSurface}
+        textureImport={planner.textureImport} surfaceImageError={planner.surfaceImageError} editable={planner.editable} />}
       onMetadataChange={planner.markDrawingMetadataDirty} metadataDraft={drawing.metadataDraft}
       inlineNotice={noticeNearEditor} workspaceNotice={noticeNearEditor ? notice : null}
       onChange={(value, options) => planner.updateDrawing(value, drawing.generation, options)} onApply={value => {

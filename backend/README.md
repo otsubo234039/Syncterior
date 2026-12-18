@@ -4,6 +4,10 @@ APIや永続保存など、サーバー側の実装を配置するディレク�
 
 実装項目・未決定事項・完了条件は[バックエンド未実装項目・引き継ぎ](docs/implementation-backlog.md)を参照してください。実装や仕様変更時には、この一覧も更新します。各項目の実装Issueも同じ一覧で追跡し、新たなバックエンド対応が必要と判明した場合は既存Issueを確認して不足分を起票します。
 
+## 図面の任意の方位（#48）
+
+`customPlan.north`は図面の上を0度として時計回り、0以上360未満の有限数です。省略は未設定で、0度と区別します。`room-rules.mjs`の再生成でフロントと同じ検証を行い、作成・取得で維持します。素材画像（#98）はIndexedDBに保存する個人データで、APIへ送信しません。詳細は[素材画像と方位](../frontend/docs/surface-import-and-north.md)を参照してください。
+
 ## 共同編集API（/rooms とWebSocket）
 
 部屋の作成・取得・操作を受け付けるAPIです。REST（`/rooms`）とWebSocketの2つの入口があり、部屋の中身の処理（`src/index.mjs`の`makeRoomService`）は共通です。AWS上で動いているLambda関数のコードを`src/`に置いています。仕様は[共同編集APIの接続仕様](../frontend/docs/collaboration-api.md)です。

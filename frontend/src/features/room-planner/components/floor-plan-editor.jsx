@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { NorthEditor } from './north-editor';
+import { NorthIndicator } from './north-indicator';
 import { useDrawingRoomCandidates } from '../hooks/use-drawing-room-candidates';
 import { DrawingRoomRegistration } from './drawing-room-registration';
 import { withoutSketchEdits, recordDrawingEdit, sameSketch } from '../utils/drawing-edit-history';
@@ -15,7 +17,7 @@ import { DrawingAnnotations } from './drawing-annotations';
 import { DrawingCalibration } from './drawing-calibration';
 import { ChevronDown, Ruler } from 'lucide-react';
 
-export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null }) {
+export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = false, ocr, onApply, onChange, onPreview, onMetadataChange, metadataDraft, inlineNotice = false, workspaceNotice = null, surfaceControls }) {
   const drawing = useRef(null), drag = useRef(null), metadata = useRef(null);
   const [draft, setDraft] = useState(plan);
   const current = useRef(draft); current.current = draft;
@@ -310,6 +312,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       <button className="sharing-button" type="submit">図面情報を更新</button>
       <span>{draft.w} m × {draft.d} m</span>
     </form></details>
+    {surfaceControls && <details className="drawing-surface-panel"><summary>床・壁のテクスチャ</summary>{surfaceControls}</details>}
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
       {modes.map(([value, label]) => <button type="button" key={value} aria-pressed={!calibrating && mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setCalibrating(false); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>{label}</button>)}
       <button type="button" disabled={!history.length} onClick={() => {
@@ -398,6 +401,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       <output aria-label="図面の表示倍率">{Math.round(view.zoom * 100)}%</output>
       <button type="button" aria-label="図面を拡大" disabled={view.zoom >= 4} onClick={() => zoom(view.zoom * 1.2)}>＋</button>
       <button type="button" onClick={() => { finishDrag(true); finishPan(); setView(initialDrawingView); }}>図面全体を表示</button>
+      <NorthEditor north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} />
       <CameraPanButtons onPan={startPanButtons} onStop={stopPanButtons} drawing />
     </div>
     {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
@@ -507,6 +511,7 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
         <path d={`M${snapPreview[0] - annotationFont} ${snapPreview[1]}h${annotationFont * 2} M${snapPreview[0]} ${snapPreview[1] - annotationFont}v${annotationFont * 2}`} stroke="#167b68" strokeWidth="1" vectorEffect="non-scaling-stroke" />
       </g>}
     </svg>
+    <NorthIndicator bearing={draft.north} className="north-view-indicator" />
     <span className="drawing-navigation-hint">ホイール押し込み：移動 · スクロール：ズーム</span>
     </div>
     <div className="floor-edit-toolbar drawing-selection-actions">

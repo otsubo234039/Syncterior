@@ -41,6 +41,9 @@ var plans = {
   }
 };
 
+// ../frontend/src/features/room-planner/utils/north-direction.js
+var isNorthDirection = (value) => Number.isFinite(value) && value >= 0 && value < 360;
+
 // ../frontend/src/features/room-planner/utils/floor-plan.js
 var CUSTOM_PLAN_KEY = "custom";
 var ROOM_NAME_MAX_LENGTH = 10;
@@ -78,7 +81,7 @@ function isSimplePolygon(points) {
   return true;
 }
 function isFloorPlan(plan) {
-  if (!fields(plan, ["version", "name", "w", "d", "h", "wallThickness", "floors", "walls", "annotations"]) || plan.version !== 1 || typeof plan.name !== "string" || !plan.name.trim() || plan.name.length > 80 || !finite(plan.w, 1, 100) || !finite(plan.d, 1, 100) || !finite(plan.h, 0.5, 10) || !finite(plan.wallThickness, 0.05, 1) || !Array.isArray(plan.floors) || plan.floors.length < 1 || plan.floors.length > 20 || !Array.isArray(plan.walls) || plan.walls.length > 300) return false;
+  if (!fields(plan, ["version", "name", "w", "d", "h", "wallThickness", "floors", "walls", "annotations", "north"]) || plan.version !== 1 || typeof plan.name !== "string" || !plan.name.trim() || plan.name.length > 80 || !finite(plan.w, 1, 100) || !finite(plan.d, 1, 100) || !finite(plan.h, 0.5, 10) || plan.north !== void 0 && !isNorthDirection(plan.north) || !finite(plan.wallThickness, 0.05, 1) || !Array.isArray(plan.floors) || plan.floors.length < 1 || plan.floors.length > 20 || !Array.isArray(plan.walls) || plan.walls.length > 300) return false;
   const point = (p) => Array.isArray(p) && p.length === 2 && finite(p[0], 0, plan.w) && finite(p[1], 0, plan.d);
   const ids = /* @__PURE__ */ new Set();
   const unique = (id) => validId(id) && !ids.has(id) && Boolean(ids.add(id));
@@ -801,14 +804,14 @@ function sCandidates(proj) {
     proj.lo + span * 0.75
   ].map((s) => Math.min(proj.hi, Math.max(proj.lo, s))))].sort((a, b) => Math.abs(a - proj.s) - Math.abs(b - proj.s));
 }
-function findWallMountPosition(item, plan) {
+function findWallMountPosition(item, plan, acceptPose = () => true) {
   if (!plan || ![item.x, item.z, item.w, item.d].every(Number.isFinite) || item.w <= 0 || item.d <= 0) return null;
   const walls = mountWalls(plan).map((wall) => ({ wall, proj: projectOnWall(item, wall) })).filter((entry) => entry.proj).sort((a, b) => distanceToWall(item, a.wall) - distanceToWall(item, b.wall));
   for (const { wall, proj } of walls) {
     for (const s of sCandidates(proj)) {
       for (const side of [1, -1]) {
         const pose = poseOnWall(item, wall, s, side);
-        if (poseValid(item, pose, plan)) return pose;
+        if (acceptPose(pose) && poseValid(item, pose, plan)) return pose;
       }
     }
   }
