@@ -38,7 +38,7 @@ jobs:
   e2e:
     name: E2E (${{ matrix.project }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -100,7 +100,7 @@ jobs:
     needs: quality-scope
     if: needs.quality-scope.outputs.enabled == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend

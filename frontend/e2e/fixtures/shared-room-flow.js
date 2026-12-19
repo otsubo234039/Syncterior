@@ -3,15 +3,17 @@ import { test, expect, waitForScene, drawCalls } from './test.js';
 
 async function share(page) {
   await page.getByRole('button', { name: '部屋を共有', exact: true }).click();
-  await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click();
+  // 同じ画面のURL更新後に3D素材のload完了を暗黙に待たず、共有状態を明示的に確認する。
+  await page.getByRole('button', { name: '共有リンクを作成', exact: true }).click({ noWaitAfter: true });
+  await page.waitForURL(url => url.searchParams.has('room'), { waitUntil: 'commit' });
   await expect(page.locator('.sharing-summary')).toContainText('共同編集中');
   return page.getByLabel('編集用リンク').inputValue();
 }
 
 
 export async function verifySharedRoom({ page, guestPage: guest, sceneMode }) {
-  // Two software-rendered canvases and a full edit/plan/leave flow need a larger budget.
-  test.setTimeout(120_000);
+  // 実WebGLの2画面描画には60秒、UIには既定の30秒を使う。
+  if (sceneMode === 'full') test.setTimeout(60_000);
   await openLayout(page);
   await addCatalogItem(page, 'デスク');
   const url = await share(page);

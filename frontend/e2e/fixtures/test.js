@@ -119,6 +119,6 @@ export const test = base.extend({
     } finally {
       await context.close();
     }
-  }, { timeout: 120_000 }],
+  }, { timeout: 60_000 }],
 });
 export { expect };
