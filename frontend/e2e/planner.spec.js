@@ -52,11 +52,12 @@ test('サイドバーを独立してスクロールできる', async ({ page }, 
     await expect(sidebar).toHaveCSS('overflow-y', 'auto');
   }
 
-  await expect.poll(() => sidebar.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
-  const bounds = await sidebar.boundingBox();
+  const scrollContainer = testInfo.project.name === 'mobile' ? sidebar : sidebar.locator('.sidebar-content');
+  await expect.poll(() => scrollContainer.evaluate(element => element.scrollHeight > element.clientHeight)).toBe(true);
+  const bounds = await scrollContainer.boundingBox();
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + Math.min(bounds.height / 2, 200));
   await page.mouse.wheel(0, 500);
-  await expect.poll(() => sidebar.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => scrollContainer.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 

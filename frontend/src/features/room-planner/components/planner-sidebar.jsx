@@ -2,7 +2,7 @@
 import React, { useRef, useState } from 'react';
 import {
   AirVent, AlarmClock, AppWindow, Armchair, BedDouble, BookOpen, Box,
-  BrickWall, Brush, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive,
+  BrickWall, Brush, ChevronLeft, ChevronRight, DoorOpen, Droplets, Fan, Flower2, Frame, HardDrive,
   Keyboard, Lamp, LampDesk, Laptop, Library, Microwave, Monitor, Plug,
   RectangleHorizontal, RectangleVertical, Refrigerator, Rows2, Sofa,
   Speaker, Square, SquareStack, Trash2, Tv, WashingMachine
@@ -69,6 +69,9 @@ export function PlannerSidebar({
   surfaceImageError,
   surfaceRooms = [],
   changeRoomSurface,
+  collapsible = false,
+  collapsed = false,
+  onToggleCollapse,
   children,
   mobileSurfaceOrder = false,
 }) {
@@ -119,8 +122,7 @@ export function PlannerSidebar({
     tabDrag.current = null;
   };
 
-  return (
-    <aside className={`sidebar${catalogOnly ? ' catalog-only' : ''}`}>
+  const content = <>
       {changePlan && (
         <label className="planner-plan-select">
           間取り
@@ -296,6 +298,16 @@ export function PlannerSidebar({
           </section>
         </>
       )}
-    </aside>
-  );
+  </>;
+  return <aside className={`sidebar${catalogOnly ? ' catalog-only' : ''}${collapsible && collapsed ? ' is-collapsed' : ''}`}>
+    {collapsible && <button type="button" className="panel-collapse-toggle sidebar-panel-toggle"
+      aria-label={collapsed ? 'サイドバーを開く' : 'サイドバーを閉じる'}
+      aria-expanded={!collapsed} aria-controls="planner-sidebar-content"
+      onClick={onToggleCollapse}>
+      {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+    </button>}
+    {collapsible
+      ? <div id="planner-sidebar-content" className="sidebar-content" aria-hidden={collapsed}>{content}</div>
+      : content}
+  </aside>;
 }

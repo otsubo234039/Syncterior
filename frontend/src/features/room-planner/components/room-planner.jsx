@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRoomPlanner } from '../hooks/use-room-planner';
 import { SavedLayouts } from './saved-layouts';
 import { PlannerSidebar } from './planner-sidebar';
@@ -14,11 +15,15 @@ import { ChangeConfirmation } from './change-confirmation';
 
 export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = null, onLeaveGuardChange = null }) {
   const planner = useRoomPlanner({ generateFurnitureModel, layoutRepository, onLeaveGuardChange });
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+  const [inspectorCollapsed, setInspectorCollapsed] = React.useState(false);
   const { plan, items, planKey, changePlan, addItem, active, rotate, update, removeItem, editable,
     collaboration, shareRoom, shareUrl, reconnect, leaveRoom } = planner;
 
   const drawingMode = planner.workspaceMode === 'drawing' && collaboration.status === 'local';
-  return <div className={`room-planner ${drawingMode ? 'drawing-mode' : 'layout-workspace'}`}>
+  const layoutClassName = ['layout-workspace', sidebarCollapsed && 'is-sidebar-collapsed',
+    inspectorCollapsed && 'is-inspector-collapsed'].filter(Boolean).join(' ');
+  return <div className={`room-planner ${drawingMode ? 'drawing-mode' : layoutClassName}`}>
     <ChangeConfirmation confirmation={planner.confirmation} />
     <nav className="workspace-modes" aria-label="作業モード">
       <button className="workspace-mode-button" aria-pressed={drawingMode} disabled={collaboration.status !== 'local'} onClick={planner.enterDrawing}>図面モード</button>
@@ -28,6 +33,7 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
     </nav>
     {drawingMode ? <DrawingWorkspace planner={planner} /> : <>
       <PlannerSidebar plan={plan} planKey={planKey} changePlan={changePlan} addItem={addItem}
+        collapsible collapsed={sidebarCollapsed} onToggleCollapse={() => setSidebarCollapsed(value => !value)}
         editable={editable} canAdd={items.length < 200}
         surfaces={planner.surfaces} changeSurface={planner.changeSurface}
         textureImport={planner.textureImport} surfaceImageError={planner.surfaceImageError}
@@ -66,12 +72,20 @@ export function RoomPlanner({ generateFurnitureModel = null, layoutRepository = 
             </div>
           </>}
         </div>
-        {collaboration.loaded && <aside className="furniture-inspector" aria-label="家具の編集">
-          <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
-            duplicateSelected={planner.duplicateSelected} canDuplicate={items.length < 200}
-            beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
-            editable={editable} canResize={collaboration.status === 'local'} />
-          <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />
+        {collaboration.loaded && <aside className={`furniture-inspector${inspectorCollapsed ? ' is-collapsed' : ''}`} aria-label="家具の編集">
+          <button type="button" className="panel-collapse-toggle inspector-panel-toggle"
+            aria-label={inspectorCollapsed ? '家具の編集を開く' : '家具の編集を閉じる'}
+            aria-expanded={!inspectorCollapsed} aria-controls="furniture-inspector-content"
+            onClick={() => setInspectorCollapsed(value => !value)}>
+            {inspectorCollapsed ? <ChevronLeft size={18} aria-hidden="true" /> : <ChevronRight size={18} aria-hidden="true" />}
+          </button>
+          <div id="furniture-inspector-content" className="furniture-inspector-content" aria-hidden={inspectorCollapsed}>
+            <FurnitureProperties active={active} items={items} plan={plan} rotate={rotate} update={update}
+              duplicateSelected={planner.duplicateSelected} canDuplicate={items.length < 200}
+              beginColorChange={planner.beginColorChange} finishColorChange={planner.finishColorHistory}
+              editable={editable} canResize={collaboration.status === 'local'} />
+            <RoomMemo memo={planner.memo} setMemo={planner.setMemo} collaboration={collaboration} editable={editable} />
+          </div>
         </aside>}
       </section>
     </>}
