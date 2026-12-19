@@ -251,7 +251,7 @@ test('図面モードはサイドバーをなくして編集アイコンを図�
   await tools.getByRole('button', { name: '距離を測る', exact: true }).click();
   expect(await tools.getByRole('button', { name: '距離を測る', exact: true }).evaluate(button =>
     getComputedStyle(button).outlineStyle)).toBe('none');
-  const measurement = tools.locator('.drawing-annotation-tools');
+  const measurement = tools.locator('.drawing-annotation-tools').filter({ has: page.locator('.drawing-panel-help') });
   await expect(measurement).toBeVisible();
   const instruction = measurement.locator('.drawing-panel-help');
   await expect(instruction).toContainText('距離を測る：図面上を2回タップして距離を確認します。');
@@ -323,11 +323,11 @@ test('図面モードはサイドバーをなくして編集アイコンを図�
 
   await tools.getByRole('button', { name: '選択・線や頂点を動かす', exact: true }).click();
   await editor.getByRole('button', { name: '部屋1：居間を選択', exact: true }).press('Enter');
-  const annotationEditor = tools.locator('.drawing-annotation-tools');
+  const annotationEditor = tools.locator('form.drawing-annotation-tools');
   await expect(annotationEditor).toBeVisible();
   const stackedPanels = await editor.evaluate(element => {
     const status = element.querySelector('.drawing-tools > p[role="status"]').getBoundingClientRect();
-    const panel = element.querySelector('.drawing-tools > .drawing-annotation-tools').getBoundingClientRect();
+    const panel = element.querySelector('.drawing-tools > form.drawing-annotation-tools').getBoundingClientRect();
     const drawing = element.querySelector('.floor-edit-drawing').getBoundingClientRect();
     return { statusTop: status.top, statusBottom: status.bottom, panelTop: panel.top, drawingBottom: drawing.bottom };
   });
@@ -344,6 +344,7 @@ test('図面モードはサイドバーをなくして編集アイコンを図�
   });
   const settingsPanel = displaySettings.locator('.drawing-display-panel');
   await expect(settingsPanel).toBeVisible();
+  await expect(settingsPanel.getByRole('combobox', { name: '登録した部屋', exact: true })).toHaveValue('room-label');
   const settingsSize = await displaySettings.boundingBox();
   expect(settingsSize.width).toBe(layout.metadataWidth);
   expect(settingsSize.height).toBe(layout.metadataHeight);
@@ -535,11 +536,13 @@ test('スマホ図面モードで各ツールのタップ操作を使える', as
   for (const point of [[1, 4], [2, 4], [2, 5], [1, 5]]) await tapPoint(point);
   await tools.getByLabel('部屋名', { exact: true }).fill('スマホの部屋');
   await tools.getByRole('button', { name: 'この部屋を登録', exact: true }).tap();
-  await expect(drawing.getByRole('button', { name: '部屋1：スマホの部屋を選択', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('syncterior.personal-room')).room.customPlan.annotations.rooms[0].name)).toBe('スマホの部屋');
+  await tapTool('選択・線や頂点を動かす');
+  await expect(drawing.getByRole('button', { name: '部屋1：スマホの部屋を選択', exact: true })).toBeVisible();
 });
 
 test('指定位置を中心にPC版の平面図を拡大・縮小できる', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await startWithEmptyRoom(page);
   await openLayout(page, '/planner?layout=desktop');
   await page.getByRole('button', { name: '平面図', exact: true }).click();
@@ -808,6 +811,7 @@ test('スマホ版図面モードでは表示操作を隠し、図面と保存�
 });
 
 test('スマホ版の図面保存警告を編集図の近くに表示する', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await startWithEmptyRoom(page);
   await page.addInitScript(() => {
     const write = Storage.prototype.setItem;
@@ -830,7 +834,10 @@ test('スマホ版の図面保存警告を編集図の近くに表示する', as
   expect(warningBounds).not.toBeNull();
   expect(drawingBounds).not.toBeNull();
   expect(warningBounds.y + warningBounds.height).toBeLessThanOrEqual(drawingBounds.y);
-  expect(drawingBounds.y - warningBounds.y - warningBounds.height).toBeLessThan(20);
+  const header = await page.locator('.drawing-tools-header').boundingBox();
+  expect(warningBounds.x).toBeGreaterThanOrEqual(header.x);
+  expect(warningBounds.x + warningBounds.width).toBeLessThanOrEqual(header.x + header.width);
+  expect(drawingBounds.y - warningBounds.y - warningBounds.height).toBeLessThanOrEqual(header.height + 8);
 });
 
 
