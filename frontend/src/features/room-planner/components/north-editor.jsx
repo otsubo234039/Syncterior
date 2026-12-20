@@ -3,7 +3,7 @@ import { Compass, Trash2 } from 'lucide-react';
 import { bearingFromPoint, normalizeBearing } from '../utils/north-direction';
 import { NorthIndicator } from './north-indicator';
 
-export function NorthEditor({ north, onChange }) {
+export function NorthEditor({ north, onChange, compact = false }) {
   const [open, setOpen] = useState(false), [draft, setDraft] = useState(north), [position, setPosition] = useState({});
   const id = useId(), root = useRef(null), button = useRef(null), drag = useRef(null), value = useRef(draft);
   value.current = draft;
@@ -36,11 +36,14 @@ export function NorthEditor({ north, onChange }) {
     <button type="button" ref={button} className={`north-toggle${north !== undefined ? ' is-set' : ''}`} aria-label="方位を設定" title="方位を設定" aria-expanded={open} aria-controls={id}
       onClick={() => {
         releaseRef.current(true);
-        const box = button.current.getBoundingClientRect();
-        setPosition({ left: Math.max(8, Math.min(window.innerWidth - 184, box.left)), top: Math.max(8, Math.min(window.innerHeight - 230, box.bottom + 6)) });
+        if (!compact) {
+          const box = button.current.getBoundingClientRect();
+          setPosition({ left: Math.max(8, Math.min(window.innerWidth - 184, box.left)),
+            top: Math.max(8, Math.min(window.innerHeight - 230, box.bottom + 6)) });
+        }
         setOpen(previous => !previous);
       }}><Compass size={17} /><span>方位</span></button>
-    {open && <div id={id} style={position} className="north-popover" role="region" aria-label="北の方向の設定">
+    {open && <div id={id} style={compact ? undefined : position} className={`north-popover${compact ? ' north-popover-bottom' : ''}`} role="region" aria-label="北の方向の設定">
       <div className={`north-dial${draft === undefined ? ' is-unset' : ''}`} role="slider" tabIndex={0} aria-label="北の方向" aria-valuemin={0} aria-valuemax={359}
         aria-valuenow={draft ?? 0} aria-valuetext={draft === undefined ? '未設定' : `${draft}度`} onKeyDown={event => {
           const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];

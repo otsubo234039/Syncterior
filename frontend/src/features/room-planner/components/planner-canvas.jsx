@@ -1,5 +1,5 @@
 
-import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useCallback, useEffect, useId, useRef } from 'react';
 import { NorthIndicator } from './north-indicator';
 import { walkingWorld, walkingStart, walkingEyeHeight } from '../utils/first-person';
 import { floorPlanBounds } from '../utils/floor-plan';
@@ -12,7 +12,7 @@ import { FirstPersonHeight } from './first-person-height';
 import { FirstPersonTouchControls } from './first-person-touch-controls';
 import { ViewportLoading } from './viewport-loading';
 import { ViewportErrorBoundary } from './viewport-error-boundary';
-import { Grid3X3, Maximize2, Minimize2, Redo2, Ruler, Tag, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Eye, Grid3X3, Maximize2, Minimize2, Redo2, Ruler, Tag, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 
 const PlannerViewport = lazy(() => import('./planner-viewport'));
 const ignoreSelection = () => {};
@@ -51,7 +51,9 @@ export function PlannerCanvas({
   const [viewportMounted, setViewportMounted] = useState(initialView !== 'plan');
   const [walkMove, setWalkMove] = useState({ forward: 0, right: 0 });
   const [walkHeight, setWalkHeight] = useState(1.6);
+  const [walkHeightOpen, setWalkHeightOpen] = useState(false);
   const [heightError, setHeightError] = useState('');
+  const walkHeightPanelId = useId();
   const eyeHeight = walkingEyeHeight(plan, walkHeight);
   const rejectHeight = useCallback(height => {
     setWalkHeight(height); setHeightError('この位置では、その高さへ変更できません。');
@@ -148,6 +150,7 @@ export function PlannerCanvas({
 
   const exitWalking = useCallback(() => {
     setWalkMove({ forward: 0, right: 0 });
+    setWalkHeightOpen(false);
     setView('3d');
   }, []);
 
@@ -156,7 +159,10 @@ export function PlannerCanvas({
   }, [onViewChange, view]);
 
   const selectView = nextView => {
-    if (nextView !== 'walk') setWalkMove({ forward: 0, right: 0 });
+    if (nextView !== 'walk') {
+      setWalkMove({ forward: 0, right: 0 });
+      setWalkHeightOpen(false);
+    }
     if (nextView !== 'plan') setViewportMounted(true);
     setHeightError('');
     setView(nextView);
@@ -423,13 +429,26 @@ export function PlannerCanvas({
               ? <Minimize2 size={17} />
               : <Maximize2 size={17} />}
           </button>
+          {readOnlyWalk && view === 'walk' && start && (
+            <button
+              type="button"
+              title={walkHeightOpen ? '目線調整を閉じる' : '目線調整を開く'}
+              aria-label={walkHeightOpen ? '目線調整を閉じる' : '目線調整を開く'}
+              aria-expanded={walkHeightOpen}
+              aria-controls={walkHeightPanelId}
+              className={walkHeightOpen ? 'tool active' : 'tool'}
+              onClick={() => setWalkHeightOpen(open => !open)}
+            >
+              <Eye size={17} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {view === '3d' && previewReady && (
           <CameraPanButtons onPan={panCamera} onStop={stopPan} />
         )}
 
-        {view === 'walk' && start && <FirstPersonHeight plan={plan} height={eyeHeight} defaultHeight={world.eye} disabled={!previewReady}
+        {view === 'walk' && start && (!readOnlyWalk || walkHeightOpen) && <FirstPersonHeight id={walkHeightPanelId} plan={plan} height={eyeHeight} defaultHeight={world.eye} disabled={!previewReady}
           error={heightError} onChange={height => { setHeightError(''); setWalkHeight(height); }} />}
         {viewReadOnly && view === 'walk' && start && (
           <FirstPersonTouchControls onMoveChange={setWalkMove} />

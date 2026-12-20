@@ -766,7 +766,7 @@ test('図面モードの編集操作と保存ボタンをスマホ幅で押し�
 
   await expect(page.getByRole('region', { name: '図面の編集' })).toBeVisible();
   const methods = page.locator('.floor-edit-toolbar[aria-label="図面の編集方法"] button');
-  await expect(methods).toHaveCount(9);
+  await expect(methods).toHaveCount(10);
   await expect(methods.filter({ hasText: '距離を測る' })).toBeVisible();
   await expect(methods.filter({ hasText: '部屋を登録' })).toBeVisible();
   const methodHeights = await methods.evaluateAll(buttons =>
@@ -780,6 +780,30 @@ test('図面モードの編集操作と保存ボタンをスマホ幅で押し�
   expect(Math.min(...actionHeights)).toBeGreaterThanOrEqual(44);
   await expect.poll(() => page.evaluate(() =>
     document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test('選択中の床編集ボタンをスマホ画面の下部に横並びで表示する', async ({ page }) => {
+  await startWithEmptyRoom(page);
+  await openLayout(page, '/mobile?layout=mobile');
+  await page.setViewportSize({ width: 393, height: 852 });
+  await page.getByRole('button', { name: 'メニューを開く' }).click();
+  await page.getByRole('button', { name: '図面モード', exact: true }).click();
+  const floor = page.getByRole('button', { name: '床1を選択', exact: true });
+  await floor.focus();
+  await page.keyboard.press('Enter');
+
+  const actions = page.locator('.drawing-editor .drawing-selection-actions');
+  const buttons = actions.getByRole('button');
+  await expect(buttons).toHaveCount(2);
+  await expect(actions).toHaveCSS('display', 'flex');
+  const bounds = await buttons.evaluateAll(elements =>
+    elements.map(button => button.getBoundingClientRect().toJSON()));
+  expect(bounds[0].y).toBeCloseTo(bounds[1].y, 0);
+  for (const box of bounds) {
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(393);
+    expect(box.y + box.height).toBeLessThanOrEqual(852);
+  }
 });
 
 test('スマホ版図面モードでは表示操作を隠し、図面と保存操作を画面内に収める', async ({ page }) => {
@@ -848,7 +872,18 @@ test('スマホの新しい図面UIでサイズ補正・素材設定・方位を
   await page.getByRole('button', { name: '図面モード', exact: true }).click();
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
+    const toolbar = page.getByRole('group', { name: '図面の編集方法', exact: true });
     const toggle = page.getByRole('button', { name: '図面全体のサイズを補正', exact: true });
+    const north = toolbar.getByRole('button', { name: '方位を設定', exact: true });
+    const displaySettings = toolbar.locator('.drawing-display-settings > summary');
+    await expect(north).toBeVisible();
+    await expect(displaySettings).toBeVisible();
+    await expect(toolbar.locator('.drawing-surface-panel')).toBeVisible();
+    await expect(toggle).toBeVisible();
+    await expect(toggle.locator('svg').first()).toHaveClass(/lucide-scaling/);
+    await expect(toolbar.getByRole('button', { name: '距離を測る', exact: true }).locator('svg')).toHaveClass(/lucide-ruler/);
+    const northBounds = await north.boundingBox(), displaySettingsBounds = await displaySettings.boundingBox();
+    expect(displaySettingsBounds.y).toBeGreaterThan(northBounds.y);
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const calibration = page.getByRole('region', { name: '図面全体のサイズ補正', exact: true });

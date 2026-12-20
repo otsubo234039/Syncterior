@@ -3666,6 +3666,7 @@ header .header-auth-action:focus-visible {
 .drawing-surface-panel .surface-controls { margin: 10px 0; }
 @media(max-width:720px) {
   .north-popover { width: 160px; padding: 10px; }
+  .north-popover-bottom { left: 50%; top: auto; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); }
   .north-dial { width: 138px; height: 138px; }
   .north-view-indicator { width: 44px; height: 44px; top: 68px; }
 }
