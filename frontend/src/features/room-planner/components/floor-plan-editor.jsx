@@ -15,7 +15,7 @@ import { drawingDistance, isRoomOutline, isDrawingPoint } from '../utils/drawing
 import { snapRoomOutlinePoint } from '../utils/room-outline-snap';
 import { DrawingAnnotations } from './drawing-annotations';
 import { DrawingCalibration } from './drawing-calibration';
-import { Brush, ChevronDown, BrickWall, DoorOpen, Eraser, FileText, Grid2x2, House, MousePointer2, Redo2, Ruler, Save, SlidersHorizontal, Undo2 } from 'lucide-react';
+import { Brush, ChevronDown, BrickWall, DoorOpen, Eraser, FileText, Grid2x2, House, MousePointer2, Redo2, Ruler, Save, Scaling, SlidersHorizontal, Undo2 } from 'lucide-react';
 
 function DisplaySettings({ collapsible, children }) {
   const displaySettingsElement = useRef(null), displaySettingsSummary = useRef(null), displaySettingsPanel = useRef(null);
@@ -411,13 +411,19 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     {inlineNotice && activeNotice && <p role={activeNotice.error ? 'alert' : 'status'}
       className={activeNotice.error ? 'floor-edit-notice floor-error' : 'floor-edit-notice'}>{activeNotice.message}</p>}
     </div>
-    {surfaceControls && <details className="drawing-surface-panel"><summary aria-label="床・壁のテクスチャ" title="床・壁のテクスチャ"><Brush className="drawing-surface-icon" aria-hidden="true" size={18} /><span>床・壁のテクスチャ</span></summary>{surfaceControls}</details>}
+    {!collapsibleDisplaySettings && surfaceControls && <details className="drawing-surface-panel"><summary aria-label="床・壁のテクスチャ" title="床・壁のテクスチャ"><Brush className="drawing-surface-icon" aria-hidden="true" size={18} /><span>床・壁のテクスチャ</span></summary>{surfaceControls}</details>}
     <div className="drawing-tool-controls" style={!collapsibleDisplaySettings ? { display: 'contents' } : undefined}>
     <div className="floor-edit-toolbar" role="group" aria-label="図面の編集方法">
       {modes.map(([value, label, Icon]) => <button type="button" key={value} title={label} aria-label={label} aria-pressed={!calibrating && mode === value} onClick={() => { finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setCalibrating(false); setMode(value); setPending(null); setSelected(null); setRoomName(''); setError(''); if (value === 'room' && mode === 'room') roomCandidates.detect(); }}>
         {collapsibleDisplaySettings && <Icon className="drawing-tool-icon" aria-hidden="true" size={19} strokeWidth={1.8} />}
         <span className="drawing-tool-label">{label}</span>
       </button>)}
+      {collapsibleDisplaySettings && surfaceControls && <details className="drawing-surface-panel"><summary aria-label="床・壁のテクスチャ" title="床・壁のテクスチャ"><Brush className="drawing-surface-icon" aria-hidden="true" size={18} /><span>床・壁のテクスチャ</span></summary>{surfaceControls}</details>}
+      {collapsibleDisplaySettings && <button type="button" className="sharing-button drawing-calibration-toggle" aria-label="図面全体のサイズを補正" title="図面全体のサイズを補正" aria-expanded={calibrating} aria-controls={calibrationId} onClick={() => {
+        finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setSelected(null); setPending(null); setError('');
+        setCalibrating(value => !value); setMode(calibrating ? 'select' : 'measure');
+      }}><Scaling size={16} aria-hidden="true" /><span>図面全体のサイズを補正</span><ChevronDown className="drawing-calibration-chevron" size={16} aria-hidden="true" /></button>}
+      {collapsibleDisplaySettings && <NorthEditor compact north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} />}
       {collapsibleDisplaySettings && displaySettings}
       <button type="button" title="元に戻す" aria-label="元に戻す" disabled={!history.length} onClick={() => {
         finishDrag(true); const previous = history[history.length - 1], before = snapshot(current.current, previous.kind);
@@ -435,10 +441,10 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
     </div>
     {!collapsibleDisplaySettings && displaySettings}
     </div>
-    <button type="button" className="sharing-button drawing-calibration-toggle" aria-label="図面全体のサイズを補正" title="図面全体のサイズを補正" aria-expanded={calibrating} aria-controls={calibrationId} onClick={() => {
+    {!collapsibleDisplaySettings && <button type="button" className="sharing-button drawing-calibration-toggle" aria-label="図面全体のサイズを補正" title="図面全体のサイズを補正" aria-expanded={calibrating} aria-controls={calibrationId} onClick={() => {
       finishDrag(true); finishPan(); roomCandidates.cancel(); discardSketch(); setSelected(null); setPending(null); setError('');
       setCalibrating(value => !value); setMode(calibrating ? 'select' : 'measure');
-    }}><Ruler size={16} aria-hidden="true" /><span>図面全体のサイズを補正</span><ChevronDown className="drawing-calibration-chevron" size={16} aria-hidden="true" /></button>
+    }}><Ruler size={16} aria-hidden="true" /><span>図面全体のサイズを補正</span><ChevronDown className="drawing-calibration-chevron" size={16} aria-hidden="true" /></button>}
     {calibrating && <DrawingCalibration id={calibrationId} plan={draft} points={sketch} byArea={mode === 'room'}
       candidates={roomCandidates} onSelect={selectRoomCandidate}
       onMethod={byArea => { finishDrag(true); discardSketch(); setMode(byArea ? 'room' : 'measure'); setError(''); }}
@@ -502,7 +508,6 @@ export function FloorPlanEditor({ plan, image, cancelEdit, imageImporting = fals
       {!collapsibleDisplaySettings && <NorthEditor north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} />}
       <CameraPanButtons onPan={startPanButtons} onStop={stopPanButtons} drawing />
     </div>
-    {collapsibleDisplaySettings && <div className="drawing-north-control"><NorthEditor north={draft.north} onChange={north => { finishDrag(true); change({ type: 'set-north', north }); }} /></div>}
     <svg ref={drawing} className="floor-edit-drawing" role="group" aria-label="下絵と間取りの編集図" tabIndex={0}
       onKeyDown={event => {
         if (event.target !== event.currentTarget || drag.current || pan.current) return;

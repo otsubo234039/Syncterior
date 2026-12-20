@@ -3,9 +3,9 @@ import { RotateCcw } from 'lucide-react';
 import { walkingHeightLimits } from '../utils/first-person';
 import './first-person-height.css';
 
-export function FirstPersonHeight({ plan, height, defaultHeight, onChange, disabled, error }) {
+export function FirstPersonHeight({ id: panelId, plan, height, defaultHeight, onChange, disabled, error }) {
   const id = useId(), { min, max } = walkingHeightLimits(plan);
-  return <div className="first-person-height" role="group" aria-label="一人称の目線調整">
+  return <div id={panelId} className="first-person-height" role="group" aria-label="一人称の目線調整">
     <div className="first-person-height-heading">
       <label htmlFor={id}>目の高さ</label><output htmlFor={id}>{height.toFixed(2)} m</output>
       <button type="button" aria-label="目の高さを戻す" title="目の高さを戻す" disabled={disabled || height === defaultHeight}

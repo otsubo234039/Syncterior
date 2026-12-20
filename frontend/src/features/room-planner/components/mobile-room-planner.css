@@ -1758,7 +1758,7 @@
   }
 
   /* 選択中の操作は図面上に重ねる */
-  .mobile-room-planner.is-drawing-mode .drawing-selection-actions {
+  .mobile-room-planner.is-drawing-mode .drawing-editor .drawing-selection-actions {
     position: absolute;
     bottom: 64px;
     left: 8px;
@@ -1771,10 +1771,10 @@
     border: 0;
     background: transparent;
   }
-  .mobile-room-planner.is-drawing-mode .drawing-selection-actions:empty {
+  .mobile-room-planner.is-drawing-mode .drawing-editor .drawing-selection-actions:empty {
     display: none;
   }
-  .mobile-room-planner.is-drawing-mode .drawing-selection-actions > button {
+  .mobile-room-planner.is-drawing-mode .drawing-editor .drawing-selection-actions > button {
     min-height: 36px;
     padding: 5px 8px;
     border: 1px solid #cfdccf;
@@ -2259,18 +2259,18 @@
 
 @media (max-width: 720px) {
   .mobile-room-planner.is-drawing-mode .drawing-surface-panel {
-    position: absolute; top: 4px; right: 54px; padding: 0; max-width: calc(100% - 112px);
+    position: relative; padding: 0; max-width: 100%;
   }
   .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary {
     padding: 8px; border: 1px solid #dce3d7; border-radius: 8px; background: #fff; font-size: 10px;
   }
   .mobile-room-planner.is-drawing-mode .drawing-surface-panel .surface-controls {
-    position: absolute; top: 36px; right: 0; width: min(260px, calc(100vw - 100px));
+    position: absolute; top: 0; left: 36px; width: min(260px, calc(100vw - 100px));
     max-height: 45dvh; overflow: auto; box-sizing: border-box; padding: 10px; background: #fff;
     border: 1px solid #dce3d7; border-radius: 8px; z-index: 6;
   }
   .mobile-room-planner.is-drawing-mode .drawing-calibration-toggle {
-    position: absolute; top: 48px; right: 54px; width: 36px; height: 36px; padding: 8px;
+    width: 36px; min-width: 36px; height: 36px; padding: 0;
   }
   .mobile-room-planner.is-drawing-mode .drawing-calibration-toggle > span,
   .mobile-room-planner.is-drawing-mode .drawing-calibration-chevron { display: none; }
@@ -2278,26 +2278,23 @@
     position: absolute; left: 54px; right: 8px; bottom: 8px; max-height: 45%; overflow: auto;
     padding: 10px; border: 1px solid #dce3d7; border-radius: 8px; background: #fff; z-index: 6;
   }
-  .mobile-room-planner.is-drawing-mode .drawing-north-control {
-    position: absolute; top: 94px; right: 62px; z-index: 6;
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-edit-toolbar > .north-editor {
+    width: 36px; height: 36px;
   }
-  .mobile-room-planner.is-drawing-mode .drawing-north-control .north-toggle {
-    width: 36px; height: 36px; padding: 8px;
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-edit-toolbar > .north-editor .north-toggle {
+    justify-content: center; width: 36px; height: 36px; padding: 0;
   }
-  .mobile-room-planner.is-drawing-mode .drawing-north-control .north-toggle > span { display: none; }
+  .mobile-room-planner.is-drawing-mode .drawing-tools .floor-edit-toolbar > .north-editor .north-toggle > span { display: none; }
   .mobile-room-planner.is-drawing-mode .drawing-editor.is-calibrating .drawing-tools > p[role="status"] { display: none; }
 }
 
 .drawing-surface-icon { display: none; }
 @media (max-width: 720px) {
   .mobile-room-planner.is-drawing-mode .drawing-tools-header { max-width: calc(100% - 64px); }
-  .mobile-room-planner.is-drawing-mode .drawing-surface-panel { top: 48px; }
   .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary {
     display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 36px;
   }
   .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary > span { display: none; }
   .mobile-room-planner.is-drawing-mode .drawing-surface-panel > summary::marker { content: ''; }
   .mobile-room-planner.is-drawing-mode .drawing-surface-icon { display: block; }
-  .mobile-room-planner.is-drawing-mode .drawing-calibration-toggle { top: 94px; }
-  .mobile-room-planner.is-drawing-mode .drawing-north-control { top: 148px; }
 }

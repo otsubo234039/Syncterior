@@ -16,9 +16,22 @@ test('図面のコンパスを開閉して北を記録し、履歴・保存・�
   await page.goto(`/planner?layout=${test.info().project.name === 'mobile' ? 'mobile' : 'desktop'}`);
   await enterDrawing(page);
   const toggle = page.getByRole('button', { name: '方位を設定', exact: true });
+  if (test.info().project.name === 'desktop') {
+    const toolbar = editor(page).getByRole('group', { name: '図面の編集方法', exact: true });
+    await expect(toolbar.locator('.drawing-surface-panel')).toHaveCount(0);
+    await expect(toolbar.getByRole('button', { name: '図面全体のサイズを補正', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: '図面の表示倍率', exact: true }).getByRole('button', { name: '方位を設定', exact: true })).toBeVisible();
+  }
   await expect(page.getByRole('img', { name: '記録した北の方向' })).toHaveCount(0);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  if (test.info().project.name === 'mobile') {
+    const popover = page.getByRole('region', { name: '北の方向の設定', exact: true });
+    const bounds = await popover.boundingBox();
+    const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    expect(bounds.x + bounds.width / 2).toBeCloseTo(viewport.width / 2, 0);
+    expect(viewport.height - bounds.y - bounds.height).toBeLessThanOrEqual(24);
+  }
   const dial = page.getByRole('slider', { name: '北の方向', exact: true });
   await expect(dial).toHaveAttribute('aria-valuetext', '未設定');
   await dial.press('Shift+ArrowRight');
